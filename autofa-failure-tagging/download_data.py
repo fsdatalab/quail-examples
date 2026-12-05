@@ -54,9 +54,14 @@ MODEL_ARCHIVE_FILES: dict[str, dict[str, str]] = {
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent / "data"
 PROBLEM_STORAGE_CHARS = 8_000
 REASONING_HEAD_CHARS = 12_000
+REASONING_MID_CHARS = 4_000
 REASONING_TAIL_CHARS = 6_000
 RESPONSE_STORAGE_CHARS = 8_000
 GRADER_FIELD_CHARS = 1_200
+
+READY_CUE_RE = re.compile(
+    r"(?i)\b(final answer|final solution|let me finalize|write the final|ready to write|DONE\.)"
+)
 
 ROLLOUTS_SCHEMA = pa.schema([
     ("id", pa.string()),
@@ -78,7 +83,11 @@ ROLLOUTS_SCHEMA = pa.schema([
     ("error_message", pa.string()),
     ("problem", pa.string()),
     ("reasoning_chars", pa.int32()),
+    ("reasoning_code_blocks", pa.int32()),
+    ("reasoning_ready_cues", pa.int32()),
+    ("reasoning_tail_unique_ratio", pa.float64()),
     ("reasoning_head", pa.string()),
+    ("reasoning_mid", pa.string()),
     ("reasoning_tail", pa.string()),
     ("final_response", pa.string()),
     ("grader_evidence", pa.string()),
@@ -186,6 +195,9 @@ def _extract_reasoning_and_message(row: dict) -> tuple[str, str]:
 
 
 def _format_grader_evidence(tests_passed: int, tests_total: int, metadata: dict) -> str:
+    # Matches AutoFA's _EVALUATOR_METADATA_KEYS in outcome_evidence.py (keeps
+    # error_code, error_message, error, output, expected; omits hidden test inputs
+    # and raw tracebacks so the judge uses the same evidence contract as AutoFA).
     lines = [f"Unit tests passed: {tests_passed} / {tests_total}"]
     if metadata.get("error_code") is not None:
         lines.append(f"Error code: {metadata['error_code']}")
@@ -193,9 +205,9 @@ def _format_grader_evidence(tests_passed: int, tests_total: int, metadata: dict)
         lines.append(
             f"Error message: {_cut_middle(str(metadata['error_message']), GRADER_FIELD_CHARS)}"
         )
-    if metadata.get("inputs") is not None:
+    if metadata.get("error"):
         lines.append(
-            f"Failing test input: {_cut_middle(str(metadata['inputs']), GRADER_FIELD_CHARS)}"
+            f"Exception / error detail: {_cut_middle(str(metadata['error']), GRADER_FIELD_CHARS)}"
         )
     if metadata.get("output") is not None:
         lines.append(
@@ -283,7 +295,21 @@ def load_rollouts_from_archive(
         problem = _cut_middle(_extract_user_prompt(row), PROBLEM_STORAGE_CHARS)
         reasoning, final_response = _extract_reasoning_and_message(row)
         reasoning_chars = len(reasoning)
+        reasoning_code_blocks = reasoning.count("```") // 2
+        reasoning_ready_cues = len(READY_CUE_RE.findall(reasoning))
+        tail_words = reasoning[-2000:].split()
+        reasoning_tail_unique_ratio = (
+            round(len(set(tail_words)) / len(tail_words), 2) if tail_words else 0.0
+        )
         reasoning_head = reasoning[:REASONING_HEAD_CHARS]
+        if reasoning_chars > REASONING_HEAD_CHARS + REASONING_TAIL_CHARS:
+            mid_start = max(
+                REASONING_HEAD_CHARS,
+                (reasoning_chars - REASONING_MID_CHARS) // 2,
+            )
+            reasoning_mid = reasoning[mid_start : mid_start + REASONING_MID_CHARS]
+        else:
+            reasoning_mid = ""
         reasoning_tail = (
             reasoning[-REASONING_TAIL_CHARS:]
             if reasoning_chars > REASONING_HEAD_CHARS
@@ -312,7 +338,11 @@ def load_rollouts_from_archive(
             "error_message": error_message,
             "problem": problem,
             "reasoning_chars": reasoning_chars,
+            "reasoning_code_blocks": reasoning_code_blocks,
+            "reasoning_ready_cues": reasoning_ready_cues,
+            "reasoning_tail_unique_ratio": reasoning_tail_unique_ratio,
             "reasoning_head": reasoning_head,
+            "reasoning_mid": reasoning_mid,
             "reasoning_tail": reasoning_tail,
             "final_response": final_response_bounded,
             "grader_evidence": grader_evidence,
@@ -421,7 +451,7 @@ def download_and_prepare(
         pq.write_table(ref_table, reference_path)
 
     summary = {
-        "schema_version": 2,
+        "schema_version": 4,
         "source_repo": AUTOFA_REPO,
         "source_revision": AUTOFA_REVISION,
         "include_passed": include_passed,

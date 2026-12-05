@@ -58,7 +58,7 @@ QUERIES_DIR = EXAMPLE_DIR / "queries"
 
 DEFAULT_MODEL = "qwen3.8-27b-fp8"
 DEFAULT_DEVICE = "h100-sxm"
-DATA_SCHEMA_VERSION = 2
+DATA_SCHEMA_VERSION = 4
 
 # Matches Quail's documented Modal image base and kernel/HF cache conventions
 # (see fsdatalab/quail: quail/deploy/images.py).
@@ -133,8 +133,9 @@ def load_rollouts_table(
     *,
     models: list[str] | None = None,
     limit: int | None = None,
+    rollout_ids: list[str] | None = None,
 ):
-    """Load rollouts.parquet, optionally filtering models and applying a balanced limit."""
+    """Load rollouts.parquet, optionally filtering models, IDs, and applying a balanced limit."""
     import pyarrow as pa
     import pyarrow.parquet as pq
 
@@ -143,6 +144,9 @@ def load_rollouts_table(
     if models:
         allowed = set(models)
         rows = [row for row in rows if row["model_key"] in allowed]
+    if rollout_ids is not None:
+        wanted = set(rollout_ids)
+        rows = [row for row in rows if row["id"] in wanted]
     if limit is not None and limit > 0 and len(rows) > limit:
         # Take a deterministic round-robin slice across models so small smoke
         # runs (e.g. --limit 15) exercise every model in the table.
@@ -202,6 +206,7 @@ def run_pipeline(
     gpus: int = 1,
     models: list[str] | None = None,
     limit: int | None = None,
+    rollout_ids: list[str] | None = None,
     query_mode: str = "tag",
     explain_only: bool = False,
 ) -> dict:
@@ -215,7 +220,9 @@ def run_pipeline(
             f"{rollouts_path} not found. Run `python download_data.py` first."
         )
 
-    rollouts = load_rollouts_table(rollouts_path, models=models, limit=limit)
+    rollouts = load_rollouts_table(
+        rollouts_path, models=models, limit=limit, rollout_ids=rollout_ids
+    )
     view_sql = _strip_sql_comments(
         (QUERIES_DIR / "failed_traces_view.sql").read_text(encoding="utf-8")
     )
@@ -262,11 +269,20 @@ def run_pipeline(
         primary_table = _strip_table_qualifiers(result.collect())
         elapsed_s = time.perf_counter() - started
         raw_report = dict(result.report) if result.report else {}
-        report = {
-            k: v
-            for k, v in raw_report.items()
-            if k not in ("executed_plan", "memory_trace", "memory_workers")
-        }
+        drop_keys = ("executed_plan", "memory_trace", "memory_workers")
+        report = {}
+        for k, v in raw_report.items():
+            if k in drop_keys:
+                continue
+            if k == "regions" and isinstance(v, list):
+                report[k] = [
+                    {rk: rv for rk, rv in reg.items() if rk not in drop_keys}
+                    if isinstance(reg, dict)
+                    else reg
+                    for reg in v
+                ]
+            else:
+                report[k] = v
 
         if query_mode == "tag":
             _write_csv(primary_table, output_dir / "labels.csv")
@@ -327,6 +343,16 @@ def run_pipeline(
             f"(boot: {report.get('boot_s', 0.0):.1f} s, "
             f"fresh tokens: {report.get('fresh_tokens', 'n/a')}, "
             f"cached tokens: {report.get('cached_tokens', 'n/a')}{cost_str})"
+        )
+    elif isinstance(report.get("regions"), list) and report["regions"]:
+        regs = [reg for reg in report["regions"] if isinstance(reg, dict)]
+        wall_s = sum(float(reg.get("wall_s", 0.0)) for reg in regs)
+        boot_s = sum(float(reg.get("boot_s", 0.0)) for reg in regs)
+        fresh = sum(int(reg.get("fresh_tokens", 0)) for reg in regs)
+        usd = sum(float(reg.get("usd_per_query", 0.0)) for reg in regs)
+        print(
+            f"Quail AI execution ({len(regs)} regions): {wall_s:.2f} s "
+            f"(boot: {boot_s:.1f} s, fresh tokens: {fresh}, est. GPU cost: ${usd:.4f})"
         )
     if comparison and comparison.get("matched_rollouts"):
         overall = comparison["overall"]
@@ -406,6 +432,7 @@ if modal is not None:
         gpus: int = 1,
         models: list[str] | None = None,
         limit: int | None = None,
+        rollout_ids: list[str] | None = None,
         query_mode: str = "tag",
         force_download: bool = False,
     ) -> dict[str, object]:
@@ -448,6 +475,7 @@ if modal is not None:
             gpus=gpus,
             models=models,
             limit=limit,
+            rollout_ids=rollout_ids,
             query_mode=query_mode,
         )
 
@@ -469,6 +497,7 @@ if modal is not None:
         gpus: int = 1,
         models: str = "",
         limit: int = 0,
+        ids_file: str = "",
         query: str = "tag",
         output_dir: str = "outputs",
         force_download: bool = False,
@@ -484,6 +513,7 @@ if modal is not None:
             gpus: Number of GPUs (1, 2, 4, or 8).
             models: Optional comma-separated subset of AutoFA models (e.g. "super,inkling").
             limit: Max failed rollouts to evaluate (0 = all 581; e.g. 15 for a smoke test).
+            ids_file: Optional JSON file containing a list of rollout IDs to evaluate.
             query: "tag" (per-rollout labels + SQL GROUP BY breakdown) or "breakdown" (single query).
             output_dir: Local directory where CSV/JSON/plan outputs are written.
             force_download: Re-download AutoFA archives on Modal even if cached.
@@ -492,6 +522,9 @@ if modal is not None:
         """
         selected_models = [m.strip() for m in models.split(",") if m.strip()] or None
         effective_limit = None if limit == 0 else limit
+        rollout_ids = (
+            json.loads(Path(ids_file).read_text(encoding="utf-8")) if ids_file else None
+        )
 
         local_out = Path(output_dir)
         if not local_out.is_absolute():
@@ -509,6 +542,7 @@ if modal is not None:
                 gpus=gpus,
                 models=selected_models,
                 limit=effective_limit,
+                rollout_ids=rollout_ids,
                 query_mode=query,
                 explain_only=True,
             )
@@ -533,6 +567,7 @@ if modal is not None:
             gpus=gpus,
             models=selected_models,
             limit=effective_limit,
+            rollout_ids=rollout_ids,
             query_mode=query,
             force_download=force_download,
         )
