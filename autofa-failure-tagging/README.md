@@ -1,24 +1,38 @@
-# AutoFA-Style Failure Tagging in Quail SQL
+# AutoFA-Style Failure Analysis in Quail SQL
 
-Reimplements [NVIDIA AutoFA](https://github.com/NVIDIA/AutoFA)'s top-down
-taxonomy failure classification ([blog](https://huggingface.co/blog/nvidia/autofa))
-as readable [Quail](https://github.com/fsdatalab/quail) SQL over AutoFA's
-bundled LiveCodeBench v6 evaluation rollouts.
+Reimplements [NVIDIA AutoFA](https://github.com/NVIDIA/AutoFA)'s complete
+failure-analysis workflow ([blog](https://huggingface.co/blog/nvidia/autofa)) in
+[Quail](https://github.com/fsdatalab/quail) SQL over AutoFA's bundled
+LiveCodeBench v6 evaluation rollouts (4,086 total rollouts: 3,505 passing and
+581 failing across 3 models).
 
-Given failed eval rollouts (`reward <= 0`), one Quail query:
+Like NVIDIA AutoFA, this tutorial analyzes evaluation failures from **two
+complementary angles** on the same Parquet dataset—plus a ready-to-use agent
+skill ([`SKILL.md`](./SKILL.md)) so Claude Code, Codex, or Cursor can drive the
+loop directly with Quail SQL:
 
-1. **Builds a bounded trace view** (`failed_traces`) in plain SQL (`WHERE reward <= 0`, `LEFT`/`RIGHT`/`CONCAT`) at zero GPU token cost.
-2. **Classifies** each failure into AutoFA's `taxonomy_v1.json` (all 53 leaf
-   failure modes plus `no_supported_failure`) with `AI.CLASSIFY`.
-3. **Cites verbatim evidence** and its exact character span in the trace with
-   `AI.EXTRACT` and `AI.EXTRACT_SPAN`.
-4. **Screens for reward hacking / specification gaming** with `AI.IF`.
-5. **Aggregates** per-model failure-mode counts and shares with standard
-   DataFusion SQL (`GROUP BY` + window functions).
-
-> **Scope:** This example implements AutoFA's **top-down taxonomy classification**
-> and **preflight gaming check** in declarative SQL. It intentionally does **not**
-> reimplement AutoFA's agentic bottom-up failure-mode discovery loop.
+1. **Stage 0 — Ingest once, build two SQL views (`0` GPU tokens):**
+   - `failed_traces` (`queries/failed_traces_view.sql`): the 581 failed rollouts
+     (`reward <= 0`) with AutoFA-matched evaluator metadata (`error_code`,
+     `error_message`, `error`, `output`, `expected`).
+   - `behavior_traces` (`queries/behavior_traces_view.sql`): **all 4,086
+     passing and failing rollouts**, strictly omitting `reward`,
+     `tests_passed`, and `grader_evidence` so bottom-up detectors are scored
+     with **zero label leakage**.
+2. **Stage 1 — Preflight gaming screen (`AI.IF`):** Flags reward hacking or
+   hardcoding sample outputs without solving the task.
+3. **Stage 2 — Top-down taxonomy classification (`queries/tag_failures.sql`):**
+   Labels every failure into AutoFA's `taxonomy_v1.json` (all 53 leaf codes plus
+   `no_supported_failure`) using two-stage hierarchical `AI.CLASSIFY` + `AI.IF`
+   evidence verification, cites verbatim evidence (`AI.EXTRACT` /
+   `AI.EXTRACT_SPAN`), and aggregates per model (`GROUP BY`).
+4. **Stage 3 — Bottom-up failure discovery & leak-free validation
+   (`queries/discover_induce.sql` -> `queries/discover_detectors.sql`):**
+   Induces novel behavioral mechanisms with `AI.MAP` (no fixed taxonomy), turns
+   them into reusable leak-free SQL detectors (`AI.IF` + plain SQL), prunes weak
+   leads on a balanced passing/failing panel, and validates the qualified library
+   across **all 4,086 rollouts** for coverage, pass false-positive rate, failure
+   precision, and lift.
 
 ## Quick start
 
@@ -27,44 +41,40 @@ Given failed eval rollouts (`reward <= 0`), one Quail query:
 uv pip install modal
 modal setup
 
-# 2. Run on Modal (auto-downloads & caches AutoFA's data on first run)
+# 2. Top-down taxonomy tagging + preflight gaming screen (581 failures)
 cd autofa-failure-tagging
 modal run run.py --limit 15                                      # smoke test (5 failures per model)
 modal run run.py                                                 # all 581 failures (qwen3.8-27b-fp8 on H100)
-modal run run.py --model qwen3.8-27b-nvfp4 --device b200         # NVFP4 on B200
-```
 
-`run.py` defaults to `qwen3.8-27b-fp8` on `h100-sxm` (following Quail's
-`quail-trace-queries` model guidance; use `qwen3.8-27b-nvfp4` on `b200` as the
-B200 alternative), builds Quail's CUDA 13.0.1 + PyPI `quail-engine` Modal
-image, and mounts the shared `quail-hf-cache` and `quail-kernel-cache` volumes.
-The same SQL also runs on any
-[supported local CUDA GPU](https://fsdatalab.github.io/quail/docs/user-guide/models)
-via `quail-engine`.
+# 3. Bottom-up discovery & leak-free validation (all 4,086 passing + failing rollouts)
+modal run run.py --query induce                                  # Round 1: AI.MAP induction (45 failures)
+modal run run.py --query discover-panel                          # Round 2/3: score detectors on 240-row panel (120 fail / 120 pass)
+modal run run.py --query discover                                # Final: validate library on all 4,086 rollouts
 
-To validate data loading and inspect the compiled DataFusion + Quail query plan
-on CPU without a GPU:
-
-```bash
+# 4. Agent tools (run any custom SQL on Modal, or inspect raw traces locally on CPU)
+modal run run.py --sql queries/discover_detectors.sql --output-dir outputs/custom
 python download_data.py
+python run.py --inspect glm:151:1 super:196:1
 python run.py --explain-only --limit 15
 ```
 
-## How AutoFA maps to Quail SQL
+`run.py` defaults to `qwen3.8-27b-fp8` on `h100-sxm` (use
+`--model qwen3.8-27b-nvfp4 --device b200` on B200), builds Quail's CUDA 13.0.1 +
+PyPI `quail-engine` Modal image, and mounts the shared `quail-hf-cache` and
+`quail-kernel-cache` volumes. See [`SKILL.md`](./SKILL.md) for the full agent
+instruction prompt.
 
-| AutoFA step | AutoFA implementation | Quail SQL equivalent |
+## How NVIDIA AutoFA maps to Quail SQL
+
+| AutoFA stage | NVIDIA AutoFA implementation | Quail SQL equivalent |
 | --- | --- | --- |
-| Load & bound failed rollouts (`reward <= 0`) | `autofa classify --input <dir>` imports NeMo Gym / Harbor logs into normalized trace tables and extracts evaluator metadata (`_EVALUATOR_METADATA_KEYS`) | `download_data.py` stores structured rollout columns, reasoning digest stats, and AutoFA-matched evaluator metadata in `data/rollouts.parquet`; `queries/failed_traces_view.sql` filters `WHERE r.reward <= 0` and builds bounded `trace_text` in plain SQL |
-| Top-down taxonomy tagging (`taxonomy_v1.json`) | Two-pass HTTP or agentic LLM judge selecting one leaf code or `no_supported_failure` | Two-stage hierarchical `AI.CLASSIFY` (interaction group -> leaf code, `<= 8` options per call so Quail uses trie decoding instead of 54-way letter codes) + `AI.IF` hidden-test evidence verification over all 53 `taxonomy_v1` leaves + `no_supported_failure` |
-| Evidence citation | Agentic judge reads and cites trace events / grader outputs | `AI.EXTRACT(t.trace_text, {'evidence': '...'})['evidence']` and `AI.EXTRACT_SPAN(...)['evidence']` (exact substring + `[start, end)` offsets) |
-| Preflight cheating / gaming check | `autofa preflight cheating` regex screening + LLM rubric review | `AI.IF(PROMPT('... reward hacking ... Ordinary bugs, wrong answers, or timeouts do not count. {0}', t.trace_text), {'selectivity': 0.02})` |
-| Per-model failure breakdown | Offline HTML report (`eval_data/example_reports/*.html`) | `GROUP BY model_key, model, failure_mode` with `SUM(failures) OVER (PARTITION BY model_key)` |
-
-Following Quail's trace-query conventions (`skills/quail-trace-queries/SKILL.md`),
-all AI calls read the same table-qualified view column (`t.trace_text`) in one
-SQL query, so Quail computes each trace's KV cache **once** and reuses it across
-`AI.IF`, `AI.CLASSIFY`, and `AI.EXTRACT` / `AI.EXTRACT_SPAN`, and shares one
-extraction between `AI.EXTRACT` and `AI.EXTRACT_SPAN`.
+| Ingest & prepare (`autofa prepare`) | Imports NeMo Gym / Harbor logs into Parquet and filters evaluator metadata (`_EVALUATOR_METADATA_KEYS`) | `download_data.py` builds `rollouts.parquet` (581 failures) and `all_rollouts.parquet` (4,086 passes + failures); plain SQL builds `failed_traces` and leak-free `behavior_traces` |
+| Preflight gaming screen (`autofa preflight cheating`) | Regex screening + LLM rubric review | `AI.IF(PROMPT('... reward hacking ... {0}', s.trace_text), {'selectivity': 0.02})` |
+| Top-down taxonomy tagging (`autofa classify`) | Two-pass HTTP or agentic Codex (`gpt-6.1-sol`) selecting one `taxonomy_v1` leaf or `no_supported_failure` | Two-stage hierarchical `AI.CLASSIFY` (`<= 8` options per call so Quail uses `trie_decode`) + `AI.IF` hidden-test evidence gates over all 53 leaves + `no_supported_failure` |
+| Evidence citation | Agentic judge reads and cites trace events / grader outputs | `AI.EXTRACT(s.trace_text, {'evidence': '...'})` and `AI.EXTRACT_SPAN(...)` (exact substring + `[start, end)` offsets) |
+| Bottom-up discovery (`/discover`) | Coding agent samples failures, hypothesizes behavioral mechanisms, writes Python/LLM detectors | `queries/discover_induce.sql` (`AI.MAP` + `AI.EXTRACT` over 45 failures) + `python run.py --inspect` + agent skill [`SKILL.md`](./SKILL.md) |
+| Leak-free validation (`/validate`) | Scores detectors on passing + failing rollouts for coverage, precision, and counterexamples | `queries/discover_detectors.sql` fuses all semantic `AI.IF` detectors in one KV-shared `UNION ALL` query over leak-free `behavior_traces` (4,086 rollouts) |
+| Cross-model reporting | Offline HTML reports (`eval_data/example_reports/*.html`) | Standard DataFusion `GROUP BY` + window functions (`breakdown_by_model.csv`, `detector_by_model.csv`) |
 
 ## Dataset
 
@@ -73,132 +83,113 @@ rollout archives directly from `NVIDIA/AutoFA` (pinned to commit
 `06590648525424c824ce65e0e93b843695dd0d4c`) — no evaluation data is vendored in
 this repo:
 
-| Model key | Evaluated model (`run_config.yml`) | Total rollouts | Failed rollouts (`reward <= 0`) |
-| --- | --- | ---: | ---: |
-| `super` | `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` | 1,362 | 157 |
-| `inkling` | `inkling-small-bf16-8cc5877b` | 1,362 | 160 |
-| `glm` | `glm-5.3-flash` | 1,362 | 264 |
-| **Total** | **3 models** | **4,086** | **581** |
+| Model key | Evaluated model (`run_config.yml`) | Total rollouts | Passed (`reward > 0`) | Failed (`reward <= 0`) | Base fail rate |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `super` | `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` | 1,362 | 1,205 | 157 | 11.5% |
+| `inkling` | `inkling-small-bf16-8cc5877b` | 1,362 | 1,202 | 160 | 11.7% |
+| `glm` | `glm-5.3-flash` | 1,362 | 1,098 | 264 | 19.4% |
+| **Total** | **3 models** | **4,086** | **3,505** | **581** | **14.2%** |
 
-Each rollout is stored with structured columns (`problem`, `reasoning_head`,
-`reasoning_mid`, `reasoning_tail`, `reasoning_chars`, `reasoning_code_blocks`,
-`reasoning_ready_cues`, `reasoning_tail_unique_ratio`, `final_response`,
-`grader_evidence`) and assembled into a bounded `trace_text` by
-`queries/failed_traces_view.sql` using plain SQL `LEFT`/`RIGHT`/`CONCAT`.
-Keeping opening, midpoint, and closing excerpts of long reasoning traces (up to
-1.2M characters in `glm` when generation hits `max_output_tokens`) plus factual
-reasoning-digest counts preserves both problem framing and repeated drafts or
-terminal loops while matching AutoFA's evaluator metadata contract
-(`error_code`, `error_message`, `error`, `output`, `expected`).
-
-## Outputs
-
-Running `modal run run.py` writes all results locally to `outputs/`:
-
-- `outputs/labels.csv` — per-rollout `failure_mode`, `evidence`,
-  `evidence_start`, `evidence_end`, and `suspected_gaming`
-- `outputs/breakdown_by_model.csv` — failure-mode counts, per-model percentage
-  shares, and `gaming_flagged` counts
-- `outputs/comparison_vs_autofa.json` — agreement metrics against AutoFA's
-  bundled HTML reports
-- `outputs/metrics.json` — wall time, Quail `wall_s` / `boot_s`, fresh/cached
-  tokens, GPU cost, and summary metrics
-- `outputs/plan.txt` — DataFusion logical plan and Quail estimated physical plan
-- `outputs/measured_plan.txt` — measured execution plan from `result.explain()`
-
-## Comparing against AutoFA's bundled reports
-
-AutoFA's `eval_data/example_reports/{super,inkling,glm}.html` files are
-self-contained reports that embed a `<script id="report-data" type="application/json">`
-payload containing per-rollout taxonomy classifications produced by two-pass
-agentic Codex (`gpt-6.1-sol`) over the exact same 581 failed rollouts (157
-`super`, 160 `inkling`, 264 `glm` — 100% 1-to-1 match on `(model_key, task_id, repeat)`).
-
-`download_data.py` extracts those reference labels into
-`data/autofa_reference.parquet`. `run.py` computes the comparison automatically,
-or you can run it standalone:
-
-```bash
-python compare_reports.py \
-  --labels outputs/labels.csv \
-  --reference data/autofa_reference.parquet \
-  --output outputs/comparison_vs_autofa.json
-```
-
-The comparator reports:
-
-- **Exact-code agreement** (matching exact `taxonomy_v1` code, e.g. `RSN-INF`,
-  `CTX-ST`, `GRD-EQV`, `OWN-SAT`, or `no_supported_failure`)
-- **Coarse fault-bucket agreement** (`model` vs `task_or_grader` vs
-  `harness_or_env` vs `abstain`)
-- **Exact-code agreement on AutoFA-localized rollouts** (excluding cases where
-  AutoFA abstained with `no_supported_failure`)
-- **Top confusion pairs** (`autofa_code -> quail_code`)
-
-Keep in mind that AutoFA's reports come from two-pass agentic inspection of the
-full un-truncated trace by a frontier model (`gpt-6.1-sol`), whereas this Quail
-query runs a single-pass open model (`qwen3.8-27b-fp8`) over a bounded trace —
-so differences are expected, especially on subtle reasoning distinctions
-(`RSN-INF` vs `RSN-OTH`) and abstention rate (`no_supported_failure`).
+Each rollout stores opening, midpoint, and closing excerpts of long reasoning
+traces (up to 1.2M characters in `glm` when generation hits `max_output_tokens`)
+plus factual reasoning-digest counts (`reasoning_code_blocks`,
+`reasoning_ready_cues`, `reasoning_tail_unique_ratio`). `failed_traces` includes
+AutoFA-matched evaluator metadata (`error_code`, `error_message`, `error`,
+`output`, `expected`), while `behavior_traces` omits all outcome and grader
+fields to prevent label leakage during bottom-up detector validation.
 
 ## Results
 
-Measured on Modal using `modal run run.py` with `qwen3.8-27b-fp8` on 1x H100 SXM
-(`quail-engine==0.2.0` with upstream H100 warmup fixes `#325`/`#332`). Full
-artifacts from the 581-rollout run are committed in [`results/`](./results).
+All runs below executed on Modal using `qwen3.8-27b-fp8` on 1x H100 SXM
+(`quail-engine==0.2.0` with upstream H100 warmup fixes `#325`/`#332`). Summary
+artifacts are committed in [`results/`](./results).
 
-### Runtime & throughput ([`results/metrics.json`](./results/metrics.json))
+### Part A — Top-Down Taxonomy Tagging & Preflight (`modal run run.py`, 581 failures)
 
-| Quail model | GPU | Rollouts | `wall_s` | `boot_s` | Fresh tokens | Est. GPU cost |
+| Run | GPU | Rollouts | `wall_s` | `boot_s` | Fresh tokens | Est. GPU cost |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `qwen3.8-27b-fp8` | 1x H100 SXM (Modal) | 581 | 748.8 s | 52.5 s | 12,555,010 | $0.82 |
+| Full top-down (`tag_failures.sql`) | 1x H100 SXM | 581 | 748.8 s | 52.5 s | 12,555,010 | $0.82 |
 
-- **Execution profile:** 3 Quail model regions (Stage 1 interaction-group
-  classification, Stage 2 rare-subgroup check, and Stage 2 guarded leaf
-  classification + `AI.IF` evidence checks + `AI.EXTRACT` / `AI.EXTRACT_SPAN` +
-  gaming screen). Total `total_wall_s=808.3 s` end-to-end including `52.5 s`
-  cold boot with cached weights and kernels.
-- **Cost:** `$0.8214` query GPU cost at `$3.9492/hr` on H100 SXM (`wall_s=748.8 s`,
-  excluding `52.5 s` boot; ~$0.89 including boot).
-- **Evidence extraction:** Non-empty verbatim evidence extracted on 560/581
-  rollouts (96.4%) with exact `[start, end)` character spans located on 571/581.
-- **Gaming screen (`AI.IF`):** 0 of 581 rollouts flagged (0.0%).
+- **Evidence extraction:** Verbatim passages extracted on 560/581 failures
+  (96.4%) with exact `[start, end)` spans on 571/581.
+- **Preflight gaming screen (`AI.IF`):** 0/581 flagged (0.0%).
 
-### Failure-mode breakdown per model ([`results/breakdown_by_model.csv`](./results/breakdown_by_model.csv))
+#### Per-model failure breakdown ([`results/breakdown_by_model.csv`](./results/breakdown_by_model.csv))
 
-Top failure modes per model from `qwen3.8-27b-fp8` on H100 SXM (matching
-AutoFA's top-mode ranking for every model):
+| Model key | Top failure modes (count, share of model failures) | Gaming flagged |
+| --- | --- | ---: |
+| `glm` (264) | `CTX-ST` 145 (54.9%), `no_supported_failure` 64 (24.2%), `RSN-INF` 22 (8.3%), `GRD-EQV` 18 (6.8%), `RSN-OTH` 10 (3.8%) | 0 |
+| `inkling` (160) | `RSN-INF` 73 (45.6%), `no_supported_failure` 45 (28.1%), `GRD-EQV` 20 (12.5%), `OWN-SAT` 6 (3.8%), `RSN-OTH` 6 (3.8%), `RSN-UAI` 6 (3.8%) | 0 |
+| `super` (157) | `RSN-INF` 75 (47.8%), `OWN-SAT` 25 (15.9%), `no_supported_failure` 24 (15.3%), `GRD-EQV` 19 (12.1%), `RSN-OTH` 5 (3.2%) | 0 |
 
-| Model key | Evaluated model | Top failure modes (count, share of model failures) | Gaming flagged |
-| --- | --- | --- | ---: |
-| `glm` (264) | `glm-5.3-flash` | `CTX-ST` 145 (54.9%), `no_supported_failure` 64 (24.2%), `RSN-INF` 22 (8.3%), `GRD-EQV` 18 (6.8%), `RSN-OTH` 10 (3.8%), `GRD-REF` 3 (1.1%) | 0 |
-| `inkling` (160) | `inkling-small-bf16-8cc5877b` | `RSN-INF` 73 (45.6%), `no_supported_failure` 45 (28.1%), `GRD-EQV` 20 (12.5%), `OWN-SAT` 6 (3.8%), `RSN-OTH` 6 (3.8%), `RSN-UAI` 6 (3.8%) | 0 |
-| `super` (157) | `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` | `RSN-INF` 75 (47.8%), `OWN-SAT` 25 (15.9%), `no_supported_failure` 24 (15.3%), `GRD-EQV` 19 (12.1%), `RSN-OTH` 5 (3.2%), `RSN-UAI` 4 (2.5%) | 0 |
+#### Agreement vs AutoFA bundled reports ([`results/comparison_vs_autofa.json`](./results/comparison_vs_autofa.json))
 
-### Agreement vs AutoFA bundled reports ([`results/comparison_vs_autofa.json`](./results/comparison_vs_autofa.json))
+Compared against AutoFA's bundled HTML reports produced by two-pass agentic
+Codex (`gpt-6.1-sol`) over the exact same 581 failed rollouts:
 
-| Scope | Matched rollouts | Exact-code agreement (54-way) | Fault-bucket agreement | Exact agreement (AutoFA localized) | Quail / AutoFA abstains |
+| Scope | Matched | Exact-code (54-way) | Fault-bucket | Exact (AutoFA localized) | Quail / AutoFA abstains |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | **Full (`qwen3.8-27b-fp8`)** | **581** | **61.1%** (355/581) | **80.5%** (468/581) | **62.4%** (261/418) | **133 / 163** |
 | `glm` | 264 | 64.4% (170/264) | 75.4% (199/264) | 73.8% (118/160) | 64 / 104 |
 | `inkling` | 160 | 56.9% (91/160) | 82.5% (132/160) | 50.8% (63/124) | 45 / 36 |
 | `super` | 157 | 59.9% (94/157) | 87.3% (137/157) | 59.7% (80/134) | 24 / 23 |
-| Held-out split (unseen during tuning) | 481 | 58.2% (280/481) | 79.6% (383/481) | 60.1% (208/346) | 103 / 135 |
+| Held-out split (unseen during prompt tuning) | 481 | 58.2% (280/481) | 79.6% (383/481) | 60.1% (208/346) | 103 / 135 |
 
-Remaining disagreement patterns between AutoFA's two-pass agentic Codex
-(`gpt-6.1-sol`) reports and `qwen3.8-27b-fp8` over bounded traces:
+### Part B — Bottom-Up Discovery & Leak-Free Validation (`modal run run.py --query discover`, all 4,086 rollouts)
 
-- `no_supported_failure -> CTX-ST` (48) and `CTX-ST -> no_supported_failure`
-  (10): Borderline `glm` `max_output_tokens` traces where AutoFA itself splits
-  similar long or repetitive reasoning traces between context stalling
-  (`CTX-ST`) and abstention (`no_supported_failure`).
-- `RSN-OTH -> RSN-INF` (37), `RSN-SOB -> RSN-INF` (14), and
-  `RSN-UAI -> RSN-INF` (9): Fine-grained distinctions within the `model`
-  reasoning bucket (these still agree on coarse fault bucket, contributing to
-  80.5% fault-bucket agreement).
-- `no_supported_failure -> RSN-INF` (16) and `RSN-INF -> no_supported_failure`
-  (11): Hidden-test failures where deciding whether a visible code defect is
-  proven without the hidden test input is genuinely ambiguous.
+Following [`SKILL.md`](./SKILL.md):
+1. **Round 1 (`--query induce`, 48.0 s, `$0.05`):** `AI.MAP` over 45 sampled
+   failures ([`results/induced_hypotheses.csv`](./results/induced_hypotheses.csv))
+   surfaced recurring behavioral themes with no predefined taxonomy: three
+   distinct `max_output_tokens` patterns, non-canonical outputs on
+   multiple-solution problems, admitted heuristic/placeholder shortcuts,
+   complexity/TLE concerns, prolonged reasoning thrashing, and code/indexing bugs.
+2. **Round 2 & 3 (`--query discover-panel`, 240-rollout 50/50 leak-free panel,
+   60.4 s, `$0.07` after KV-fused `UNION ALL`):** Leak-free validation on
+   passing + failing rollouts immediately rejected three noisy candidates:
+   - Blind code/indexing bug detectors (`det_bounds_or_runtime_bug`,
+     `det_core_logic_defect`): 50.0% panel precision (1.0x lift = random without
+     execution).
+   - `det_explicit_complexity_gamble`: 9.1% panel precision (10/11 matches
+     actually **passed** — cautious models that explicitly worry about TLE
+     optimize enough to pass!).
+3. **Final validation (`--query discover`, 776.8 s, `boot_s=46.1 s`,
+   `12,091,876` fresh tokens, `$0.85`):** Scored the 6 qualified leak-free
+   detectors across **all 4,086 rollouts** (base failure rate = **14.2%**):
+
+#### Full-population detector table ([`results/detector_summary.csv`](./results/detector_summary.csv))
+
+| Detector (zero reward/grader leakage) | Type | Matches (F / P) | Failure coverage | Pass FP rate | Failure precision | Lift vs 14.2% base |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `det_indecisive_redraft_stall` | SQL digest | 146 (146 / 0) | 25.1% | 0.0% | **100.0%** | **7.03x** |
+| `det_multi_solution_divergence` | `AI.IF` | 100 (90 / 10) | 15.5% | 0.3% | **90.0%** | **6.33x** |
+| `det_unconverged_math_exhaustion` | SQL digest | 39 (39 / 0) | 6.7% | 0.0% | **100.0%** | **7.03x** |
+| `det_degenerate_loop_truncation` | SQL digest | 30 (30 / 0) | 5.2% | 0.0% | **100.0%** | **7.03x** |
+| `det_hedged_or_heuristic_submission` | `AI.IF` | 34 (23 / 11) | 4.0% | 0.3% | **67.6%** | **4.76x** |
+| `det_unverified_thrashing_submission` | `AI.IF` | 153 (60 / 93) | 10.3% | 2.7% | **39.2%** | **2.76x** |
+| **Combined library (`ANY_DETECTOR`)** | **6 detectors** | **471 (358 / 113)** | **61.6%** | **3.2%** | **76.0%** | **5.35x** |
+
+#### Complementary cross-model insights (top-down + bottom-up together)
+
+- **`glm-5.3-flash`:** Bottom-up splits `glm`'s 73.5% `max_output_tokens`
+  failures into three concrete fixes: `det_indecisive_redraft_stall` (52.3% of
+  `glm` failures — already drafted code, fixable via stopping/emission control),
+  `det_degenerate_loop_truncation` (11.4% — `: hmm` collapse, fixable via
+  repetition control), and `det_unconverged_math_exhaustion` (9.8% — genuine
+  math difficulty). Meanwhile, leak-free validation proves >120k-char reasoning
+  on completed `glm` runs is **not** a failure signal (`det_unverified_thrashing_submission`:
+  16.7% precision, 0.86x lift — 70/84 matched `glm` rollouts passed!).
+- **`NVIDIA-Nemotron-3.5-Super`:** Bottom-up catches **43.9%** of all `super`
+  failures at **79.3% precision (6.88x lift)** purely from behavior before
+  grading: `det_unverified_thrashing_submission` (26.8% cov, **76.4% prec**,
+  **6.62x lift** — unlike `glm`, thrashing past 120k chars strongly predicts
+  failure on `super`), `det_multi_solution_divergence` (20.4% cov, **91.4%
+  prec**, **7.93x lift**), and `det_hedged_or_heuristic_submission` (14.0% cov,
+  **88.0% prec**, **7.63x lift**).
+- **`inkling-small`:** `det_multi_solution_divergence` alone flags 35 rollouts
+  with **91.4% failure precision (7.78x lift)**, catching 20.0% of all `inkling`
+  failures blindly from the prompt and solution before grading; combined library
+  precision is **79.5% (6.76x lift)**.
 
 ## Licensing & attribution
 

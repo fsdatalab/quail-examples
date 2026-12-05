@@ -20,7 +20,7 @@ anyone can run it on a GPU out of the box.
 
 | Example | What it shows | Quail functions | Dataset | Inspired by |
 | --- | --- | --- | --- | --- |
-| [`autofa-failure-tagging`](./autofa-failure-tagging) | Top-down failure-mode classification, evidence citation, and reward-hacking screening over failed LLM eval rollouts, aggregated per model with `GROUP BY` | `AI.CLASSIFY`, `AI.EXTRACT`, `AI.EXTRACT_SPAN`, `AI.IF` | LiveCodeBench v6 rollouts for 3 models (581 failures across 4,086 rollouts, fetched at runtime from AutoFA) | [NVIDIA AutoFA](https://github.com/NVIDIA/AutoFA) ([blog](https://huggingface.co/blog/nvidia/autofa)) |
+| [`autofa-failure-tagging`](./autofa-failure-tagging) | Full NVIDIA AutoFA workflow in SQL: preflight gaming screen, top-down 53-leaf taxonomy classification + evidence spans, and bottom-up failure discovery + leak-free detector validation across all passing & failing rollouts (plus agent [`SKILL.md`](./autofa-failure-tagging/SKILL.md)) | `AI.CLASSIFY`, `AI.MAP`, `AI.EXTRACT`, `AI.EXTRACT_SPAN`, `AI.IF` | LiveCodeBench v6 rollouts for 3 models (4,086 total: 3,505 pass + 581 fail, fetched at runtime from AutoFA) | [NVIDIA AutoFA](https://github.com/NVIDIA/AutoFA) ([blog](https://huggingface.co/blog/nvidia/autofa)) |
 
 ## Quick start
 

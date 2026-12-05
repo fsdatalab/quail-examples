@@ -1,0 +1,69 @@
+id,model_key,task_id,status,incomplete_reason,tests_passed,tests_total,induced_mechanism,evidence
+glm:128:2,glm,128,incomplete,max_output_tokens,0,0,"Token limit exhaustion: The model spent its entire 261k output token budget on recursive theoretical derivation without emitting any code, resulting in an empty submission.",(
+glm:132:0,glm,132,completed,,0,1,"Max-heap sign inversion: The code stores negated B values in a min-heap to simulate a max-heap, but `heappushpop` returns the most negative value (largest B), which is added to `",Error message: Wrong answer at output_line_idx=0: 14 != 42
+glm:203:2,glm,203,incomplete,max_output_tokens,0,0,"Token exhaustion: The model's reasoning looped into a repetitive ""hmm"" pattern, consuming all 261,471 output tokens before it could emit the final Python code block.",tail_lexical_uniqueness=0.01
+glm:324:0,glm,324,completed,,0,1,"The model's output is:
+```
+18
+12
+```
+The expected output is:
+```
+10
+2
+```
+
+Let's trace the first query:
+`1 1 10",18 != 10
+glm:342:0,glm,342,incomplete,max_output_tokens,0,0,"max_output_tokens exhaustion: the model's 261,664-token reasoning consumed the entire output budget, so no final code block was ever emitted for the grader to extract.",(
+glm:378:0,glm,378,incomplete,max_output_tokens,0,0,"ANSWER: Token limit exhaustion: The model spent all 261,682 output tokens on circular reasoning without producing any code, resulting in an incomplete status and zero reward.",(
+glm:390:0,glm,390,incomplete,max_output_tokens,0,0,max_output_tokens exhaustion: The model spent its entire token budget on exhaustive manual case analysis of interval constraint cycles without ever emitting the required Python solution code.,(
+glm:441:1,glm,441,incomplete,max_output_tokens,0,0,"Premature token exhaustion: The model spent 261,586 output tokens on iterative reasoning and code drafting, hitting the max_output_tokens limit before emitting the final solution code block.",(
+glm:45:2,glm,45,incomplete,max_output_tokens,0,0,"max_output_tokens truncation: the model spent its entire 261,414-token output budget on reasoning and code drafting, hitting the limit before emitting any final code block for the grader to extract.",(
+glm:49:1,glm,49,incomplete,max_output_tokens,0,0,"max_output_tokens exhaustion: the model's 804,886-character reasoning looped on ""hmm"" filler and never emitted a final code block, so no solution was submitted for grading.",(
+glm:65:2,glm,65,incomplete,max_output_tokens,0,0,"max_output_tokens exhaustion: the model spent 261,429 output tokens on reasoning and never emitted the final code block, so no solution was produced.",(
+glm:67:2,glm,67,incomplete,max_output_tokens,0,0,"Token limit exhaustion: The model spent 261,519 output tokens on reasoning and code drafting, hitting the maximum output token limit before it could emit the final solution code block.",(
+glm:70:0,glm,70,incomplete,max_output_tokens,0,0,"Token limit exhaustion: The model spent 261,554 output tokens on reasoning and code drafting, hitting the maximum limit before emitting the final solution code block.",(
+glm:76:0,glm,76,incomplete,max_output_tokens,0,0,"Token exhaustion: The model's reasoning looped on ""hmm"" until hitting max_output_tokens, preventing any code from being generated.",hmm: hmm: hmm: hmm:
+glm:99:2,glm,99,completed,,10,11,"Off-by-one in suffix split point: `hi[v]` is set to `i` (the current index) instead of `i+1`, so the suffix is treated as `nums[i+1:]` rather than `",IndexError('list index out of range')
+inkling:170:0,inkling,170,incomplete,max_output_tokens,0,0,"Token limit exhaustion: The model's reasoning looped indefinitely on complex edge-case optimization without converging, causing it to hit the maximum output token limit before emitting any code.",(
+inkling:196:1,inkling,196,completed,,0,1,"Set iteration order nondeterminism: The code iterates over `left_prof` and `right_prof` (which are `set` objects) using index-based access (`left_prof[idx_L]`), but sets in Python are not","TypeError(""'set' object is not subscriptable"")"
+inkling:197:1,inkling,197,completed,,1,2,"Incomplete candidate set: The heuristic only tests fold positions near the top four recursion levels, missing the optimal window that lies at a deeper level.",5 != 4
+inkling:207:2,inkling,207,completed,,1,2,"Overcounting valid boxes: The code incorrectly assumes that all boxes satisfying V >= 2P can be used simultaneously, failing to account for the constraint that Mr. Box must stop the game when forced to use a box that doesn't",23 != 0
+inkling:22:2,inkling,22,completed,,3,4,"Quadratic polynomial update complexity: The nested loop structure for updating the polynomial P over N steps with M iterations each results in O(N*M) operations, which exceeds the time limit for the maximum constraints.",Time Limit Exceeded
+inkling:26:0,inkling,26,completed,,5,6,"Recursive segment tree depth: The `find_first` and `update` operations use recursive traversal with a high recursion limit, causing excessive function call overhead that exceeds the time limit.",
+inkling:322:1,inkling,322,completed,,21,22,"Off-by-one error: The code likely miscounts the number of valid configurations or nodes by one, resulting in an output of 25 instead of the expected 26.",
+inkling:352:1,inkling,352,completed,,32,33,"Cycle count overcounts: The DFS increments `cycles` every time it encounters a back edge, but the logic fails to correctly identify and count distinct cycles in the functional graph, leading to an overcount of the required extra operations.",if
+inkling:364:2,inkling,364,completed,,9,10,"O(HW) per update: The solution recomputes the DP table for the entire suffix rectangle (h..H-1, w..W-1) after every single point update, causing the total time complexity to be O",Time Limit Exceeded
+inkling:368:2,inkling,368,completed,,0,1,"The model's solution is actually correct, but the grader is using a naive string comparison against the sample output instead of verifying the mathematical properties of the submitted pair (A, M).",4 9 != 2 7
+inkling:376:1,inkling,376,incomplete,max_output_tokens,0,0,"Token limit exhaustion: The model's reasoning looped indefinitely on edge cases without finalizing, causing the output to be truncated before any code was generated.",(
+inkling:384:0,inkling,384,completed,,0,1,Wrong answer at output_line_idx=1: R 500000 500000 != B 2 3,R 500000 500000 != B 2 3
+inkling:435:1,inkling,435,completed,,8,9,"**Missing zero-product feasibility check**: The code only checks for subsequences containing a zero if the target sum `k` is within the pre-calculated `size` bounds, but fails to account for the fact that a subsequence containing",Model stdout: 480
+inkling:62:1,inkling,62,completed,,0,1,"Hungarian algorithm fails on sample: The minimum Euclidean matching found by the Hungarian algorithm (1 3 2) is not the expected non-crossing matching (2 1 3), indicating the algorithm either failed to find the",1 3 2 != 2 1 3
+inkling:75:0,inkling,75,completed,,7,8,"Big-integer arithmetic overhead: The per-step exact comparisons and W updates multiply/divide ~1.2M-digit integers 250k times, causing TLE.",Time Limit Exceeded
+super:128:1,super,128,completed,,1,2,"Incorrect tie-breaking heuristic: The model's custom comparison function uses arbitrary secondary criteria (own weight, subtree size) to break ties when subtree weight-to-size ratios are equal, which does not guarantee the optimal search order required to minimize expected operations",
+super:209:2,super,209,completed,,5,6,DSU parity inversion: The union operation incorrectly calculates the new node's parity as `w ^ val[u] ^ val[v]` instead of the correct `w ^ val[u] ^ val[v]` relative to the new root,x
+super:211:2,super,211,completed,,0,1,"Placeholder early-exit for fixed constraints: The code explicitly returns 0 whenever any A or B value is non-(-1), failing to implement the required DP for the general case.",Placeholder: in a full solution we would process fixed parts here.
+super:313:0,super,313,completed,,16,17,"IndexError: The `find_kth` function returns an index `pos` that exceeds the array bounds, causing an out-of-range assignment in `ans[pos - 1] = i`.",IndexError('list assignment index out of range')
+super:313:1,super,313,completed,,16,17,"IndexError: The `find_kth` function returns an index that exceeds the array bounds, causing an out-of-range assignment in `ans[pos] = i`.",IndexError('list assignment index out of range')
+super:351:0,super,351,completed,,18,19,"Incorrect Grundy calculation: The model's heuristic for the C>=3 case incorrectly assumes the game value is determined by the XOR of component sizes and component count, ignoring the actual Grundy values of the individual components which depend on their internal",I'll assume the formula is correct.
+super:352:2,super,352,completed,,2,3,"Cycle detection ignores self-loops: The code fails to identify that a character mapping to itself (self-loop) creates a dependency that cannot be resolved without an external spare character, leading to an incorrect count of available operations.",Error message: Wrong answer at output_line_idx=0: 1 != -1
+super:364:1,super,364,completed,,1,2,"Incorrect matrix multiplication order: The code computes the segment tree node as `right * left` (post-multiplication) instead of `left * right` (pre-multiplication), causing the DP state to be transformed in the wrong",Wrong answer at output_line_idx=0: 586581882 != 299123226
+super:368:2,super,368,completed,,0,1,"The model's output for the second test case (N=16) was `3 17`, but the expected output was `11 68`. The model's code found a prime `p=17`",3 17
+super:385:2,super,385,completed,,1,2,"DP state transition ignores contiguous blocks: The recurrence `dp[i] = min(dp[i], dp[j-1] + (i-j))` assumes clearing elements between matched indices costs `i-j` operations, failing to account for the","The DP only considers matching pairs (j, i) and deleting the elements between them one by one. It never considers deleting a block of size > 2 directly."
+super:438:1,super,438,completed,,1,2,"IndexError: The factorial precomputation only goes up to `total_cells`, but `nCr` is called with `m+1` and `n+1`, which can exceed `total_cells` when `m` or",
+super:65:1,super,65,completed,,0,1,"ANSWER:
+ANSWER:
+ANSWER:
+ANSWER:
+ANSWER:
+ANSWER:
+ANSWER:
+ANSWER:
+ANSWER:
+ANSWER:
+ANSWER:
+ANSWER:",4 != 3
+super:69:1,super,69,completed,,2,3,Incomplete circular median search: The code only tests a few fixed shifts instead of scanning all O(N) possible circle cuts to find the true minimum L1 distance.,I give up.
+super:71:1,super,71,completed,,0,1,"Missing right-child constraint: The DP incorrectly allows a right child when `has_RA` is true, failing to enforce that a right child would see two different colors in its right ancestors and thus must be invalid.",2 != 1
+super:99:2,super,99,completed,,4,5,"IndexError: The code accesses `suff[t + 1][k]` when `t` reaches `n - k - 1`, causing `t + 1` to equal `n` and exceed the valid index",
