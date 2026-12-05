@@ -58,7 +58,7 @@ QUERIES_DIR = EXAMPLE_DIR / "queries"
 
 DEFAULT_MODEL = "qwen3.8-27b-fp8"
 DEFAULT_DEVICE = "h100-sxm"
-DATA_SCHEMA_VERSION = 4
+DATA_SCHEMA_VERSION = 5
 
 # Matches Quail's documented Modal image base and kernel/HF cache conventions
 # (see fsdatalab/quail: quail/deploy/images.py).
@@ -92,6 +92,11 @@ ARTIFACT_FILES = (
     "labels.csv",
     "breakdown_by_model.csv",
     "comparison_vs_autofa.json",
+    "induced_hypotheses.csv",
+    "detector_scores.csv",
+    "detector_summary.csv",
+    "detector_by_model.csv",
+    "custom_result.csv",
     "metrics.json",
     "plan.txt",
     "measured_plan.txt",
@@ -197,6 +202,91 @@ def _format_markdown_table(rows: list[dict], columns: list[str]) -> str:
     return "\n".join([header, sep, *body])
 
 
+def _write_dicts_csv(rows: list[dict], fieldnames: list[str], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(row)
+
+
+def _summarize_detectors(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Compute coverage, pass FP rate, failure precision, and lift for every det_* column."""
+    if not rows:
+        return [], []
+    det_cols = [k for k in rows[0].keys() if k.startswith("det_")]
+    if not det_cols:
+        return [], []
+
+    def _stats(subset: list[dict], col: str | None) -> dict:
+        total = len(subset)
+        n_fail = sum(1 for r in subset if bool(r.get("failed")))
+        n_pass = total - n_fail
+        base_rate = n_fail / total if total else 0.0
+        if col is None:
+            matched = [r for r in subset if any(bool(r.get(c)) for c in det_cols)]
+        else:
+            matched = [r for r in subset if bool(r.get(col))]
+        m_total = len(matched)
+        m_fail = sum(1 for r in matched if bool(r.get("failed")))
+        m_pass = m_total - m_fail
+        cov = (100.0 * m_fail / n_fail) if n_fail else 0.0
+        fp_rate = (100.0 * m_pass / n_pass) if n_pass else 0.0
+        prec = (100.0 * m_fail / m_total) if m_total else 0.0
+        lift = (m_fail / m_total / base_rate) if (m_total and base_rate > 0) else 0.0
+        return {
+            "detector": "ANY_DETECTOR" if col is None else col,
+            "matches": m_total,
+            "fail_matches": m_fail,
+            "pass_matches": m_pass,
+            "failure_coverage_pct": round(cov, 1),
+            "pass_fp_rate_pct": round(fp_rate, 1),
+            "failure_precision_pct": round(prec, 1),
+            "lift": round(lift, 2),
+        }
+
+    overall = [_stats(rows, col) for col in det_cols] + [_stats(rows, None)]
+    by_model: list[dict] = []
+    for mk in sorted({str(r.get("model_key", "")) for r in rows}):
+        sub = [r for r in rows if str(r.get("model_key", "")) == mk]
+        for col in [*det_cols, None]:
+            entry = _stats(sub, col)
+            by_model.append({"model_key": mk, **entry})
+    return overall, by_model
+
+
+def inspect_rollouts(data_dir: Path, ids: list[str]) -> None:
+    """Print readable trace excerpts and grader outcomes for specific rollout IDs (CPU only)."""
+    import pyarrow.parquet as pq
+
+    parquet_path = data_dir / "all_rollouts.parquet"
+    if not parquet_path.exists():
+        parquet_path = data_dir / "rollouts.parquet"
+    rows = {r["id"]: r for r in pq.read_table(parquet_path).to_pylist()}
+    for rid in ids:
+        r = rows.get(rid)
+        if r is None:
+            print(f"\n=== {rid}: NOT FOUND ===")
+            continue
+        outcome = "FAIL" if r["reward"] <= 0 else "PASS"
+        print(
+            f"\n=== {rid} ({r['model_key']}) | {outcome} (reward={r['reward']}) "
+            f"| status={r['status']} inc={r['incomplete_reason']!r} "
+            f"| tests={r['tests_passed']}/{r['tests_total']} "
+            f"| drafts={r['reasoning_code_blocks']} ready={r['reasoning_ready_cues']} "
+            f"uniq={r['reasoning_tail_unique_ratio']} ==="
+        )
+        print(f"[GRADER] {r['grader_evidence'].replace(chr(10), ' | ')[:320]}")
+        print(f"[PROBLEM] {r['problem'][:320].replace(chr(10), ' ')}")
+        if r["reasoning_tail"]:
+            print(f"[REASONING TAIL] {r['reasoning_tail'][-500:].replace(chr(10), ' ')}")
+        elif r["reasoning_head"]:
+            print(f"[REASONING HEAD] {r['reasoning_head'][-500:].replace(chr(10), ' ')}")
+        if r["final_response"]:
+            print(f"[FINAL RESPONSE] {r['final_response'][:600].replace(chr(10), ' ')}")
+
+
 def run_pipeline(
     *,
     data_dir: Path = DEFAULT_DATA_DIR,
@@ -208,42 +298,94 @@ def run_pipeline(
     limit: int | None = None,
     rollout_ids: list[str] | None = None,
     query_mode: str = "tag",
+    custom_sql: str | None = None,
+    custom_sql_name: str = "custom.sql",
     explain_only: bool = False,
 ) -> dict:
     """Execute Quail SQL over prepared rollouts and write outputs to `output_dir`."""
     import pyarrow.parquet as pq
     import quail
 
-    rollouts_path = data_dir / "rollouts.parquet"
-    if not rollouts_path.exists():
+    uses_all_rollouts = query_mode in ("discover-panel", "discover") or (
+        query_mode == "sql" and custom_sql is not None and "behavior_traces" in custom_sql
+    )
+    splits_path = data_dir / "discovery_splits.json"
+    effective_ids = rollout_ids
+    if effective_ids is None and splits_path.exists():
+        splits = json.loads(splits_path.read_text(encoding="utf-8"))
+        if query_mode == "induce":
+            effective_ids = splits.get("induction_ids")
+        elif query_mode == "discover-panel":
+            effective_ids = splits.get("panel_ids")
+
+    parquet_path = (
+        data_dir / "all_rollouts.parquet"
+        if uses_all_rollouts
+        else data_dir / "rollouts.parquet"
+    )
+    if not parquet_path.exists():
         raise FileNotFoundError(
-            f"{rollouts_path} not found. Run `python download_data.py` first."
+            f"{parquet_path} not found. Run `python download_data.py` first."
         )
 
     rollouts = load_rollouts_table(
-        rollouts_path, models=models, limit=limit, rollout_ids=rollout_ids
+        parquet_path, models=models, limit=limit, rollout_ids=effective_ids
     )
-    view_sql = _strip_sql_comments(
+    failed_view_sql = _strip_sql_comments(
         (QUERIES_DIR / "failed_traces_view.sql").read_text(encoding="utf-8")
     )
-    sql_file = (
-        QUERIES_DIR / "tag_failures.sql"
-        if query_mode == "tag"
-        else QUERIES_DIR / "breakdown_by_model.sql"
+    behavior_view_path = QUERIES_DIR / "behavior_traces_view.sql"
+    behavior_view_sql = (
+        _strip_sql_comments(behavior_view_path.read_text(encoding="utf-8"))
+        if behavior_view_path.exists()
+        else None
     )
-    sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8"))
+
+    if custom_sql is not None:
+        sql = _strip_sql_comments(custom_sql)
+        sql_name = custom_sql_name
+    elif query_mode == "tag":
+        sql_file = QUERIES_DIR / "tag_failures.sql"
+        sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8"))
+        sql_name = sql_file.name
+    elif query_mode == "breakdown":
+        sql_file = QUERIES_DIR / "breakdown_by_model.sql"
+        sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8"))
+        sql_name = sql_file.name
+    elif query_mode == "induce":
+        sql_file = QUERIES_DIR / "discover_induce.sql"
+        sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8"))
+        sql_name = sql_file.name
+    elif query_mode in ("discover-panel", "discover"):
+        sql_file = QUERIES_DIR / "discover_detectors.sql"
+        sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8"))
+        sql_name = sql_file.name
+    else:
+        raise ValueError(f"Unknown query_mode: {query_mode!r}")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     config = quail.EngineConfig(model=model, device=device, gpus=gpus)
     started = time.perf_counter()
 
     with quail.Session(config=config) as session:
-        session.register(
-            "rollouts",
-            quail.DocumentProvider.from_table(rollouts, id_col="id"),
-        )
-        # Build the bounded failed_traces context view once with plain SQL (0 GPU tokens).
-        session.sql(view_sql).run()
+        if uses_all_rollouts:
+            session.register(
+                "all_rollouts",
+                quail.DocumentProvider.from_table(rollouts, id_col="id"),
+            )
+            session.register(
+                "rollouts",
+                quail.DocumentProvider.from_table(rollouts, id_col="id"),
+            )
+            if behavior_view_sql:
+                session.sql(behavior_view_sql).run()
+            session.sql(failed_view_sql).run()
+        else:
+            session.register(
+                "rollouts",
+                quail.DocumentProvider.from_table(rollouts, id_col="id"),
+            )
+            session.sql(failed_view_sql).run()
 
         query = session.sql(sql)
         plan_text = query.explain()
@@ -253,7 +395,7 @@ def run_pipeline(
             print(plan_text)
             return {
                 "mode": "explain_only",
-                "query_file": sql_file.name,
+                "query_file": sql_name,
                 "model": model,
                 "device": device,
                 "gpus": gpus,
@@ -284,10 +426,11 @@ def run_pipeline(
             else:
                 report[k] = v
 
+        breakdown_table = None
+        detector_summary: list[dict] = []
+        detector_by_model: list[dict] = []
         if query_mode == "tag":
             _write_csv(primary_table, output_dir / "labels.csv")
-            # Compute the per-model failure-mode breakdown via pure SQL on the
-            # tagged Arrow table so AI.CLASSIFY runs only once on the GPU.
             session.register(
                 "tagged_rollouts",
                 quail.DocumentProvider.from_table(primary_table, id_col="id"),
@@ -296,9 +439,39 @@ def run_pipeline(
                 session.sql(BREAKDOWN_OVER_TAGGED_SQL).collect()
             )
             _write_csv(breakdown_table, output_dir / "breakdown_by_model.csv")
-        else:
+        elif query_mode == "breakdown":
             breakdown_table = primary_table
             _write_csv(breakdown_table, output_dir / "breakdown_by_model.csv")
+        elif query_mode == "induce":
+            _write_csv(primary_table, output_dir / "induced_hypotheses.csv")
+        elif query_mode in ("discover-panel", "discover"):
+            _write_csv(primary_table, output_dir / "detector_scores.csv")
+            detector_summary, detector_by_model = _summarize_detectors(
+                primary_table.to_pylist()
+            )
+            if detector_summary:
+                _write_dicts_csv(
+                    detector_summary,
+                    list(detector_summary[0].keys()),
+                    output_dir / "detector_summary.csv",
+                )
+            if detector_by_model:
+                _write_dicts_csv(
+                    detector_by_model,
+                    list(detector_by_model[0].keys()),
+                    output_dir / "detector_by_model.csv",
+                )
+        else:
+            _write_csv(primary_table, output_dir / "custom_result.csv")
+            detector_summary, detector_by_model = _summarize_detectors(
+                primary_table.to_pylist()
+            )
+            if detector_summary:
+                _write_dicts_csv(
+                    detector_summary,
+                    list(detector_summary[0].keys()),
+                    output_dir / "detector_summary.csv",
+                )
 
     comparison = None
     ref_path = data_dir / "autofa_reference.parquet"
@@ -311,7 +484,7 @@ def run_pipeline(
 
     metrics = {
         "query_mode": query_mode,
-        "query_file": sql_file.name,
+        "query_file": sql_name,
         "quail_model": model,
         "device": device,
         "gpus": gpus,
@@ -322,18 +495,37 @@ def run_pipeline(
         "comparison_summary": (
             comparison.get("overall") if isinstance(comparison, dict) else None
         ),
+        "detector_summary": detector_summary or None,
     }
     (output_dir / "metrics.json").write_text(
         json.dumps(metrics, indent=2, default=str) + "\n", encoding="utf-8"
     )
 
-    print("\n=== Failure-Mode Breakdown by Model ===")
-    print(
-        _format_markdown_table(
-            breakdown_table.to_pylist(),
-            ["model_key", "failure_mode", "failures", "pct_of_model_failures", "gaming_flagged"],
+    if breakdown_table is not None:
+        print("\n=== Failure-Mode Breakdown by Model ===")
+        print(
+            _format_markdown_table(
+                breakdown_table.to_pylist(),
+                ["model_key", "failure_mode", "failures", "pct_of_model_failures", "gaming_flagged"],
+            )
         )
-    )
+    elif detector_summary:
+        print("\n=== Bottom-Up Detector Validation Summary (Leak-Free) ===")
+        print(
+            _format_markdown_table(
+                detector_summary,
+                [
+                    "detector",
+                    "matches",
+                    "fail_matches",
+                    "pass_matches",
+                    "failure_coverage_pct",
+                    "pass_fp_rate_pct",
+                    "failure_precision_pct",
+                    "lift",
+                ],
+            )
+        )
     print(f"\nWrote outputs to {output_dir}")
     if "wall_s" in report:
         usd = report.get("usd_per_query")
@@ -434,6 +626,8 @@ if modal is not None:
         limit: int | None = None,
         rollout_ids: list[str] | None = None,
         query_mode: str = "tag",
+        custom_sql: str | None = None,
+        custom_sql_name: str = "custom.sql",
         force_download: bool = False,
     ) -> dict[str, object]:
         """Download AutoFA data into the cached volume, run Quail SQL, return artifacts."""
@@ -448,8 +642,13 @@ if modal is not None:
 
         data_dir = Path("/vol/data")
         rollouts_path = data_dir / "rollouts.parquet"
+        all_rollouts_path = data_dir / "all_rollouts.parquet"
         summary_path = data_dir / "dataset_summary.json"
-        needs_prepare = force_download or not rollouts_path.exists()
+        needs_prepare = (
+            force_download
+            or not rollouts_path.exists()
+            or not all_rollouts_path.exists()
+        )
         if not needs_prepare and summary_path.exists():
             cached = json.loads(summary_path.read_text(encoding="utf-8"))
             if cached.get("schema_version") != DATA_SCHEMA_VERSION:
@@ -477,6 +676,8 @@ if modal is not None:
             limit=limit,
             rollout_ids=rollout_ids,
             query_mode=query_mode,
+            custom_sql=custom_sql,
+            custom_sql_name=custom_sql_name,
         )
 
         hf_cache.commit()
@@ -499,12 +700,13 @@ if modal is not None:
         limit: int = 0,
         ids_file: str = "",
         query: str = "tag",
+        sql_file: str = "",
         output_dir: str = "outputs",
         force_download: bool = False,
         explain_only: bool = False,
         data_dir: str = "data",
     ):
-        """Run AutoFA failure tagging on Modal and save results to local `outputs/`.
+        """Run AutoFA top-down tagging or bottom-up discovery on Modal.
 
         Args:
             model: Quail model spec (default: qwen3.8-27b-fp8 on h100-sxm;
@@ -512,9 +714,14 @@ if modal is not None:
             device: Quail device spec (h100-sxm, b200, or l40s).
             gpus: Number of GPUs (1, 2, 4, or 8).
             models: Optional comma-separated subset of AutoFA models (e.g. "super,inkling").
-            limit: Max failed rollouts to evaluate (0 = all 581; e.g. 15 for a smoke test).
+            limit: Max rollouts to evaluate (0 = full table or split).
             ids_file: Optional JSON file containing a list of rollout IDs to evaluate.
-            query: "tag" (per-rollout labels + SQL GROUP BY breakdown) or "breakdown" (single query).
+            query: "tag" (top-down taxonomy), "breakdown" (top-down GROUP BY),
+                "induce" (bottom-up Round 1 AI.MAP over 45 failures),
+                "discover-panel" (bottom-up detector scoring on 240-rollout panel),
+                "discover" (bottom-up detector validation on all 4,086 rollouts),
+                or "sql" (run custom --sql-file).
+            sql_file: Optional path to a custom Quail SQL file (used with --query sql or to override).
             output_dir: Local directory where CSV/JSON/plan outputs are written.
             force_download: Re-download AutoFA archives on Modal even if cached.
             explain_only: Compile and print query.explain() locally on CPU without launching Modal.
@@ -525,6 +732,16 @@ if modal is not None:
         rollout_ids = (
             json.loads(Path(ids_file).read_text(encoding="utf-8")) if ids_file else None
         )
+        custom_sql = None
+        custom_sql_name = "custom.sql"
+        if sql_file:
+            sf = Path(sql_file)
+            if not sf.is_absolute() and not sf.exists():
+                sf = EXAMPLE_DIR / sf
+            custom_sql = sf.read_text(encoding="utf-8")
+            custom_sql_name = sf.name
+            if query == "tag":
+                query = "sql"
 
         local_out = Path(output_dir)
         if not local_out.is_absolute():
@@ -544,6 +761,8 @@ if modal is not None:
                 limit=effective_limit,
                 rollout_ids=rollout_ids,
                 query_mode=query,
+                custom_sql=custom_sql,
+                custom_sql_name=custom_sql_name,
                 explain_only=True,
             )
             return
@@ -569,6 +788,8 @@ if modal is not None:
             limit=effective_limit,
             rollout_ids=rollout_ids,
             query_mode=query,
+            custom_sql=custom_sql,
+            custom_sql_name=custom_sql_name,
             force_download=force_download,
         )
 
@@ -613,9 +834,15 @@ def _cli() -> None:
     )
     parser.add_argument(
         "--query",
-        choices=["tag", "breakdown"],
+        choices=["tag", "breakdown", "induce", "discover-panel", "discover", "sql"],
         default="tag",
-        help="'tag' runs tag_failures.sql + SQL GROUP BY; 'breakdown' runs breakdown_by_model.sql directly.",
+        help="Workflow stage: 'tag', 'breakdown', 'induce', 'discover-panel', 'discover', or 'sql'.",
+    )
+    parser.add_argument(
+        "--inspect",
+        nargs="+",
+        default=None,
+        help="Inspect specific rollout IDs locally on CPU (e.g. --inspect glm:151:1 super:196:1).",
     )
     parser.add_argument(
         "--explain-only",
@@ -623,6 +850,10 @@ def _cli() -> None:
         help="Compile and print query.explain() on CPU without running GPU inference.",
     )
     args = parser.parse_args()
+
+    if args.inspect:
+        inspect_rollouts(args.data_dir, args.inspect)
+        return
 
     run_pipeline(
         data_dir=args.data_dir,

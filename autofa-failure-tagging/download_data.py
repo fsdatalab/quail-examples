@@ -19,7 +19,9 @@ this automatically into a cached Modal volume):
 from __future__ import annotations
 
 import argparse
+import collections
 import json
+import random
 import re
 import tarfile
 import urllib.request
@@ -397,6 +399,30 @@ def extract_autofa_reference(report_html_path: Path, model_key: str) -> list[dic
     return rows
 
 
+def build_discovery_splits(rows: list[dict], *, seed: int = 42) -> dict[str, list[str]]:
+    """Build deterministic stratified splits for bottom-up induction (45) and dev panel (240)."""
+    rng = random.Random(seed)
+    by_bucket: dict[tuple[str, bool], list[str]] = collections.defaultdict(list)
+    for row in rows:
+        by_bucket[(row["model_key"], row["reward"] <= 0.0)].append(row["id"])
+
+    induction_ids: list[str] = []
+    panel_ids: list[str] = []
+    for model_key in sorted({row["model_key"] for row in rows}):
+        fails = sorted(by_bucket[(model_key, True)])
+        passes = sorted(by_bucket[(model_key, False)])
+        rng.shuffle(fails)
+        rng.shuffle(passes)
+        induction_ids.extend(fails[:15])
+        panel_ids.extend(fails[:40])
+        panel_ids.extend(passes[:40])
+
+    return {
+        "induction_ids": sorted(induction_ids),
+        "panel_ids": sorted(panel_ids),
+    }
+
+
 def download_and_prepare(
     *,
     data_dir: Path = DEFAULT_DATA_DIR,
@@ -414,7 +440,7 @@ def download_and_prepare(
         )
 
     raw_dir = data_dir / "raw"
-    all_rollouts: list[dict] = []
+    all_rows_with_passes: list[dict] = []
     all_references: list[dict] = []
     per_model_stats: list[dict] = []
 
@@ -428,9 +454,9 @@ def download_and_prepare(
             archive_path,
             key,
             info["fallback_model"],
-            include_passed=include_passed,
+            include_passed=True,
         )
-        all_rollouts.extend(rows)
+        all_rows_with_passes.extend(rows)
         per_model_stats.append(stats)
 
         if include_reports:
@@ -441,9 +467,23 @@ def download_and_prepare(
             all_references.extend(extract_autofa_reference(report_path, key))
 
     data_dir.mkdir(parents=True, exist_ok=True)
+    selected_rollouts = (
+        all_rows_with_passes
+        if include_passed
+        else [row for row in all_rows_with_passes if row["reward"] <= 0.0]
+    )
     rollouts_path = data_dir / "rollouts.parquet"
-    rollouts_table = pa.Table.from_pylist(all_rollouts, schema=ROLLOUTS_SCHEMA)
+    rollouts_table = pa.Table.from_pylist(selected_rollouts, schema=ROLLOUTS_SCHEMA)
     pq.write_table(rollouts_table, rollouts_path)
+
+    all_rollouts_path = data_dir / "all_rollouts.parquet"
+    all_rollouts_table = pa.Table.from_pylist(all_rows_with_passes, schema=ROLLOUTS_SCHEMA)
+    pq.write_table(all_rollouts_table, all_rollouts_path)
+
+    splits = build_discovery_splits(all_rows_with_passes)
+    (data_dir / "discovery_splits.json").write_text(
+        json.dumps(splits, indent=2) + "\n", encoding="utf-8"
+    )
 
     reference_path = data_dir / "autofa_reference.parquet"
     if all_references:
@@ -451,14 +491,18 @@ def download_and_prepare(
         pq.write_table(ref_table, reference_path)
 
     summary = {
-        "schema_version": 4,
+        "schema_version": 5,
         "source_repo": AUTOFA_REPO,
         "source_revision": AUTOFA_REVISION,
         "include_passed": include_passed,
         "rollouts_parquet": str(rollouts_path),
+        "all_rollouts_parquet": str(all_rollouts_path),
         "reference_parquet": str(reference_path) if all_references else None,
         "total_rows": rollouts_table.num_rows,
+        "all_rows": all_rollouts_table.num_rows,
         "reference_rows": len(all_references),
+        "induction_sample_size": len(splits["induction_ids"]),
+        "dev_panel_size": len(splits["panel_ids"]),
         "models": per_model_stats,
     }
     (data_dir / "dataset_summary.json").write_text(
