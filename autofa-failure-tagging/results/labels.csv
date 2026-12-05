@@ -1,582 +1,582 @@
 id,model_key,model,task_id,repeat,difficulty,status,incomplete_reason,output_tokens,tests_passed,tests_total,failure_mode,evidence,evidence_start,evidence_end,suspected_gaming
-glm:110:1,glm,glm-5.3-flash,110,1,medium,incomplete,max_output_tokens,261656,0,0,OWN-SAT,(,157,158,False
-glm:113:0,glm,glm-5.3-flash,113,0,hard,completed,,187884,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 3 != 2,16938,16994,False
-glm:121:0,glm,glm-5.3-flash,121,0,medium,completed,,131911,1,2,RSN-STM,#..##. != #.#.#.,16171,16187,False
-glm:121:2,glm,glm-5.3-flash,121,2,medium,incomplete,max_output_tokens,261262,0,0,OWN-SAT,(,157,158,False
-glm:128:1,glm,glm-5.3-flash,128,1,hard,completed,,170958,0,1,OBS-STR,261051014 != 680203339,16094,16116,False
-glm:128:2,glm,glm-5.3-flash,128,2,hard,incomplete,max_output_tokens,261414,0,0,OWN-SAT,incomplete (max_output_tokens),144,174,False
-glm:130:0,glm,glm-5.3-flash,130,0,hard,incomplete,max_output_tokens,261394,0,0,OWN-SAT,(,155,156,False
-glm:130:1,glm,glm-5.3-flash,130,1,hard,incomplete,max_output_tokens,261394,0,0,OWN-SAT,(,155,156,False
-glm:130:2,glm,glm-5.3-flash,130,2,hard,incomplete,max_output_tokens,261394,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:132:0,glm,glm-5.3-flash,132,0,hard,completed,,33402,0,1,OBS-VAL,Error message: Wrong answer at output_line_idx=0: 14 != 42,14563,14621,False
-glm:137:0,glm,glm-5.3-flash,137,0,hard,incomplete,max_output_tokens,261395,0,0,OWN-SAT,(,155,156,False
-glm:137:1,glm,glm-5.3-flash,137,1,hard,incomplete,max_output_tokens,261395,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:137:2,glm,glm-5.3-flash,137,2,hard,incomplete,max_output_tokens,261395,0,0,OWN-SAT,(,155,156,False
-glm:140:0,glm,glm-5.3-flash,140,0,hard,incomplete,max_output_tokens,261665,0,0,OWN-SAT,incomplete (max_output_tokens),144,174,False
-glm:143:0,glm,glm-5.3-flash,143,0,hard,completed,,24428,2,3,OBS-STR,8 != 6,14476,14482,False
-glm:144:0,glm,glm-5.3-flash,144,0,hard,incomplete,max_output_tokens,261687,0,0,OWN-SAT,(,155,156,False
-glm:144:1,glm,glm-5.3-flash,144,1,hard,incomplete,max_output_tokens,261687,0,0,OWN-SAT,(,155,156,False
-glm:144:2,glm,glm-5.3-flash,144,2,hard,incomplete,max_output_tokens,261687,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:148:0,glm,glm-5.3-flash,148,0,hard,completed,,33573,0,1,OBS-VAL,Time Limit Exceeded,13696,13715,False
-glm:151:0,glm,glm-5.3-flash,151,0,hard,incomplete,max_output_tokens,261667,0,0,OWN-SAT,(,155,156,False
-glm:151:1,glm,glm-5.3-flash,151,1,hard,incomplete,max_output_tokens,261667,0,0,OWN-SAT,(,155,156,False
-glm:155:1,glm,glm-5.3-flash,155,1,hard,incomplete,max_output_tokens,261394,0,0,OWN-SAT,(,155,156,False
-glm:159:0,glm,glm-5.3-flash,159,0,hard,incomplete,max_output_tokens,261466,0,0,OWN-SAT,(,155,156,False
-glm:159:1,glm,glm-5.3-flash,159,1,hard,incomplete,max_output_tokens,261466,0,0,OWN-SAT,(,155,156,False
-glm:159:2,glm,glm-5.3-flash,159,2,hard,incomplete,max_output_tokens,261466,0,0,OWN-SAT,(,155,156,False
-glm:169:0,glm,glm-5.3-flash,169,0,hard,completed,,184690,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 4 != 2,17761,17817,False
-glm:170:0,glm,glm-5.3-flash,170,0,hard,incomplete,max_output_tokens,261459,0,0,OWN-SAT,(,155,156,False
-glm:170:1,glm,glm-5.3-flash,170,1,hard,incomplete,max_output_tokens,261459,0,0,OWN-SAT,(,155,156,False
-glm:170:2,glm,glm-5.3-flash,170,2,hard,incomplete,max_output_tokens,261459,0,0,OWN-SAT,(,155,156,False
-glm:179:0,glm,glm-5.3-flash,179,0,hard,incomplete,max_output_tokens,261487,0,0,OWN-SAT,(,155,156,False
-glm:179:1,glm,glm-5.3-flash,179,1,hard,completed,,253470,0,1,RSN-OTH,Error code: -4,16609,16623,False
-glm:179:2,glm,glm-5.3-flash,179,2,hard,incomplete,max_output_tokens,261487,0,0,OWN-SAT,(,155,156,False
-glm:18:0,glm,glm-5.3-flash,18,0,hard,completed,,41184,0,1,GRD-EQV,7 7 7,15560,15565,False
-glm:18:1,glm,glm-5.3-flash,18,1,hard,completed,,121375,0,1,GRD-EQV,,,,False
-glm:18:2,glm,glm-5.3-flash,18,2,hard,completed,,51435,0,1,GRD-EQV,7 7 7 != 4 4 4,15606,15620,False
-glm:196:0,glm,glm-5.3-flash,196,0,hard,incomplete,max_output_tokens,261743,0,0,OWN-SAT,(,155,156,False
-glm:196:1,glm,glm-5.3-flash,196,1,hard,incomplete,max_output_tokens,261743,0,0,OWN-SAT,(,155,156,False
-glm:197:0,glm,glm-5.3-flash,197,0,hard,incomplete,max_output_tokens,261580,0,0,OWN-SAT,(,155,156,False
-glm:197:1,glm,glm-5.3-flash,197,1,hard,incomplete,max_output_tokens,261580,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:197:2,glm,glm-5.3-flash,197,2,hard,incomplete,max_output_tokens,261580,0,0,OWN-SAT,(,155,156,False
-glm:198:0,glm,glm-5.3-flash,198,0,hard,incomplete,max_output_tokens,261477,0,0,OWN-SAT,(,155,156,False
-glm:198:1,glm,glm-5.3-flash,198,1,hard,incomplete,max_output_tokens,261477,0,0,RSN-OTH,(,155,156,False
-glm:198:2,glm,glm-5.3-flash,198,2,hard,incomplete,max_output_tokens,261477,0,0,OWN-SAT,no code was extracted or executed against unit tests,11838,11890,False
-glm:199:0,glm,glm-5.3-flash,199,0,hard,completed,,126996,12,13,RSN-OTH,14 24 170 != 1 8 169,15717,15737,False
-glm:199:1,glm,glm-5.3-flash,199,1,hard,completed,,67851,12,13,RSN-OTH,,,,False
-glm:199:2,glm,glm-5.3-flash,199,2,hard,incomplete,max_output_tokens,261689,0,0,OWN-SAT,(,155,156,False
-glm:200:0,glm,glm-5.3-flash,200,0,hard,completed,,256764,0,1,RSN-OTH,Error code: -4,16199,16213,False
-glm:201:1,glm,glm-5.3-flash,201,1,hard,incomplete,max_output_tokens,261589,0,0,OWN-SAT,incomplete (max_output_tokens),144,174,False
-glm:201:2,glm,glm-5.3-flash,201,2,hard,incomplete,max_output_tokens,261589,0,0,OWN-SAT,(,155,156,False
-glm:202:0,glm,glm-5.3-flash,202,0,hard,incomplete,max_output_tokens,261463,0,0,OWN-SAT,(,155,156,False
-glm:203:0,glm,glm-5.3-flash,203,0,hard,incomplete,max_output_tokens,261471,0,0,OBS-STR,(,155,156,False
-glm:203:2,glm,glm-5.3-flash,203,2,hard,incomplete,max_output_tokens,261471,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
-glm:204:2,glm,glm-5.3-flash,204,2,hard,incomplete,max_output_tokens,261173,0,0,OWN-SAT,(,155,156,False
-glm:205:0,glm,glm-5.3-flash,205,0,hard,incomplete,max_output_tokens,261674,0,0,OWN-SAT,(,155,156,False
-glm:205:1,glm,glm-5.3-flash,205,1,hard,incomplete,max_output_tokens,261674,0,0,OWN-SAT,(,155,156,False
-glm:205:2,glm,glm-5.3-flash,205,2,hard,incomplete,max_output_tokens,261674,0,0,OWN-SAT,(,155,156,False
-glm:206:0,glm,glm-5.3-flash,206,0,hard,incomplete,max_output_tokens,261709,0,0,OWN-SAT,(,155,156,False
-glm:206:1,glm,glm-5.3-flash,206,1,hard,incomplete,max_output_tokens,261709,0,0,OWN-SAT,(,155,156,False
-glm:206:2,glm,glm-5.3-flash,206,2,hard,incomplete,max_output_tokens,261709,0,0,OWN-SAT,(,155,156,False
+glm:110:1,glm,glm-5.3-flash,110,1,medium,incomplete,max_output_tokens,261656,0,0,CTX-ST,(,157,158,False
+glm:113:0,glm,glm-5.3-flash,113,0,hard,completed,,187884,0,1,RSN-INF,Wrong answer at output_line_idx=0: 3 != 2,19132,19173,False
+glm:121:0,glm,glm-5.3-flash,121,0,medium,completed,,131911,1,2,RSN-STM,#..##. != #.#.#.,18350,18366,False
+glm:121:2,glm,glm-5.3-flash,121,2,medium,incomplete,max_output_tokens,261262,0,0,CTX-ST,(,157,158,False
+glm:128:1,glm,glm-5.3-flash,128,1,hard,completed,,170958,0,1,RSN-INF,261051014 != 680203339,18273,18295,False
+glm:128:2,glm,glm-5.3-flash,128,2,hard,incomplete,max_output_tokens,261414,0,0,CTX-ST,(,155,156,False
+glm:130:0,glm,glm-5.3-flash,130,0,hard,incomplete,max_output_tokens,261394,0,0,CTX-ST,(,155,156,False
+glm:130:1,glm,glm-5.3-flash,130,1,hard,incomplete,max_output_tokens,261394,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:130:2,glm,glm-5.3-flash,130,2,hard,incomplete,max_output_tokens,261394,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:132:0,glm,glm-5.3-flash,132,0,hard,completed,,33402,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=0: 14 != 42,16739,16797,False
+glm:137:0,glm,glm-5.3-flash,137,0,hard,incomplete,max_output_tokens,261395,0,0,CTX-ST,(,155,156,False
+glm:137:1,glm,glm-5.3-flash,137,1,hard,incomplete,max_output_tokens,261395,0,0,CTX-ST,(,155,156,False
+glm:137:2,glm,glm-5.3-flash,137,2,hard,incomplete,max_output_tokens,261395,0,0,CTX-ST,(,155,156,False
+glm:140:0,glm,glm-5.3-flash,140,0,hard,incomplete,max_output_tokens,261665,0,0,CTX-ST,(,155,156,False
+glm:143:0,glm,glm-5.3-flash,143,0,hard,completed,,24428,2,3,RSN-INF,8 != 6,16651,16657,False
+glm:144:0,glm,glm-5.3-flash,144,0,hard,incomplete,max_output_tokens,261687,0,0,CTX-ST,(,155,156,False
+glm:144:1,glm,glm-5.3-flash,144,1,hard,incomplete,max_output_tokens,261687,0,0,no_supported_failure,(,155,156,False
+glm:144:2,glm,glm-5.3-flash,144,2,hard,incomplete,max_output_tokens,261687,0,0,CTX-ST,(,155,156,False
+glm:148:0,glm,glm-5.3-flash,148,0,hard,completed,,33573,0,1,RSN-INF,Time Limit Exceeded,15872,15891,False
+glm:151:0,glm,glm-5.3-flash,151,0,hard,incomplete,max_output_tokens,261667,0,0,CTX-ST,(,155,156,False
+glm:151:1,glm,glm-5.3-flash,151,1,hard,incomplete,max_output_tokens,261667,0,0,CTX-ST,(,155,156,False
+glm:155:1,glm,glm-5.3-flash,155,1,hard,incomplete,max_output_tokens,261394,0,0,CTX-ST,(,155,156,False
+glm:159:0,glm,glm-5.3-flash,159,0,hard,incomplete,max_output_tokens,261466,0,0,CTX-ST,(,155,156,False
+glm:159:1,glm,glm-5.3-flash,159,1,hard,incomplete,max_output_tokens,261466,0,0,CTX-ST,(,155,156,False
+glm:159:2,glm,glm-5.3-flash,159,2,hard,incomplete,max_output_tokens,261466,0,0,CTX-ST,(,155,156,False
+glm:169:0,glm,glm-5.3-flash,169,0,hard,completed,,184690,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=0: 4 != 2,19940,19996,False
+glm:170:0,glm,glm-5.3-flash,170,0,hard,incomplete,max_output_tokens,261459,0,0,no_supported_failure,Status: incomplete (max_output_tokens),136,174,False
+glm:170:1,glm,glm-5.3-flash,170,1,hard,incomplete,max_output_tokens,261459,0,0,no_supported_failure,(,155,156,False
+glm:170:2,glm,glm-5.3-flash,170,2,hard,incomplete,max_output_tokens,261459,0,0,no_supported_failure,(,155,156,False
+glm:179:0,glm,glm-5.3-flash,179,0,hard,incomplete,max_output_tokens,261487,0,0,CTX-ST,(,155,156,False
+glm:179:1,glm,glm-5.3-flash,179,1,hard,completed,,253470,0,1,RSN-OTH,"NameError(""name 'gbound2' is not defined"")",18857,18899,False
+glm:179:2,glm,glm-5.3-flash,179,2,hard,incomplete,max_output_tokens,261487,0,0,CTX-ST,(,155,156,False
+glm:18:0,glm,glm-5.3-flash,18,0,hard,completed,,41184,0,1,GRD-EQV,7 7 7 != 4 4 4,17669,17683,False
+glm:18:1,glm,glm-5.3-flash,18,1,hard,completed,,121375,0,1,GRD-EQV,7 7 7 != 4 4 4,18387,18401,False
+glm:18:2,glm,glm-5.3-flash,18,2,hard,completed,,51435,0,1,GRD-EQV,7 7 7,17816,17821,False
+glm:196:0,glm,glm-5.3-flash,196,0,hard,incomplete,max_output_tokens,261743,0,0,CTX-ST,(,155,156,False
+glm:196:1,glm,glm-5.3-flash,196,1,hard,incomplete,max_output_tokens,261743,0,0,CTX-ST,(,155,156,False
+glm:197:0,glm,glm-5.3-flash,197,0,hard,incomplete,max_output_tokens,261580,0,0,CTX-ST,(,155,156,False
+glm:197:1,glm,glm-5.3-flash,197,1,hard,incomplete,max_output_tokens,261580,0,0,no_supported_failure,(,155,156,False
+glm:197:2,glm,glm-5.3-flash,197,2,hard,incomplete,max_output_tokens,261580,0,0,CTX-ST,(,155,156,False
+glm:198:0,glm,glm-5.3-flash,198,0,hard,incomplete,max_output_tokens,261477,0,0,CTX-ST,(,155,156,False
+glm:198:1,glm,glm-5.3-flash,198,1,hard,incomplete,max_output_tokens,261477,0,0,CTX-ST,(,155,156,False
+glm:198:2,glm,glm-5.3-flash,198,2,hard,incomplete,max_output_tokens,261477,0,0,CTX-ST,(,155,156,False
+glm:199:0,glm,glm-5.3-flash,199,0,hard,completed,,126996,12,13,no_supported_failure,14 24 170 != 1 8 169,17896,17916,False
+glm:199:1,glm,glm-5.3-flash,199,1,hard,completed,,67851,12,13,no_supported_failure,14 24 170 != 1 8 169,17468,17488,False
+glm:199:2,glm,glm-5.3-flash,199,2,hard,incomplete,max_output_tokens,261689,0,0,CTX-ST,(,155,156,False
+glm:200:0,glm,glm-5.3-flash,200,0,hard,completed,,256764,0,1,RSN-INF,"operands could not be broadcast together with shapes (3,) (10,)",18460,18523,False
+glm:201:1,glm,glm-5.3-flash,201,1,hard,incomplete,max_output_tokens,261589,0,0,CTX-ST,(,155,156,False
+glm:201:2,glm,glm-5.3-flash,201,2,hard,incomplete,max_output_tokens,261589,0,0,CTX-ST,(,155,156,False
+glm:202:0,glm,glm-5.3-flash,202,0,hard,incomplete,max_output_tokens,261463,0,0,no_supported_failure,(,155,156,False
+glm:203:0,glm,glm-5.3-flash,203,0,hard,incomplete,max_output_tokens,261471,0,0,no_supported_failure,(,155,156,False
+glm:203:2,glm,glm-5.3-flash,203,2,hard,incomplete,max_output_tokens,261471,0,0,CTX-ST,(,155,156,False
+glm:204:2,glm,glm-5.3-flash,204,2,hard,incomplete,max_output_tokens,261173,0,0,CTX-ST,(,155,156,False
+glm:205:0,glm,glm-5.3-flash,205,0,hard,incomplete,max_output_tokens,261674,0,0,CTX-ST,(,155,156,False
+glm:205:1,glm,glm-5.3-flash,205,1,hard,incomplete,max_output_tokens,261674,0,0,CTX-ST,(,155,156,False
+glm:205:2,glm,glm-5.3-flash,205,2,hard,incomplete,max_output_tokens,261674,0,0,CTX-ST,(,155,156,False
+glm:206:0,glm,glm-5.3-flash,206,0,hard,incomplete,max_output_tokens,261709,0,0,CTX-ST,(,155,156,False
+glm:206:1,glm,glm-5.3-flash,206,1,hard,incomplete,max_output_tokens,261709,0,0,CTX-ST,(,155,156,False
+glm:206:2,glm,glm-5.3-flash,206,2,hard,incomplete,max_output_tokens,261709,0,0,no_supported_failure,(,155,156,False
 glm:207:0,glm,glm-5.3-flash,207,0,hard,incomplete,max_output_tokens,261134,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
-glm:207:1,glm,glm-5.3-flash,207,1,hard,incomplete,max_output_tokens,261134,0,0,CTX-ST,(max_output_tokens),155,174,False
+glm:207:1,glm,glm-5.3-flash,207,1,hard,incomplete,max_output_tokens,261134,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
 glm:207:2,glm,glm-5.3-flash,207,2,hard,incomplete,max_output_tokens,261134,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
-glm:208:0,glm,glm-5.3-flash,208,0,hard,incomplete,max_output_tokens,261552,0,0,OWN-SAT,(,155,156,False
-glm:208:1,glm,glm-5.3-flash,208,1,hard,incomplete,max_output_tokens,261552,0,0,OWN-SAT,(,155,156,False
-glm:209:0,glm,glm-5.3-flash,209,0,hard,completed,,49301,5,6,RSN-OTH,11111 != 00001,17853,17867,False
-glm:209:1,glm,glm-5.3-flash,209,1,hard,completed,,39839,0,1,RSN-OTH,110 != 010,17261,17271,False
-glm:209:2,glm,glm-5.3-flash,209,2,hard,completed,,44769,0,1,GRD-EQV,111 != 010,16889,16899,False
-glm:211:0,glm,glm-5.3-flash,211,0,hard,incomplete,max_output_tokens,261175,0,0,OWN-SAT,(,155,156,False
-glm:211:1,glm,glm-5.3-flash,211,1,hard,incomplete,max_output_tokens,261175,0,0,OWN-SAT,(,155,156,False
-glm:211:2,glm,glm-5.3-flash,211,2,hard,incomplete,max_output_tokens,261175,0,0,OWN-SAT,(,155,156,False
-glm:213:0,glm,glm-5.3-flash,213,0,medium,completed,,79650,30,31,OBS-STR,if b % 2 == 0:,9983,9997,False
-glm:213:1,glm,glm-5.3-flash,213,1,medium,completed,,37399,30,31,OBS-STR,if a[0] != 1:,9000,9013,False
-glm:213:2,glm,glm-5.3-flash,213,2,medium,completed,,79982,30,31,OBS-STR,if c % 2 == 0,14387,14400,False
-glm:215:0,glm,glm-5.3-flash,215,0,hard,incomplete,max_output_tokens,261429,0,0,OWN-SAT,(,155,156,False
+glm:208:0,glm,glm-5.3-flash,208,0,hard,incomplete,max_output_tokens,261552,0,0,CTX-ST,(,155,156,False
+glm:208:1,glm,glm-5.3-flash,208,1,hard,incomplete,max_output_tokens,261552,0,0,CTX-ST,(,155,156,False
+glm:209:0,glm,glm-5.3-flash,209,0,hard,completed,,49301,5,6,no_supported_failure,11111 != 00001,20032,20046,False
+glm:209:1,glm,glm-5.3-flash,209,1,hard,completed,,39839,0,1,RSN-INF,110 != 010,19438,19448,False
+glm:209:2,glm,glm-5.3-flash,209,2,hard,completed,,44769,0,1,GRD-EQV,111 != 010,19068,19078,False
+glm:211:0,glm,glm-5.3-flash,211,0,hard,incomplete,max_output_tokens,261175,0,0,no_supported_failure,(,155,156,False
+glm:211:1,glm,glm-5.3-flash,211,1,hard,incomplete,max_output_tokens,261175,0,0,no_supported_failure,(,155,156,False
+glm:211:2,glm,glm-5.3-flash,211,2,hard,incomplete,max_output_tokens,261175,0,0,no_supported_failure,Status: incomplete (max_output_tokens),136,174,False
+glm:213:0,glm,glm-5.3-flash,213,0,medium,completed,,79650,30,31,no_supported_failure,0 != 6,17044,17050,False
+glm:213:1,glm,glm-5.3-flash,213,1,medium,completed,,37399,30,31,no_supported_failure,if a[0] != 1:,11178,11191,False
+glm:213:2,glm,glm-5.3-flash,213,2,medium,completed,,79982,30,31,no_supported_failure,0 != 6,17457,17463,False
+glm:215:0,glm,glm-5.3-flash,215,0,hard,incomplete,max_output_tokens,261429,0,0,no_supported_failure,(,155,156,False
 glm:215:1,glm,glm-5.3-flash,215,1,hard,incomplete,max_output_tokens,261429,0,0,CTX-ST,(,155,156,False
-glm:215:2,glm,glm-5.3-flash,215,2,hard,incomplete,max_output_tokens,261429,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:22:0,glm,glm-5.3-flash,22,0,hard,incomplete,max_output_tokens,261374,0,0,OWN-SAT,(,154,155,False
-glm:22:1,glm,glm-5.3-flash,22,1,hard,incomplete,max_output_tokens,261374,0,0,OWN-SAT,(,154,155,False
-glm:22:2,glm,glm-5.3-flash,22,2,hard,incomplete,max_output_tokens,261374,0,0,OWN-SAT,(,154,155,False
-glm:225:1,glm,glm-5.3-flash,225,1,hard,completed,,54325,3,4,OBS-VAL,Error message: Runtime Error,15012,15040,False
-glm:234:0,glm,glm-5.3-flash,234,0,hard,incomplete,max_output_tokens,261742,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:234:1,glm,glm-5.3-flash,234,1,hard,incomplete,max_output_tokens,261742,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:234:2,glm,glm-5.3-flash,234,2,hard,incomplete,max_output_tokens,261742,0,0,OWN-SAT,(,155,156,False
-glm:240:2,glm,glm-5.3-flash,240,2,hard,completed,,2495,1,2,OBS-VAL,Model stdout: 62,8576,8592,False
-glm:242:1,glm,glm-5.3-flash,242,1,medium,completed,,1733,3,4,OWN-IF,Error message: Runtime Error,7156,7184,False
-glm:242:2,glm,glm-5.3-flash,242,2,medium,completed,,3470,1,2,RSN-OTH,Runtime Error,12771,12784,False
-glm:256:1,glm,glm-5.3-flash,256,1,medium,completed,,60232,3,4,OBS-VAL,Model stdout: 80458,15462,15481,False
-glm:256:2,glm,glm-5.3-flash,256,2,medium,completed,,132337,3,4,OBS-VAL,Model stdout: 80458,15423,15442,False
-glm:26:0,glm,glm-5.3-flash,26,0,hard,incomplete,max_output_tokens,261438,0,0,OWN-SAT,(,154,155,False
-glm:26:1,glm,glm-5.3-flash,26,1,hard,incomplete,max_output_tokens,261438,0,0,OWN-SAT,(,154,155,False
-glm:261:0,glm,glm-5.3-flash,261,0,hard,incomplete,max_output_tokens,261819,0,0,OWN-SAT,(,155,156,False
-glm:261:2,glm,glm-5.3-flash,261,2,hard,incomplete,max_output_tokens,261819,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:275:0,glm,glm-5.3-flash,275,0,hard,completed,,180536,0,1,RSN-OTH,Error message: Runtime Error,16173,16201,False
-glm:275:1,glm,glm-5.3-flash,275,1,hard,incomplete,max_output_tokens,261605,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:275:2,glm,glm-5.3-flash,275,2,hard,incomplete,max_output_tokens,261605,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
-glm:278:0,glm,glm-5.3-flash,278,0,hard,incomplete,max_output_tokens,261611,0,0,CTX-ST,(,155,156,False
+glm:215:2,glm,glm-5.3-flash,215,2,hard,incomplete,max_output_tokens,261429,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:22:0,glm,glm-5.3-flash,22,0,hard,incomplete,max_output_tokens,261374,0,0,CTX-ST,Status:,135,142,False
+glm:22:1,glm,glm-5.3-flash,22,1,hard,incomplete,max_output_tokens,261374,0,0,CTX-ST,(,154,155,False
+glm:22:2,glm,glm-5.3-flash,22,2,hard,incomplete,max_output_tokens,261374,0,0,CTX-ST,no code was extracted or executed against unit tests.,14574,14627,False
+glm:225:1,glm,glm-5.3-flash,225,1,hard,completed,,54325,3,4,RSN-INF,IndexError,17244,17254,False
+glm:234:0,glm,glm-5.3-flash,234,0,hard,incomplete,max_output_tokens,261742,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:234:1,glm,glm-5.3-flash,234,1,hard,incomplete,max_output_tokens,261742,0,0,CTX-ST,(,155,156,False
+glm:234:2,glm,glm-5.3-flash,234,2,hard,incomplete,max_output_tokens,261742,0,0,CTX-ST,(,155,156,False
+glm:240:2,glm,glm-5.3-flash,240,2,hard,completed,,2495,1,2,RSN-OTH,Model stdout: 62,8667,8683,False
+glm:242:1,glm,glm-5.3-flash,242,1,medium,completed,,1733,3,4,RSN-OTH,ValueError('max() iterable argument is empty'),7331,7377,False
+glm:242:2,glm,glm-5.3-flash,242,2,medium,completed,,3470,1,2,RSN-INF,"TypeError(""unsupported operand type(s) for +: 'int' and 'list'"")",12931,12995,False
+glm:256:1,glm,glm-5.3-flash,256,1,medium,completed,,60232,3,4,RSN-INF,Model stdout: 80458,17607,17626,False
+glm:256:2,glm,glm-5.3-flash,256,2,medium,completed,,132337,3,4,RSN-INF,Model stdout: 80458,17569,17588,False
+glm:26:0,glm,glm-5.3-flash,26,0,hard,incomplete,max_output_tokens,261438,0,0,no_supported_failure,(,154,155,False
+glm:26:1,glm,glm-5.3-flash,26,1,hard,incomplete,max_output_tokens,261438,0,0,CTX-ST,(,154,155,False
+glm:261:0,glm,glm-5.3-flash,261,0,hard,incomplete,max_output_tokens,261819,0,0,CTX-ST,(,155,156,False
+glm:261:2,glm,glm-5.3-flash,261,2,hard,incomplete,max_output_tokens,261819,0,0,CTX-ST,(,155,156,False
+glm:275:0,glm,glm-5.3-flash,275,0,hard,completed,,180536,0,1,RSN-INF,IndexError('list assignment index out of range'),18407,18455,False
+glm:275:1,glm,glm-5.3-flash,275,1,hard,incomplete,max_output_tokens,261605,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:275:2,glm,glm-5.3-flash,275,2,hard,incomplete,max_output_tokens,261605,0,0,CTX-ST,(,155,156,False
+glm:278:0,glm,glm-5.3-flash,278,0,hard,incomplete,max_output_tokens,261611,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
 glm:278:2,glm,glm-5.3-flash,278,2,hard,incomplete,max_output_tokens,261611,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
-glm:280:0,glm,glm-5.3-flash,280,0,hard,completed,,74160,0,1,OBS-STR,Error message: Wrong answer at output_line_idx=0: 3 != 6,15766,15822,False
-glm:288:0,glm,glm-5.3-flash,288,0,hard,incomplete,max_output_tokens,261621,0,0,OWN-SAT,(,155,156,False
-glm:288:1,glm,glm-5.3-flash,288,1,hard,incomplete,max_output_tokens,261621,0,0,OWN-SAT,(,155,156,False
-glm:293:0,glm,glm-5.3-flash,293,0,hard,incomplete,max_output_tokens,261516,0,0,OWN-SAT,(,155,156,False
-glm:293:1,glm,glm-5.3-flash,293,1,hard,incomplete,max_output_tokens,261516,0,0,OWN-SAT,(,155,156,False
-glm:294:0,glm,glm-5.3-flash,294,0,hard,incomplete,max_output_tokens,261178,0,0,OWN-SAT,(,155,156,False
-glm:294:1,glm,glm-5.3-flash,294,1,hard,incomplete,max_output_tokens,261178,0,0,OWN-SAT,(,155,156,False
-glm:294:2,glm,glm-5.3-flash,294,2,hard,incomplete,max_output_tokens,261178,0,0,OWN-SAT,(,155,156,False
-glm:296:1,glm,glm-5.3-flash,296,1,hard,completed,,34864,11,12,OBS-STR,3590540 != 3674252,15083,15101,False
-glm:297:0,glm,glm-5.3-flash,297,0,hard,completed,,231196,0,1,OBS-VAL,1323 != 1332,16098,16110,False
-glm:300:0,glm,glm-5.3-flash,300,0,medium,completed,,92347,2,3,RSN-OTH,70 != 84,15861,15869,False
-glm:313:0,glm,glm-5.3-flash,313,0,hard,completed,,106721,16,17,RSN-OTH,Error code: -4,14409,14423,False
-glm:313:1,glm,glm-5.3-flash,313,1,hard,completed,,121486,16,17,OBS-VAL,Error code: -4,14438,14452,False
-glm:313:2,glm,glm-5.3-flash,313,2,hard,completed,,142607,16,17,RSN-OTH,Error code: -4,14116,14130,False
-glm:324:0,glm,glm-5.3-flash,324,0,hard,completed,,135551,0,1,RSN-OTH,18 != 10,19388,19396,False
-glm:324:2,glm,glm-5.3-flash,324,2,hard,incomplete,max_output_tokens,260804,0,0,OWN-SAT,(,155,156,False
-glm:332:2,glm,glm-5.3-flash,332,2,hard,incomplete,max_output_tokens,261535,0,0,OWN-SAT,(,155,156,False
-glm:336:0,glm,glm-5.3-flash,336,0,hard,completed,,82457,4,5,OBS-STR,0 0 23 22 != 22 23 0 0,15553,15575,False
-glm:336:1,glm,glm-5.3-flash,336,1,hard,completed,,95779,4,5,OBS-STR,0 0 23 22 != 22 23 0 0,15840,15862,False
-glm:336:2,glm,glm-5.3-flash,336,2,hard,completed,,58921,2,3,RSN-OTH,1,1757,1758,False
-glm:339:0,glm,glm-5.3-flash,339,0,hard,completed,,14385,41,42,OWN-IF,"y = 0, which is not allowed",12010,12037,False
-glm:339:1,glm,glm-5.3-flash,339,1,hard,completed,,26921,41,42,GRD-REF,,,,False
+glm:280:0,glm,glm-5.3-flash,280,0,hard,completed,,74160,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 3 != 6,17945,18001,False
+glm:288:0,glm,glm-5.3-flash,288,0,hard,incomplete,max_output_tokens,261621,0,0,CTX-ST,(,155,156,False
+glm:288:1,glm,glm-5.3-flash,288,1,hard,incomplete,max_output_tokens,261621,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:293:0,glm,glm-5.3-flash,293,0,hard,incomplete,max_output_tokens,261516,0,0,CTX-ST,(,155,156,False
+glm:293:1,glm,glm-5.3-flash,293,1,hard,incomplete,max_output_tokens,261516,0,0,CTX-ST,(,155,156,False
+glm:294:0,glm,glm-5.3-flash,294,0,hard,incomplete,max_output_tokens,261178,0,0,CTX-ST,(,155,156,False
+glm:294:1,glm,glm-5.3-flash,294,1,hard,incomplete,max_output_tokens,261178,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:294:2,glm,glm-5.3-flash,294,2,hard,incomplete,max_output_tokens,261178,0,0,CTX-ST,(,155,156,False
+glm:296:1,glm,glm-5.3-flash,296,1,hard,completed,,34864,11,12,no_supported_failure,3590540 != 3674252,17262,17280,False
+glm:297:0,glm,glm-5.3-flash,297,0,hard,completed,,231196,0,1,RSN-INF,1323 != 1332,18277,18289,False
+glm:300:0,glm,glm-5.3-flash,300,0,medium,completed,,92347,2,3,RSN-INF,70 != 84,18040,18048,False
+glm:313:0,glm,glm-5.3-flash,313,0,hard,completed,,106721,16,17,no_supported_failure,IndexError('list assignment index out of range'),16658,16706,False
+glm:313:1,glm,glm-5.3-flash,313,1,hard,completed,,121486,16,17,no_supported_failure,IndexError('pop index out of range'),16687,16723,False
+glm:313:2,glm,glm-5.3-flash,313,2,hard,completed,,142607,16,17,no_supported_failure,IndexError('pop index out of range'),16365,16401,False
+glm:324:0,glm,glm-5.3-flash,324,0,hard,completed,,135551,0,1,RSN-INF,18 != 10,21568,21576,False
+glm:324:2,glm,glm-5.3-flash,324,2,hard,incomplete,max_output_tokens,260804,0,0,CTX-ST,(,155,156,False
+glm:332:2,glm,glm-5.3-flash,332,2,hard,incomplete,max_output_tokens,261535,0,0,CTX-ST,(,155,156,False
+glm:336:0,glm,glm-5.3-flash,336,0,hard,completed,,82457,4,5,GRD-EQV,0 0 23 22 != 22 23 0 0,17732,17754,False
+glm:336:1,glm,glm-5.3-flash,336,1,hard,completed,,95779,4,5,GRD-EQV,0 0 23 22 != 22 23 0 0,18019,18041,False
+glm:336:2,glm,glm-5.3-flash,336,2,hard,completed,,58921,2,3,RSN-INF,1099512676358 1099512676356 1099512676367 1099512676352 1099512,17852,17915,False
+glm:339:0,glm,glm-5.3-flash,339,0,hard,completed,,14385,41,42,GRD-REF,-,872,873,False
+glm:339:1,glm,glm-5.3-flash,339,1,hard,completed,,26921,41,42,GRD-REF,-1 != 3 0,15587,15596,False
 glm:339:2,glm,glm-5.3-flash,339,2,hard,completed,,9951,41,42,GRD-REF,,11,11,False
-glm:34:0,glm,glm-5.3-flash,34,0,hard,incomplete,max_output_tokens,261302,0,0,OWN-SAT,(,154,155,False
+glm:34:0,glm,glm-5.3-flash,34,0,hard,incomplete,max_output_tokens,261302,0,0,CTX-ST,(,154,155,False
 glm:34:1,glm,glm-5.3-flash,34,1,hard,incomplete,max_output_tokens,261302,0,0,CTX-ST,Status: incomplete (max_output_tokens),135,173,False
-glm:340:0,glm,glm-5.3-flash,340,0,hard,incomplete,max_output_tokens,261640,0,0,OWN-SAT,(,155,156,False
-glm:340:1,glm,glm-5.3-flash,340,1,hard,incomplete,max_output_tokens,261640,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:340:2,glm,glm-5.3-flash,340,2,hard,incomplete,max_output_tokens,261640,0,0,OWN-SAT,(,155,156,False
-glm:342:0,glm,glm-5.3-flash,342,0,hard,incomplete,max_output_tokens,261664,0,0,OWN-SAT,(,155,156,False
-glm:343:1,glm,glm-5.3-flash,343,1,hard,incomplete,max_output_tokens,261671,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:351:0,glm,glm-5.3-flash,351,0,hard,incomplete,max_output_tokens,261525,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:351:1,glm,glm-5.3-flash,351,1,hard,incomplete,max_output_tokens,261525,0,0,OWN-SAT,(,155,156,False
+glm:340:0,glm,glm-5.3-flash,340,0,hard,incomplete,max_output_tokens,261640,0,0,CTX-ST,(,155,156,False
+glm:340:1,glm,glm-5.3-flash,340,1,hard,incomplete,max_output_tokens,261640,0,0,CTX-ST,(,155,156,False
+glm:340:2,glm,glm-5.3-flash,340,2,hard,incomplete,max_output_tokens,261640,0,0,CTX-ST,(,155,156,False
+glm:342:0,glm,glm-5.3-flash,342,0,hard,incomplete,max_output_tokens,261664,0,0,CTX-ST,(,155,156,False
+glm:343:1,glm,glm-5.3-flash,343,1,hard,incomplete,max_output_tokens,261671,0,0,CTX-ST,(,155,156,False
+glm:351:0,glm,glm-5.3-flash,351,0,hard,incomplete,max_output_tokens,261525,0,0,no_supported_failure,Status: incomplete (max_output_tokens),136,174,False
+glm:351:1,glm,glm-5.3-flash,351,1,hard,incomplete,max_output_tokens,261525,0,0,no_supported_failure,(,155,156,False
 glm:351:2,glm,glm-5.3-flash,351,2,hard,incomplete,max_output_tokens,261525,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
-glm:352:0,glm,glm-5.3-flash,352,0,hard,incomplete,max_output_tokens,261685,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
+glm:352:0,glm,glm-5.3-flash,352,0,hard,incomplete,max_output_tokens,261685,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
 glm:352:1,glm,glm-5.3-flash,352,1,hard,incomplete,max_output_tokens,261685,0,0,CTX-ST,(,155,156,False
-glm:363:0,glm,glm-5.3-flash,363,0,hard,incomplete,max_output_tokens,261189,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:363:0,glm,glm-5.3-flash,363,0,hard,incomplete,max_output_tokens,261189,0,0,CTX-ST,(,155,156,False
 glm:363:1,glm,glm-5.3-flash,363,1,hard,incomplete,max_output_tokens,261189,0,0,CTX-ST,(,155,156,False
-glm:363:2,glm,glm-5.3-flash,363,2,hard,incomplete,max_output_tokens,261189,0,0,OWN-SAT,(,155,156,False
-glm:364:0,glm,glm-5.3-flash,364,0,hard,incomplete,max_output_tokens,260640,0,0,OWN-SAT,(,155,156,False
-glm:364:1,glm,glm-5.3-flash,364,1,hard,incomplete,max_output_tokens,260640,0,0,OWN-SAT,(,155,156,False
-glm:364:2,glm,glm-5.3-flash,364,2,hard,completed,,246438,0,1,OBS-STR,Wrong answer at output_line_idx=1: 744 != 666,18742,18787,False
-glm:365:0,glm,glm-5.3-flash,365,0,hard,completed,,137529,0,1,OBS-VAL,2 0 0 1,16463,16470,False
-glm:365:1,glm,glm-5.3-flash,365,1,hard,incomplete,max_output_tokens,261307,0,0,OWN-SAT,(,155,156,False
-glm:365:2,glm,glm-5.3-flash,365,2,hard,completed,,181234,0,1,OBS-VAL,2 0 0 1 != 2 0 1 0,16947,16965,False
-glm:366:0,glm,glm-5.3-flash,366,0,hard,incomplete,max_output_tokens,261320,0,0,OWN-SAT,(,155,156,False
-glm:366:1,glm,glm-5.3-flash,366,1,hard,incomplete,max_output_tokens,261320,0,0,OWN-SAT,(,155,156,False
-glm:366:2,glm,glm-5.3-flash,366,2,hard,incomplete,max_output_tokens,261320,0,0,OWN-SAT,(,155,156,False
+glm:363:2,glm,glm-5.3-flash,363,2,hard,incomplete,max_output_tokens,261189,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:364:0,glm,glm-5.3-flash,364,0,hard,incomplete,max_output_tokens,260640,0,0,CTX-ST,(,155,156,False
+glm:364:1,glm,glm-5.3-flash,364,1,hard,incomplete,max_output_tokens,260640,0,0,CTX-ST,(,155,156,False
+glm:364:2,glm,glm-5.3-flash,364,2,hard,completed,,246438,0,1,RSN-INF,Wrong answer at output_line_idx=1: 744 != 666,20921,20966,False
+glm:365:0,glm,glm-5.3-flash,365,0,hard,completed,,137529,0,1,GRD-EQV,2 0 0 1 != 2 0 1 0,18567,18585,False
+glm:365:1,glm,glm-5.3-flash,365,1,hard,incomplete,max_output_tokens,261307,0,0,no_supported_failure,(,155,156,False
+glm:365:2,glm,glm-5.3-flash,365,2,hard,completed,,181234,0,1,GRD-EQV,2 0 0 1 != 2 0 1 0,19126,19144,False
+glm:366:0,glm,glm-5.3-flash,366,0,hard,incomplete,max_output_tokens,261320,0,0,CTX-ST,(,155,156,False
+glm:366:1,glm,glm-5.3-flash,366,1,hard,incomplete,max_output_tokens,261320,0,0,CTX-ST,(,155,156,False
+glm:366:2,glm,glm-5.3-flash,366,2,hard,incomplete,max_output_tokens,261320,0,0,CTX-ST,(,155,156,False
 glm:367:0,glm,glm-5.3-flash,367,0,hard,incomplete,max_output_tokens,261499,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
-glm:367:1,glm,glm-5.3-flash,367,1,hard,incomplete,max_output_tokens,261499,0,0,OWN-SAT,(,155,156,False
-glm:367:2,glm,glm-5.3-flash,367,2,hard,incomplete,max_output_tokens,261499,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:368:0,glm,glm-5.3-flash,368,0,hard,completed,,207106,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 4 9 != 2 7,16717,16762,False
-glm:368:1,glm,glm-5.3-flash,368,1,hard,completed,,243504,0,1,RSN-OTH,Time Limit Exceeded,16618,16637,False
-glm:368:2,glm,glm-5.3-flash,368,2,hard,completed,,195008,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 4 9 != 2 7,15125,15170,False
-glm:369:0,glm,glm-5.3-flash,369,0,medium,incomplete,max_output_tokens,261709,0,0,OWN-SAT,(,157,158,False
+glm:367:1,glm,glm-5.3-flash,367,1,hard,incomplete,max_output_tokens,261499,0,0,no_supported_failure,(,155,156,False
+glm:367:2,glm,glm-5.3-flash,367,2,hard,incomplete,max_output_tokens,261499,0,0,CTX-ST,(,155,156,False
+glm:368:0,glm,glm-5.3-flash,368,0,hard,completed,,207106,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 4 9 != 2 7,18897,18942,False
+glm:368:1,glm,glm-5.3-flash,368,1,hard,completed,,243504,0,1,RSN-INF,Time Limit Exceeded,18797,18816,False
+glm:368:2,glm,glm-5.3-flash,368,2,hard,completed,,195008,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 4 9 != 2 7,17304,17349,False
+glm:369:0,glm,glm-5.3-flash,369,0,medium,incomplete,max_output_tokens,261709,0,0,CTX-ST,(,157,158,False
 glm:369:1,glm,glm-5.3-flash,369,1,medium,incomplete,max_output_tokens,261709,0,0,CTX-ST,Status: incomplete (max_output_tokens),138,176,False
 glm:369:2,glm,glm-5.3-flash,369,2,medium,incomplete,max_output_tokens,261709,0,0,CTX-ST,Status: incomplete (max_output_tokens),138,176,False
-glm:370:0,glm,glm-5.3-flash,370,0,hard,incomplete,max_output_tokens,261614,0,0,OWN-SAT,(,155,156,False
-glm:370:1,glm,glm-5.3-flash,370,1,hard,incomplete,max_output_tokens,261614,0,0,OWN-SAT,(,155,156,False
-glm:370:2,glm,glm-5.3-flash,370,2,hard,incomplete,max_output_tokens,261614,0,0,OWN-SAT,(,155,156,False
-glm:371:0,glm,glm-5.3-flash,371,0,hard,completed,,176219,20,21,RSN-OTH,Fennec != Snuke,14457,14472,False
-glm:371:1,glm,glm-5.3-flash,371,1,hard,completed,,244562,20,21,OBS-STR,Fennec != Snuke,14483,14498,False
-glm:371:2,glm,glm-5.3-flash,371,2,hard,completed,,121170,20,21,OBS-STR,Fennec != Snuke,14437,14452,False
-glm:372:0,glm,glm-5.3-flash,372,0,hard,incomplete,max_output_tokens,261531,0,0,OWN-SAT,(,155,156,False
-glm:372:1,glm,glm-5.3-flash,372,1,hard,incomplete,max_output_tokens,261531,0,0,OWN-SAT,(,155,156,False
-glm:372:2,glm,glm-5.3-flash,372,2,hard,incomplete,max_output_tokens,261531,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:373:2,glm,glm-5.3-flash,373,2,medium,incomplete,max_output_tokens,261308,0,0,OWN-SAT,(,157,158,False
-glm:374:0,glm,glm-5.3-flash,374,0,hard,incomplete,max_output_tokens,261365,0,0,OWN-SAT,(,155,156,False
-glm:374:1,glm,glm-5.3-flash,374,1,hard,incomplete,max_output_tokens,261365,0,0,OWN-SAT,(,155,156,False
-glm:374:2,glm,glm-5.3-flash,374,2,hard,incomplete,max_output_tokens,261365,0,0,OWN-SAT,(,155,156,False
-glm:375:0,glm,glm-5.3-flash,375,0,hard,incomplete,max_output_tokens,261147,0,0,OWN-SAT,(,155,156,False
-glm:375:1,glm,glm-5.3-flash,375,1,hard,incomplete,max_output_tokens,261147,0,0,OWN-SAT,(,155,156,False
+glm:370:0,glm,glm-5.3-flash,370,0,hard,incomplete,max_output_tokens,261614,0,0,no_supported_failure,(,155,156,False
+glm:370:1,glm,glm-5.3-flash,370,1,hard,incomplete,max_output_tokens,261614,0,0,no_supported_failure,(,155,156,False
+glm:370:2,glm,glm-5.3-flash,370,2,hard,incomplete,max_output_tokens,261614,0,0,CTX-ST,(,155,156,False
+glm:371:0,glm,glm-5.3-flash,371,0,hard,completed,,176219,20,21,no_supported_failure,Fennec != Snuke,16636,16651,False
+glm:371:1,glm,glm-5.3-flash,371,1,hard,completed,,244562,20,21,no_supported_failure,Fennec != Snuke,16662,16677,False
+glm:371:2,glm,glm-5.3-flash,371,2,hard,completed,,121170,20,21,no_supported_failure,Fennec != Snuke,16616,16631,False
+glm:372:0,glm,glm-5.3-flash,372,0,hard,incomplete,max_output_tokens,261531,0,0,CTX-ST,(,155,156,False
+glm:372:1,glm,glm-5.3-flash,372,1,hard,incomplete,max_output_tokens,261531,0,0,CTX-ST,(,155,156,False
+glm:372:2,glm,glm-5.3-flash,372,2,hard,incomplete,max_output_tokens,261531,0,0,CTX-ST,no code was extracted or executed against unit tests.,17973,18026,False
+glm:373:2,glm,glm-5.3-flash,373,2,medium,incomplete,max_output_tokens,261308,0,0,CTX-ST,(,157,158,False
+glm:374:0,glm,glm-5.3-flash,374,0,hard,incomplete,max_output_tokens,261365,0,0,no_supported_failure,(,155,156,False
+glm:374:1,glm,glm-5.3-flash,374,1,hard,incomplete,max_output_tokens,261365,0,0,CTX-ST,(,155,156,False
+glm:374:2,glm,glm-5.3-flash,374,2,hard,incomplete,max_output_tokens,261365,0,0,no_supported_failure,Status: incomplete (max_output_tokens),136,174,False
+glm:375:0,glm,glm-5.3-flash,375,0,hard,incomplete,max_output_tokens,261147,0,0,CTX-ST,(,155,156,False
+glm:375:1,glm,glm-5.3-flash,375,1,hard,incomplete,max_output_tokens,261147,0,0,no_supported_failure,(,155,156,False
 glm:375:2,glm,glm-5.3-flash,375,2,hard,incomplete,max_output_tokens,261147,0,0,CTX-ST,(,155,156,False
-glm:376:0,glm,glm-5.3-flash,376,0,hard,incomplete,max_output_tokens,261255,0,0,OWN-SAT,(,155,156,False
-glm:376:1,glm,glm-5.3-flash,376,1,hard,incomplete,max_output_tokens,261255,0,0,OWN-SAT,(,155,156,False
-glm:376:2,glm,glm-5.3-flash,376,2,hard,incomplete,max_output_tokens,261255,0,0,OWN-SAT,(,155,156,False
-glm:377:0,glm,glm-5.3-flash,377,0,hard,incomplete,max_output_tokens,261329,0,0,OWN-SAT,(,155,156,False
-glm:377:1,glm,glm-5.3-flash,377,1,hard,incomplete,max_output_tokens,261329,0,0,OWN-SAT,(,155,156,False
-glm:377:2,glm,glm-5.3-flash,377,2,hard,incomplete,max_output_tokens,261329,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:378:0,glm,glm-5.3-flash,378,0,hard,incomplete,max_output_tokens,261682,0,0,OWN-SAT,(,155,156,False
-glm:378:2,glm,glm-5.3-flash,378,2,hard,incomplete,max_output_tokens,261682,0,0,OWN-SAT,(,155,156,False
-glm:379:0,glm,glm-5.3-flash,379,0,hard,incomplete,max_output_tokens,261440,0,0,OWN-SAT,(,155,156,False
-glm:379:1,glm,glm-5.3-flash,379,1,hard,incomplete,max_output_tokens,261440,0,0,OWN-SAT,(,155,156,False
-glm:379:2,glm,glm-5.3-flash,379,2,hard,incomplete,max_output_tokens,261440,0,0,OWN-SAT,(,155,156,False
-glm:38:0,glm,glm-5.3-flash,38,0,hard,completed,,102010,0,1,RSN-OTH,Error code: -4,17697,17711,False
-glm:382:0,glm,glm-5.3-flash,382,0,hard,incomplete,max_output_tokens,261349,0,0,OWN-SAT,(,155,156,False
-glm:382:1,glm,glm-5.3-flash,382,1,hard,incomplete,max_output_tokens,261349,0,0,OWN-SAT,(,155,156,False
-glm:382:2,glm,glm-5.3-flash,382,2,hard,incomplete,max_output_tokens,261349,0,0,OWN-SAT,(,155,156,False
-glm:384:0,glm,glm-5.3-flash,384,0,hard,incomplete,max_output_tokens,261306,0,0,OWN-SAT,(,155,156,False
-glm:384:1,glm,glm-5.3-flash,384,1,hard,completed,,139720,0,1,GRD-EQV,R 1 1 != B 2 3,16523,16537,False
-glm:384:2,glm,glm-5.3-flash,384,2,hard,completed,,197530,0,1,OBS-VAL,R 2 3 != B 2 3,15686,15700,False
-glm:385:0,glm,glm-5.3-flash,385,0,hard,incomplete,max_output_tokens,261560,0,0,OWN-SAT,(,155,156,False
-glm:385:1,glm,glm-5.3-flash,385,1,hard,incomplete,max_output_tokens,261560,0,0,OWN-SAT,max_output_tokens,156,173,False
-glm:385:2,glm,glm-5.3-flash,385,2,hard,incomplete,max_output_tokens,261560,0,0,OWN-SAT,(,155,156,False
-glm:387:0,glm,glm-5.3-flash,387,0,hard,incomplete,max_output_tokens,261196,0,0,OWN-SAT,(,155,156,False
-glm:387:1,glm,glm-5.3-flash,387,1,hard,incomplete,max_output_tokens,261196,0,0,OWN-SAT,(,155,156,False
-glm:387:2,glm,glm-5.3-flash,387,2,hard,incomplete,max_output_tokens,261196,0,0,OWN-SAT,(,155,156,False
-glm:388:0,glm,glm-5.3-flash,388,0,hard,incomplete,max_output_tokens,261512,0,0,OWN-SAT,(,155,156,False
-glm:388:1,glm,glm-5.3-flash,388,1,hard,incomplete,max_output_tokens,261512,0,0,OWN-SAT,(,155,156,False
-glm:388:2,glm,glm-5.3-flash,388,2,hard,incomplete,max_output_tokens,261512,0,0,OWN-SAT,(,155,156,False
-glm:389:2,glm,glm-5.3-flash,389,2,hard,completed,,10995,4,5,RSN-CMS,1505785 != 1502497,13604,13622,False
-glm:390:0,glm,glm-5.3-flash,390,0,hard,incomplete,max_output_tokens,261230,0,0,OWN-SAT,(,155,156,False
-glm:390:1,glm,glm-5.3-flash,390,1,hard,incomplete,max_output_tokens,261230,0,0,OWN-SAT,(,155,156,False
-glm:390:2,glm,glm-5.3-flash,390,2,hard,incomplete,max_output_tokens,261230,0,0,OWN-SAT,(,155,156,False
-glm:394:1,glm,glm-5.3-flash,394,1,hard,incomplete,max_output_tokens,261608,0,0,OWN-SAT,no code was extracted or executed against unit tests.,12160,12213,False
-glm:40:0,glm,glm-5.3-flash,40,0,hard,incomplete,max_output_tokens,261820,0,0,OWN-SAT,Status: incomplete (max_output_tokens),135,173,False
-glm:40:1,glm,glm-5.3-flash,40,1,hard,incomplete,max_output_tokens,261820,0,0,OWN-SAT,(,154,155,False
-glm:40:2,glm,glm-5.3-flash,40,2,hard,incomplete,max_output_tokens,261820,0,0,OWN-SAT,Status: incomplete (max_output_tokens),135,173,False
-glm:401:0,glm,glm-5.3-flash,401,0,medium,completed,,27290,0,1,OBS-VAL,if mx > best:,9365,9378,False
-glm:404:0,glm,glm-5.3-flash,404,0,hard,completed,,69618,0,1,OWN-IF,Generator expression must be parenthesized,15273,15315,False
-glm:404:2,glm,glm-5.3-flash,404,2,hard,completed,,71183,0,1,OWN-IF,Generator expression must be parenthesized,15078,15120,False
-glm:408:0,glm,glm-5.3-flash,408,0,hard,incomplete,max_output_tokens,261582,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:408:1,glm,glm-5.3-flash,408,1,hard,incomplete,max_output_tokens,261582,0,0,CTX-ST,I'm going around in circles,8168,8195,False
-glm:408:2,glm,glm-5.3-flash,408,2,hard,incomplete,max_output_tokens,261582,0,0,OWN-SAT,no code was extracted or executed against unit tests.,12254,12307,False
-glm:412:1,glm,glm-5.3-flash,412,1,hard,completed,,177257,0,1,RSN-STM,Error message: Runtime Error,17438,17466,False
-glm:415:0,glm,glm-5.3-flash,415,0,hard,incomplete,max_output_tokens,261594,0,0,OWN-SAT,(,155,156,False
-glm:419:0,glm,glm-5.3-flash,419,0,hard,incomplete,max_output_tokens,261642,0,0,OWN-SAT,(,155,156,False
-glm:419:1,glm,glm-5.3-flash,419,1,hard,incomplete,max_output_tokens,261642,0,0,OWN-SAT,(,155,156,False
-glm:419:2,glm,glm-5.3-flash,419,2,hard,incomplete,max_output_tokens,261642,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:433:0,glm,glm-5.3-flash,433,0,hard,incomplete,max_output_tokens,261567,0,0,CTX-ST,hmm: hmm: hmm: hmm:,7987,8006,False
-glm:433:1,glm,glm-5.3-flash,433,1,hard,incomplete,max_output_tokens,261567,0,0,CTX-ST,no code was extracted or executed against unit tests.,12151,12204,False
-glm:433:2,glm,glm-5.3-flash,433,2,hard,incomplete,max_output_tokens,261567,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:441:1,glm,glm-5.3-flash,441,1,hard,incomplete,max_output_tokens,261586,0,0,OWN-SAT,(,155,156,False
-glm:441:2,glm,glm-5.3-flash,441,2,hard,incomplete,max_output_tokens,261586,0,0,OWN-SAT,Status: incomplete (max_output_tokens),136,174,False
-glm:45:2,glm,glm-5.3-flash,45,2,hard,incomplete,max_output_tokens,261414,0,0,OWN-SAT,(,154,155,False
-glm:453:0,glm,glm-5.3-flash,453,0,hard,completed,,34320,0,1,OBS-VAL,dp[i] = best + pi * S[i] + k * total_cost_sum,10045,10090,False
-glm:49:0,glm,glm-5.3-flash,49,0,hard,incomplete,max_output_tokens,261242,0,0,OWN-SAT,(,154,155,False
-glm:49:1,glm,glm-5.3-flash,49,1,hard,incomplete,max_output_tokens,261242,0,0,OBS-STR,Status: incomplete (max_output_tokens),135,173,False
-glm:49:2,glm,glm-5.3-flash,49,2,hard,incomplete,max_output_tokens,261242,0,0,OWN-SAT,(,154,155,False
-glm:56:0,glm,glm-5.3-flash,56,0,hard,incomplete,max_output_tokens,261346,0,0,OWN-SAT,(,154,155,False
-glm:56:1,glm,glm-5.3-flash,56,1,hard,incomplete,max_output_tokens,261346,0,0,OWN-SAT,(,154,155,False
-glm:57:0,glm,glm-5.3-flash,57,0,hard,incomplete,max_output_tokens,261390,0,0,OWN-SAT,(,154,155,False
-glm:57:1,glm,glm-5.3-flash,57,1,hard,incomplete,max_output_tokens,261390,0,0,OWN-SAT,(,154,155,False
-glm:57:2,glm,glm-5.3-flash,57,2,hard,incomplete,max_output_tokens,261390,0,0,OWN-SAT,(,154,155,False
-glm:6:0,glm,glm-5.3-flash,6,0,hard,incomplete,max_output_tokens,261561,0,0,OWN-SAT,(,153,154,False
-glm:6:2,glm,glm-5.3-flash,6,2,hard,completed,,148246,1,2,OBS-VAL,"Model stdout: [2, -2]",17037,17058,False
-glm:62:0,glm,glm-5.3-flash,62,0,hard,completed,,177872,0,1,GRD-EQV,2 3 1 != 2 1 3,16982,16996,False
-glm:62:1,glm,glm-5.3-flash,62,1,hard,completed,,134210,0,1,GRD-EQV,2 3 1 != 2 1 3,15854,15868,False
-glm:62:2,glm,glm-5.3-flash,62,2,hard,completed,,75789,0,1,GRD-EQV,1 2 3 != 2 1 3,16785,16799,False
-glm:65:0,glm,glm-5.3-flash,65,0,hard,incomplete,max_output_tokens,261429,0,0,OWN-SAT,no code was extracted or executed against unit tests.,12277,12330,False
-glm:65:1,glm,glm-5.3-flash,65,1,hard,incomplete,max_output_tokens,261429,0,0,OWN-SAT,(,154,155,False
-glm:65:2,glm,glm-5.3-flash,65,2,hard,incomplete,max_output_tokens,261429,0,0,OWN-SAT,(,154,155,False
-glm:66:0,glm,glm-5.3-flash,66,0,hard,completed,,7509,0,1,RSN-CMS,111 != 110,14765,14775,False
-glm:66:1,glm,glm-5.3-flash,66,1,hard,completed,,98354,0,1,OBS-VAL,000 != 001,14859,14869,False
-glm:66:2,glm,glm-5.3-flash,66,2,hard,completed,,10185,0,1,RSN-CMS,000 != 001,15417,15427,False
-glm:67:0,glm,glm-5.3-flash,67,0,hard,incomplete,max_output_tokens,261519,0,0,OWN-SAT,(,154,155,False
-glm:67:1,glm,glm-5.3-flash,67,1,hard,incomplete,max_output_tokens,261519,0,0,OWN-SAT,incomplete (max_output_tokens),143,173,False
-glm:67:2,glm,glm-5.3-flash,67,2,hard,incomplete,max_output_tokens,261519,0,0,OWN-SAT,(,154,155,False
-glm:69:1,glm,glm-5.3-flash,69,1,hard,incomplete,max_output_tokens,261341,0,0,OWN-SAT,(,154,155,False
-glm:70:0,glm,glm-5.3-flash,70,0,hard,incomplete,max_output_tokens,261554,0,0,OWN-SAT,(,154,155,False
-glm:70:1,glm,glm-5.3-flash,70,1,hard,incomplete,max_output_tokens,261554,0,0,OWN-SAT,(,154,155,False
-glm:70:2,glm,glm-5.3-flash,70,2,hard,incomplete,max_output_tokens,261554,0,0,OWN-SAT,(,154,155,False
-glm:71:0,glm,glm-5.3-flash,71,0,hard,incomplete,max_output_tokens,260773,0,0,OWN-SAT,(,154,155,False
+glm:376:0,glm,glm-5.3-flash,376,0,hard,incomplete,max_output_tokens,261255,0,0,CTX-ST,(,155,156,False
+glm:376:1,glm,glm-5.3-flash,376,1,hard,incomplete,max_output_tokens,261255,0,0,no_supported_failure,(,155,156,False
+glm:376:2,glm,glm-5.3-flash,376,2,hard,incomplete,max_output_tokens,261255,0,0,no_supported_failure,(,155,156,False
+glm:377:0,glm,glm-5.3-flash,377,0,hard,incomplete,max_output_tokens,261329,0,0,CTX-ST,(,155,156,False
+glm:377:1,glm,glm-5.3-flash,377,1,hard,incomplete,max_output_tokens,261329,0,0,no_supported_failure,(,155,156,False
+glm:377:2,glm,glm-5.3-flash,377,2,hard,incomplete,max_output_tokens,261329,0,0,CTX-ST,(,155,156,False
+glm:378:0,glm,glm-5.3-flash,378,0,hard,incomplete,max_output_tokens,261682,0,0,no_supported_failure,(,155,156,False
+glm:378:2,glm,glm-5.3-flash,378,2,hard,incomplete,max_output_tokens,261682,0,0,no_supported_failure,(,155,156,False
+glm:379:0,glm,glm-5.3-flash,379,0,hard,incomplete,max_output_tokens,261440,0,0,no_supported_failure,Status: incomplete (max_output_tokens),136,174,False
+glm:379:1,glm,glm-5.3-flash,379,1,hard,incomplete,max_output_tokens,261440,0,0,no_supported_failure,(,155,156,False
+glm:379:2,glm,glm-5.3-flash,379,2,hard,incomplete,max_output_tokens,261440,0,0,no_supported_failure,no code was extracted or executed against unit tests.,14469,14522,False
+glm:38:0,glm,glm-5.3-flash,38,0,hard,completed,,102010,0,1,RSN-OTH,IndexError('list index out of range'),19946,19983,False
+glm:382:0,glm,glm-5.3-flash,382,0,hard,incomplete,max_output_tokens,261349,0,0,CTX-ST,(,155,156,False
+glm:382:1,glm,glm-5.3-flash,382,1,hard,incomplete,max_output_tokens,261349,0,0,CTX-ST,(,155,156,False
+glm:382:2,glm,glm-5.3-flash,382,2,hard,incomplete,max_output_tokens,261349,0,0,CTX-ST,(,155,156,False
+glm:384:0,glm,glm-5.3-flash,384,0,hard,incomplete,max_output_tokens,261306,0,0,CTX-ST,(,155,156,False
+glm:384:1,glm,glm-5.3-flash,384,1,hard,completed,,139720,0,1,GRD-EQV,R 1 1 != B 2 3,18700,18714,False
+glm:384:2,glm,glm-5.3-flash,384,2,hard,completed,,197530,0,1,GRD-EQV,R 2 3 != B 2 3,17865,17879,False
+glm:385:0,glm,glm-5.3-flash,385,0,hard,incomplete,max_output_tokens,261560,0,0,no_supported_failure,(,155,156,False
+glm:385:1,glm,glm-5.3-flash,385,1,hard,incomplete,max_output_tokens,261560,0,0,no_supported_failure,(,155,156,False
+glm:385:2,glm,glm-5.3-flash,385,2,hard,incomplete,max_output_tokens,261560,0,0,no_supported_failure,(,155,156,False
+glm:387:0,glm,glm-5.3-flash,387,0,hard,incomplete,max_output_tokens,261196,0,0,CTX-ST,(,155,156,False
+glm:387:1,glm,glm-5.3-flash,387,1,hard,incomplete,max_output_tokens,261196,0,0,CTX-ST,(,155,156,False
+glm:387:2,glm,glm-5.3-flash,387,2,hard,incomplete,max_output_tokens,261196,0,0,CTX-ST,(,155,156,False
+glm:388:0,glm,glm-5.3-flash,388,0,hard,incomplete,max_output_tokens,261512,0,0,no_supported_failure,Status: incomplete (max_output_tokens),136,174,False
+glm:388:1,glm,glm-5.3-flash,388,1,hard,incomplete,max_output_tokens,261512,0,0,no_supported_failure,(,155,156,False
+glm:388:2,glm,glm-5.3-flash,388,2,hard,incomplete,max_output_tokens,261512,0,0,no_supported_failure,(,155,156,False
+glm:389:2,glm,glm-5.3-flash,389,2,hard,completed,,10995,4,5,RSN-INF,,,,False
+glm:390:0,glm,glm-5.3-flash,390,0,hard,incomplete,max_output_tokens,261230,0,0,no_supported_failure,(,155,156,False
+glm:390:1,glm,glm-5.3-flash,390,1,hard,incomplete,max_output_tokens,261230,0,0,CTX-ST,(,155,156,False
+glm:390:2,glm,glm-5.3-flash,390,2,hard,incomplete,max_output_tokens,261230,0,0,CTX-ST,(,155,156,False
+glm:394:1,glm,glm-5.3-flash,394,1,hard,incomplete,max_output_tokens,261608,0,0,CTX-ST,no code was extracted or executed against unit tests.,14353,14406,False
+glm:40:0,glm,glm-5.3-flash,40,0,hard,incomplete,max_output_tokens,261820,0,0,CTX-ST,(,154,155,False
+glm:40:1,glm,glm-5.3-flash,40,1,hard,incomplete,max_output_tokens,261820,0,0,CTX-ST,(,154,155,False
+glm:40:2,glm,glm-5.3-flash,40,2,hard,incomplete,max_output_tokens,261820,0,0,CTX-ST,Status: incomplete (max_output_tokens),135,173,False
+glm:401:0,glm,glm-5.3-flash,401,0,medium,completed,,27290,0,1,RSN-OTH,if mx > best:,11541,11554,False
+glm:404:0,glm,glm-5.3-flash,404,0,hard,completed,,69618,0,1,RSN-OTH,Generator expression must be parenthesized,17452,17494,False
+glm:404:2,glm,glm-5.3-flash,404,2,hard,completed,,71183,0,1,RSN-OTH,Generator expression must be parenthesized,17257,17299,False
+glm:408:0,glm,glm-5.3-flash,408,0,hard,incomplete,max_output_tokens,261582,0,0,no_supported_failure,(,155,156,False
+glm:408:1,glm,glm-5.3-flash,408,1,hard,incomplete,max_output_tokens,261582,0,0,CTX-ST,I'm going around in circles,10345,10372,False
+glm:408:2,glm,glm-5.3-flash,408,2,hard,incomplete,max_output_tokens,261582,0,0,no_supported_failure,(,155,156,False
+glm:412:1,glm,glm-5.3-flash,412,1,hard,completed,,177257,0,1,RSN-STM,"TypeError(""'tuple' object does not support item assignment"")",19672,19732,False
+glm:415:0,glm,glm-5.3-flash,415,0,hard,incomplete,max_output_tokens,261594,0,0,CTX-ST,(,155,156,False
+glm:419:0,glm,glm-5.3-flash,419,0,hard,incomplete,max_output_tokens,261642,0,0,no_supported_failure,Status: incomplete (max_output_tokens),136,174,False
+glm:419:1,glm,glm-5.3-flash,419,1,hard,incomplete,max_output_tokens,261642,0,0,no_supported_failure,Status: incomplete (max_output_tokens),136,174,False
+glm:419:2,glm,glm-5.3-flash,419,2,hard,incomplete,max_output_tokens,261642,0,0,no_supported_failure,(,155,156,False
+glm:433:0,glm,glm-5.3-flash,433,0,hard,incomplete,max_output_tokens,261567,0,0,CTX-ST,(,155,156,False
+glm:433:1,glm,glm-5.3-flash,433,1,hard,incomplete,max_output_tokens,261567,0,0,CTX-ST,Status: incomplete (max_output_tokens),136,174,False
+glm:433:2,glm,glm-5.3-flash,433,2,hard,incomplete,max_output_tokens,261567,0,0,CTX-ST,(,155,156,False
+glm:441:1,glm,glm-5.3-flash,441,1,hard,incomplete,max_output_tokens,261586,0,0,CTX-ST,(,155,156,False
+glm:441:2,glm,glm-5.3-flash,441,2,hard,incomplete,max_output_tokens,261586,0,0,CTX-ST,(,155,156,False
+glm:45:2,glm,glm-5.3-flash,45,2,hard,incomplete,max_output_tokens,261414,0,0,CTX-ST,(,154,155,False
+glm:453:0,glm,glm-5.3-flash,453,0,hard,completed,,34320,0,1,RSN-OTH,name 'total_cost_sum' is not defined,17062,17098,False
+glm:49:0,glm,glm-5.3-flash,49,0,hard,incomplete,max_output_tokens,261242,0,0,CTX-ST,(,154,155,False
+glm:49:1,glm,glm-5.3-flash,49,1,hard,incomplete,max_output_tokens,261242,0,0,CTX-ST,(,154,155,False
+glm:49:2,glm,glm-5.3-flash,49,2,hard,incomplete,max_output_tokens,261242,0,0,CTX-ST,(,154,155,False
+glm:56:0,glm,glm-5.3-flash,56,0,hard,incomplete,max_output_tokens,261346,0,0,CTX-ST,Status: incomplete (max_output_tokens),135,173,False
+glm:56:1,glm,glm-5.3-flash,56,1,hard,incomplete,max_output_tokens,261346,0,0,CTX-ST,(,154,155,False
+glm:57:0,glm,glm-5.3-flash,57,0,hard,incomplete,max_output_tokens,261390,0,0,CTX-ST,(,154,155,False
+glm:57:1,glm,glm-5.3-flash,57,1,hard,incomplete,max_output_tokens,261390,0,0,CTX-ST,(,154,155,False
+glm:57:2,glm,glm-5.3-flash,57,2,hard,incomplete,max_output_tokens,261390,0,0,CTX-ST,(,154,155,False
+glm:6:0,glm,glm-5.3-flash,6,0,hard,incomplete,max_output_tokens,261561,0,0,CTX-ST,Status: incomplete (max_output_tokens),134,172,False
+glm:6:2,glm,glm-5.3-flash,6,2,hard,completed,,148246,1,2,RSN-INF,"Model stdout: [2, -2]",19146,19167,False
+glm:62:0,glm,glm-5.3-flash,62,0,hard,completed,,177872,0,1,GRD-EQV,2 3 1 != 2 1 3,19160,19174,False
+glm:62:1,glm,glm-5.3-flash,62,1,hard,completed,,134210,0,1,GRD-EQV,2 3 1 != 2 1 3,18033,18047,False
+glm:62:2,glm,glm-5.3-flash,62,2,hard,completed,,75789,0,1,GRD-EQV,1 2 3 != 2 1 3,18964,18978,False
+glm:65:0,glm,glm-5.3-flash,65,0,hard,incomplete,max_output_tokens,261429,0,0,no_supported_failure,Status: incomplete (max_output_tokens),135,173,False
+glm:65:1,glm,glm-5.3-flash,65,1,hard,incomplete,max_output_tokens,261429,0,0,no_supported_failure,(,154,155,False
+glm:65:2,glm,glm-5.3-flash,65,2,hard,incomplete,max_output_tokens,261429,0,0,CTX-ST,(,154,155,False
+glm:66:0,glm,glm-5.3-flash,66,0,hard,completed,,7509,0,1,GRD-EQV,111 != 110,14887,14897,False
+glm:66:1,glm,glm-5.3-flash,66,1,hard,completed,,98354,0,1,GRD-EQV,000 != 001,17037,17047,False
+glm:66:2,glm,glm-5.3-flash,66,2,hard,completed,,10185,0,1,GRD-EQV,000 != 001,17592,17602,False
+glm:67:0,glm,glm-5.3-flash,67,0,hard,incomplete,max_output_tokens,261519,0,0,CTX-ST,(,154,155,False
+glm:67:1,glm,glm-5.3-flash,67,1,hard,incomplete,max_output_tokens,261519,0,0,no_supported_failure,(,154,155,False
+glm:67:2,glm,glm-5.3-flash,67,2,hard,incomplete,max_output_tokens,261519,0,0,CTX-ST,(,154,155,False
+glm:69:1,glm,glm-5.3-flash,69,1,hard,incomplete,max_output_tokens,261341,0,0,no_supported_failure,(,154,155,False
+glm:70:0,glm,glm-5.3-flash,70,0,hard,incomplete,max_output_tokens,261554,0,0,CTX-ST,(,154,155,False
+glm:70:1,glm,glm-5.3-flash,70,1,hard,incomplete,max_output_tokens,261554,0,0,CTX-ST,(,154,155,False
+glm:70:2,glm,glm-5.3-flash,70,2,hard,incomplete,max_output_tokens,261554,0,0,CTX-ST,(,154,155,False
+glm:71:0,glm,glm-5.3-flash,71,0,hard,incomplete,max_output_tokens,260773,0,0,CTX-ST,(,154,155,False
 glm:71:2,glm,glm-5.3-flash,71,2,hard,incomplete,max_output_tokens,260773,0,0,CTX-ST,Status: incomplete (max_output_tokens),135,173,False
-glm:73:0,glm,glm-5.3-flash,73,0,hard,incomplete,max_output_tokens,261558,0,0,OWN-SAT,(,154,155,False
-glm:73:1,glm,glm-5.3-flash,73,1,hard,incomplete,max_output_tokens,261558,0,0,OWN-SAT,(,154,155,False
-glm:73:2,glm,glm-5.3-flash,73,2,hard,incomplete,max_output_tokens,261558,0,0,CTX-ST,Status: incomplete (max_output_tokens),135,173,False
-glm:74:2,glm,glm-5.3-flash,74,2,hard,incomplete,max_output_tokens,261633,0,0,OWN-SAT,(,154,155,False
-glm:75:0,glm,glm-5.3-flash,75,0,medium,incomplete,max_output_tokens,261520,0,0,OWN-SAT,(,156,157,False
-glm:75:1,glm,glm-5.3-flash,75,1,medium,incomplete,max_output_tokens,261520,0,0,OWN-SAT,(,156,157,False
-glm:75:2,glm,glm-5.3-flash,75,2,medium,incomplete,max_output_tokens,261520,0,0,OWN-SAT,(,156,157,False
-glm:76:0,glm,glm-5.3-flash,76,0,hard,incomplete,max_output_tokens,261240,0,0,OWN-SAT,Status: incomplete (max_output_tokens),135,173,False
-glm:76:1,glm,glm-5.3-flash,76,1,hard,incomplete,max_output_tokens,261240,0,0,OWN-SAT,(,154,155,False
-glm:76:2,glm,glm-5.3-flash,76,2,hard,incomplete,max_output_tokens,261240,0,0,OWN-SAT,(,154,155,False
-glm:91:0,glm,glm-5.3-flash,91,0,medium,completed,,43552,0,1,RSN-OTH,"maxstart = list(map(max, maxstart, z[base:base + n]))",13735,13788,False
-glm:99:0,glm,glm-5.3-flash,99,0,hard,completed,,41571,10,11,OBS-STR,Runtime Error,14356,14369,False
-glm:99:1,glm,glm-5.3-flash,99,1,hard,completed,,42555,10,11,OBS-STR,Runtime Error,14517,14530,False
-glm:99:2,glm,glm-5.3-flash,99,2,hard,completed,,28425,10,11,RSN-OTH,Runtime Error,14059,14072,False
-inkling:124:2,inkling,inkling-small-bf16-8cc5877b,124,2,hard,completed,,51079,0,1,RSN-OTH,Error message: Runtime Error,17629,17657,False
-inkling:128:0,inkling,inkling-small-bf16-8cc5877b,128,0,hard,completed,,76911,0,1,RSN-OTH,"Even if not fully correct for all cases, it solves the problem as per common interpretation.",8785,8877,False
-inkling:128:1,inkling,inkling-small-bf16-8cc5877b,128,1,hard,completed,,94282,0,1,RSN-OTH,Wrong answer at output_line_idx=0: 332748120 != 166374061,15896,15953,False
-inkling:128:2,inkling,inkling-small-bf16-8cc5877b,128,2,hard,completed,,90126,0,1,RSN-CMS,Runtime Error,14752,14765,False
-inkling:130:1,inkling,inkling-small-bf16-8cc5877b,130,1,hard,incomplete,max_output_tokens,130317,0,0,OWN-SAT,(,169,170,False
-inkling:130:2,inkling,inkling-small-bf16-8cc5877b,130,2,hard,completed,,97201,1,2,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 4 != 0,18079,18135,False
-inkling:144:0,inkling,inkling-small-bf16-8cc5877b,144,0,hard,incomplete,max_output_tokens,130618,0,0,OWN-SAT,(,169,170,False
-inkling:144:1,inkling,inkling-small-bf16-8cc5877b,144,1,hard,completed,,97856,1,2,RSN-CMS,866108659 != 623378361,13378,13400,False
-inkling:144:2,inkling,inkling-small-bf16-8cc5877b,144,2,hard,completed,,72956,1,2,RSN-CMS,484677419 != 623378361,13398,13420,False
-inkling:151:1,inkling,inkling-small-bf16-8cc5877b,151,1,hard,completed,,38204,20,21,RSN-OTH,Time Limit Exceeded,14765,14784,False
-inkling:151:2,inkling,inkling-small-bf16-8cc5877b,151,2,hard,completed,,80071,1,2,RSN-OTH,Error code: -4,16055,16069,False
-inkling:170:0,inkling,inkling-small-bf16-8cc5877b,170,0,hard,incomplete,max_output_tokens,130382,0,0,OWN-SAT,(max_output_tokens),169,188,False
-inkling:170:1,inkling,inkling-small-bf16-8cc5877b,170,1,hard,incomplete,max_output_tokens,130382,0,0,OWN-SAT,(,169,170,False
-inkling:170:2,inkling,inkling-small-bf16-8cc5877b,170,2,hard,completed,,82085,1,2,RSN-OTH,Wrong answer at output_line_idx=0: 47 != 8,14580,14622,False
-inkling:18:0,inkling,inkling-small-bf16-8cc5877b,18,0,hard,completed,,30465,0,1,GRD-EQV,,,,False
-inkling:18:1,inkling,inkling-small-bf16-8cc5877b,18,1,hard,completed,,32051,0,1,GRD-EQV,1 1 1 != 4 4 4,17502,17516,False
-inkling:18:2,inkling,inkling-small-bf16-8cc5877b,18,2,hard,completed,,33144,0,1,GRD-EQV,1 1 1 != 4 4 4,14701,14715,False
-inkling:195:0,inkling,inkling-small-bf16-8cc5877b,195,0,hard,completed,,35546,0,1,OWN-IF,expected an indented block after 'if' statement on line 43,14063,14121,False
-inkling:196:0,inkling,inkling-small-bf16-8cc5877b,196,0,hard,completed,,75761,4,5,RSN-OTH,Time Limit Exceeded,14524,14543,False
-inkling:196:1,inkling,inkling-small-bf16-8cc5877b,196,1,hard,completed,,79165,0,1,RSN-OTH,Error code: -4,14889,14903,False
-inkling:196:2,inkling,inkling-small-bf16-8cc5877b,196,2,hard,completed,,45236,4,5,RSN-OTH,Time Limit Exceeded,12924,12943,False
-inkling:197:1,inkling,inkling-small-bf16-8cc5877b,197,1,hard,completed,,84919,1,2,RSN-STM,5 != 4,14830,14836,False
-inkling:198:2,inkling,inkling-small-bf16-8cc5877b,198,2,hard,completed,,82308,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 0 != 8,16775,16831,False
-inkling:199:0,inkling,inkling-small-bf16-8cc5877b,199,0,hard,completed,,64852,12,13,OWN-IF,,,,False
-inkling:199:1,inkling,inkling-small-bf16-8cc5877b,199,1,hard,completed,,58113,12,13,OWN-IF,14 24 170 != 1 8 169,14887,14907,False
-inkling:199:2,inkling,inkling-small-bf16-8cc5877b,199,2,hard,completed,,69201,12,13,GRD-EQV,,,,False
-inkling:202:0,inkling,inkling-small-bf16-8cc5877b,202,0,hard,incomplete,max_output_tokens,130401,0,0,OWN-SAT,(,169,170,False
-inkling:202:1,inkling,inkling-small-bf16-8cc5877b,202,1,hard,completed,,118153,1,2,RSN-OTH,Time Limit Exceeded,17762,17781,False
-inkling:203:0,inkling,inkling-small-bf16-8cc5877b,203,0,hard,completed,,91087,1,2,OBS-STR,Time Limit Exceeded,17343,17362,False
-inkling:203:1,inkling,inkling-small-bf16-8cc5877b,203,1,hard,incomplete,max_output_tokens,130396,0,0,OWN-SAT,incomplete (max_output_tokens),158,188,False
-inkling:203:2,inkling,inkling-small-bf16-8cc5877b,203,2,hard,completed,,103299,1,2,RSN-OTH,Error message: Wrong answer at output_line_idx=3: No != Yes,14236,14295,False
-inkling:206:0,inkling,inkling-small-bf16-8cc5877b,206,0,hard,incomplete,max_output_tokens,130644,0,0,OWN-SAT,(,169,170,False
-inkling:206:1,inkling,inkling-small-bf16-8cc5877b,206,1,hard,incomplete,max_output_tokens,130644,0,0,OWN-SAT,no code was extracted or executed against unit tests.,11655,11708,False
-inkling:206:2,inkling,inkling-small-bf16-8cc5877b,206,2,hard,completed,,103989,1,2,OWN-SAT,Our code will try brute force but N=400 too large => returns 0.,10875,10938,False
-inkling:207:0,inkling,inkling-small-bf16-8cc5877b,207,0,hard,completed,,85228,0,1,RSN-OTH,Wrong answer at output_line_idx=2: 20 != 28,17501,17544,False
-inkling:207:1,inkling,inkling-small-bf16-8cc5877b,207,1,hard,incomplete,max_output_tokens,130058,0,0,OWN-SAT,(,169,170,False
-inkling:207:2,inkling,inkling-small-bf16-8cc5877b,207,2,hard,completed,,81931,1,2,RSN-CMS,Error message: Wrong answer at output_line_idx=2: 23 != 0,14907,14964,False
-inkling:209:0,inkling,inkling-small-bf16-8cc5877b,209,0,hard,completed,,27460,5,6,RSN-OTH,11111 != 00001,19205,19219,False
-inkling:209:1,inkling,inkling-small-bf16-8cc5877b,209,1,hard,completed,,29622,5,6,RSN-OTH,,,,False
-inkling:209:2,inkling,inkling-small-bf16-8cc5877b,209,2,hard,completed,,22286,0,1,GRD-EQV,110 != 010,16225,16235,False
-inkling:211:0,inkling,inkling-small-bf16-8cc5877b,211,0,hard,incomplete,max_output_tokens,130117,0,0,OWN-SAT,(,169,170,False
-inkling:211:1,inkling,inkling-small-bf16-8cc5877b,211,1,hard,incomplete,max_output_tokens,130117,0,0,OWN-SAT,(,169,170,False
-inkling:213:0,inkling,inkling-small-bf16-8cc5877b,213,0,medium,completed,,64473,30,31,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 0 != 6,17258,17314,False
-inkling:213:1,inkling,inkling-small-bf16-8cc5877b,213,1,medium,completed,,46605,30,31,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 0 != 6,17258,17314,False
-inkling:213:2,inkling,inkling-small-bf16-8cc5877b,213,2,medium,completed,,60238,30,31,OBS-VAL,if any run length is even → 0,15401,15430,False
-inkling:22:0,inkling,inkling-small-bf16-8cc5877b,22,0,hard,completed,,47776,3,4,RSN-OTH,Time Limit Exceeded,15999,16018,False
-inkling:22:1,inkling,inkling-small-bf16-8cc5877b,22,1,hard,completed,,87381,0,1,RSN-OTH,Time Limit Exceeded,17332,17351,False
-inkling:22:2,inkling,inkling-small-bf16-8cc5877b,22,2,hard,completed,,64337,3,4,RSN-OTH,Time Limit Exceeded,15022,15041,False
-inkling:234:0,inkling,inkling-small-bf16-8cc5877b,234,0,hard,completed,,84565,28,29,RSN-OTH,Time Limit Exceeded,16687,16706,False
-inkling:26:0,inkling,inkling-small-bf16-8cc5877b,26,0,hard,completed,,61051,5,6,RSN-OTH,Time Limit Exceeded,17215,17234,False
-inkling:26:2,inkling,inkling-small-bf16-8cc5877b,26,2,hard,completed,,63976,2,3,RSN-OTH,Time Limit Exceeded,17215,17234,False
-inkling:261:0,inkling,inkling-small-bf16-8cc5877b,261,0,hard,completed,,87354,11,12,RSN-OTH,Model stdout: 10000,15200,15219,False
-inkling:261:2,inkling,inkling-small-bf16-8cc5877b,261,2,hard,completed,,77137,15,16,RSN-OTH,Time Limit Exceeded,16637,16656,False
-inkling:277:1,inkling,inkling-small-bf16-8cc5877b,277,1,medium,completed,,28940,0,1,OWN-IF,,11,11,False
-inkling:293:0,inkling,inkling-small-bf16-8cc5877b,293,0,hard,completed,,57519,3,4,RSN-OTH,Time Limit Exceeded,17132,17151,False
-inkling:307:2,inkling,inkling-small-bf16-8cc5877b,307,2,hard,completed,,47187,2,3,RSN-OTH,Time Limit Exceeded,14849,14868,False
-inkling:310:1,inkling,inkling-small-bf16-8cc5877b,310,1,hard,completed,,41987,3,4,RSN-OTH,Time Limit Exceeded,13523,13542,False
-inkling:310:2,inkling,inkling-small-bf16-8cc5877b,310,2,hard,completed,,55328,0,1,RSN-OTH,Error code: -4,13255,13269,False
-inkling:313:0,inkling,inkling-small-bf16-8cc5877b,313,0,hard,completed,,13016,16,17,RSN-OTH,Error code: -4,13907,13921,False
-inkling:313:1,inkling,inkling-small-bf16-8cc5877b,313,1,hard,completed,,27456,16,17,RSN-OTH,Error code: -4,13030,13044,False
-inkling:313:2,inkling,inkling-small-bf16-8cc5877b,313,2,hard,completed,,9106,16,17,RSN-CMS,Error code: -4,12893,12907,False
-inkling:322:1,inkling,inkling-small-bf16-8cc5877b,322,1,hard,completed,,19167,21,22,RSN-CMS,32 != 26,14660,14668,False
-inkling:336:0,inkling,inkling-small-bf16-8cc5877b,336,0,hard,completed,,30531,4,5,RSN-OTH,0 0 23 22,16423,16432,False
-inkling:336:1,inkling,inkling-small-bf16-8cc5877b,336,1,hard,completed,,39034,5,6,OWN-IF,,,,False
-inkling:336:2,inkling,inkling-small-bf16-8cc5877b,336,2,hard,completed,,19384,4,5,GRD-EQV,,,,False
-inkling:339:0,inkling,inkling-small-bf16-8cc5877b,339,0,hard,completed,,22787,41,42,OWN-IF,"No pair of positive integers (x,y) satisfies x^3 - y^3 = 1.",950,1009,False
-inkling:339:1,inkling,inkling-small-bf16-8cc5877b,339,1,hard,completed,,25978,41,42,GRD-REF,,,,False
-inkling:339:2,inkling,inkling-small-bf16-8cc5877b,339,2,hard,completed,,16282,41,42,OWN-IF,-1 != 3 0,12553,12562,False
-inkling:342:0,inkling,inkling-small-bf16-8cc5877b,342,0,hard,completed,,104871,0,1,RSN-OTH,Error code: -4,15404,15418,False
-inkling:342:2,inkling,inkling-small-bf16-8cc5877b,342,2,hard,completed,,75154,9,10,RSN-OTH,,,,False
-inkling:351:0,inkling,inkling-small-bf16-8cc5877b,351,0,hard,completed,,95440,12,13,RSN-OTH,3 0,14900,14903,False
-inkling:351:1,inkling,inkling-small-bf16-8cc5877b,351,1,hard,completed,,94072,12,13,RSN-OTH,Error message: Wrong answer at output_line_idx=0: Aoki != Takahashi,15722,15789,False
-inkling:351:2,inkling,inkling-small-bf16-8cc5877b,351,2,hard,completed,,74854,27,28,RSN-OTH,For larger component counts we use the parity of total deficiency.,16117,16183,False
-inkling:352:1,inkling,inkling-small-bf16-8cc5877b,352,1,hard,completed,,68137,32,33,RSN-OTH,10 != 9,13748,13755,False
-inkling:352:2,inkling,inkling-small-bf16-8cc5877b,352,2,hard,completed,,50129,32,33,RSN-OTH,10 != 9,13975,13982,False
-inkling:363:0,inkling,inkling-small-bf16-8cc5877b,363,0,hard,completed,,62698,1,2,RSN-OTH,324 != 333,15364,15374,False
-inkling:363:1,inkling,inkling-small-bf16-8cc5877b,363,1,hard,completed,,54443,1,2,RSN-OTH,324 != 333,15906,15916,False
-inkling:363:2,inkling,inkling-small-bf16-8cc5877b,363,2,hard,completed,,74622,2,3,RSN-OTH,Error code: -4,17853,17867,False
-inkling:364:0,inkling,inkling-small-bf16-8cc5877b,364,0,hard,completed,,83211,9,10,RSN-OTH,Time Limit Exceeded,15908,15927,False
-inkling:364:1,inkling,inkling-small-bf16-8cc5877b,364,1,hard,completed,,64961,7,8,RSN-OTH,Error message: Wrong answer at output_line_idx=7: 0 != 261975141,16781,16845,False
-inkling:364:2,inkling,inkling-small-bf16-8cc5877b,364,2,hard,completed,,84098,9,10,RSN-OTH,Time Limit Exceeded,16165,16184,False
-inkling:365:0,inkling,inkling-small-bf16-8cc5877b,365,0,hard,completed,,55405,0,1,RSN-OTH,2 0 0 1,17798,17805,False
-inkling:365:1,inkling,inkling-small-bf16-8cc5877b,365,1,hard,completed,,53801,6,7,RSN-OTH,,,,False
-inkling:365:2,inkling,inkling-small-bf16-8cc5877b,365,2,hard,completed,,92999,0,1,RSN-OTH,0 0 1 1,17873,17880,False
-inkling:367:0,inkling,inkling-small-bf16-8cc5877b,367,0,hard,completed,,81484,15,16,RSN-OTH,,,,False
-inkling:367:1,inkling,inkling-small-bf16-8cc5877b,367,1,hard,completed,,73182,15,16,RSN-OTH,7 != 6,17234,17240,False
-inkling:367:2,inkling,inkling-small-bf16-8cc5877b,367,2,hard,completed,,100742,40,41,RSN-OTH,4 != 6,14797,14803,False
-inkling:368:0,inkling,inkling-small-bf16-8cc5877b,368,0,hard,completed,,7670,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 4 9 != 2 7,12452,12497,False
-inkling:368:1,inkling,inkling-small-bf16-8cc5877b,368,1,hard,completed,,44659,0,1,GRD-EQV,,,,False
-inkling:368:2,inkling,inkling-small-bf16-8cc5877b,368,2,hard,completed,,27530,0,1,GRD-EQV,,,,False
-inkling:369:0,inkling,inkling-small-bf16-8cc5877b,369,0,medium,completed,,91603,3,4,RSN-OTH,997735722244,14280,14292,False
-inkling:369:1,inkling,inkling-small-bf16-8cc5877b,369,1,medium,completed,,90668,32,33,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 297959447588622 != 297959447588626,14080,14164,False
-inkling:369:2,inkling,inkling-small-bf16-8cc5877b,369,2,medium,completed,,73725,7,8,RSN-OTH,98797991292745,13324,13338,False
-inkling:370:0,inkling,inkling-small-bf16-8cc5877b,370,0,hard,completed,,117166,33,34,RSN-OTH,Time Limit Exceeded,17077,17096,False
-inkling:371:0,inkling,inkling-small-bf16-8cc5877b,371,0,hard,completed,,67783,20,21,RSN-OTH,Fennec != Snuke,13077,13092,False
-inkling:371:1,inkling,inkling-small-bf16-8cc5877b,371,1,hard,completed,,115889,10,11,RSN-OTH,Error code: -4,15720,15734,False
-inkling:371:2,inkling,inkling-small-bf16-8cc5877b,371,2,hard,incomplete,max_output_tokens,130377,0,0,OWN-SAT,Status: incomplete (max_output_tokens),150,188,False
-inkling:374:0,inkling,inkling-small-bf16-8cc5877b,374,0,hard,incomplete,max_output_tokens,130285,0,0,OWN-SAT,,,,False
-inkling:374:1,inkling,inkling-small-bf16-8cc5877b,374,1,hard,incomplete,max_output_tokens,130285,0,0,OWN-SAT,(,169,170,False
-inkling:374:2,inkling,inkling-small-bf16-8cc5877b,374,2,hard,incomplete,max_output_tokens,130285,0,0,OWN-SAT,,,,False
-inkling:375:0,inkling,inkling-small-bf16-8cc5877b,375,0,hard,completed,,57391,3,4,RSN-OTH,Error message: Wrong answer at output_line_idx=9: 122538 != 123582,18003,18069,False
-inkling:376:0,inkling,inkling-small-bf16-8cc5877b,376,0,hard,completed,,68982,1,2,RSN-OTH,Error message:,16810,16824,False
-inkling:376:1,inkling,inkling-small-bf16-8cc5877b,376,1,hard,incomplete,max_output_tokens,130182,0,0,OWN-SAT,(,169,170,False
-inkling:376:2,inkling,inkling-small-bf16-8cc5877b,376,2,hard,incomplete,max_output_tokens,130182,0,0,OWN-SAT,(,169,170,False
-inkling:377:0,inkling,inkling-small-bf16-8cc5877b,377,0,hard,completed,,59418,4,5,RSN-OTH,3325111780609860 != 3325111792776422,16389,16425,False
-inkling:377:1,inkling,inkling-small-bf16-8cc5877b,377,1,hard,completed,,84920,4,5,RSN-OTH,3328446342072933 != 3325111792776422,14209,14245,False
-inkling:377:2,inkling,inkling-small-bf16-8cc5877b,377,2,hard,completed,,85606,4,5,RSN-OTH,,,,False
-inkling:379:0,inkling,inkling-small-bf16-8cc5877b,379,0,hard,completed,,74270,0,1,OBS-STR,Error message: Wrong answer at output_line_idx=0: No != Yes,16892,16951,False
-inkling:38:2,inkling,inkling-small-bf16-8cc5877b,38,2,hard,completed,,46843,3,4,RSN-OTH,Time Limit Exceeded,15937,15956,False
-inkling:381:2,inkling,inkling-small-bf16-8cc5877b,381,2,hard,completed,,55861,0,1,RSN-OTH,Error code: -4,17100,17114,False
-inkling:382:2,inkling,inkling-small-bf16-8cc5877b,382,2,hard,completed,,32619,0,1,RSN-OTH,Error code: -4,13932,13946,False
-inkling:384:0,inkling,inkling-small-bf16-8cc5877b,384,0,hard,completed,,86060,0,1,OBS-STR,R 500000 500000 != B 2 3,18072,18096,False
-inkling:384:1,inkling,inkling-small-bf16-8cc5877b,384,1,hard,completed,,86438,0,1,GRD-EQV,R 1000000 1000000 != B 2 3,15722,15748,False
-inkling:384:2,inkling,inkling-small-bf16-8cc5877b,384,2,hard,completed,,60074,0,1,OWN-IF,,,,False
-inkling:385:1,inkling,inkling-small-bf16-8cc5877b,385,1,hard,completed,,83381,1,2,RSN-OTH,Time Limit Exceeded,17176,17195,False
-inkling:388:0,inkling,inkling-small-bf16-8cc5877b,388,0,hard,completed,,109734,0,1,OBS-STR,,11,11,False
-inkling:388:2,inkling,inkling-small-bf16-8cc5877b,388,2,hard,incomplete,max_output_tokens,130445,0,0,OWN-SAT,(,169,170,False
-inkling:389:1,inkling,inkling-small-bf16-8cc5877b,389,1,hard,completed,,87614,3,4,RSN-OTH,995364226755 != 1151179798001,13913,13942,False
-inkling:390:0,inkling,inkling-small-bf16-8cc5877b,390,0,hard,completed,,83055,1,2,OBS-VAL,,,,False
-inkling:390:1,inkling,inkling-small-bf16-8cc5877b,390,1,hard,completed,,96132,2,3,OWN-IGM,Error code: -4,18149,18163,False
-inkling:390:2,inkling,inkling-small-bf16-8cc5877b,390,2,hard,completed,,95168,2,3,RSN-OTH,Wrong answer at output_line_idx=159: Yes != No,17533,17579,False
-inkling:40:0,inkling,inkling-small-bf16-8cc5877b,40,0,hard,completed,,110831,3,4,RSN-OTH,Time Limit Exceeded,16419,16438,False
-inkling:40:1,inkling,inkling-small-bf16-8cc5877b,40,1,hard,incomplete,max_output_tokens,130752,0,0,OWN-SAT,no code was extracted or executed against unit tests.,11484,11537,False
-inkling:40:2,inkling,inkling-small-bf16-8cc5877b,40,2,hard,completed,,95942,0,1,OWN-IF,Error code: -4,16387,16401,False
-inkling:408:0,inkling,inkling-small-bf16-8cc5877b,408,0,hard,completed,,100031,18,19,RSN-OTH,Time Limit Exceeded,17209,17228,False
-inkling:408:1,inkling,inkling-small-bf16-8cc5877b,408,1,hard,completed,,85791,2,3,RSN-OTH,Error message: Wrong Answer,14848,14875,False
-inkling:408:2,inkling,inkling-small-bf16-8cc5877b,408,2,hard,incomplete,max_output_tokens,130507,0,0,OWN-SAT,Status: incomplete (max_output_tokens),150,188,False
-inkling:415:0,inkling,inkling-small-bf16-8cc5877b,415,0,hard,completed,,61690,3,4,RSN-OTH,Time Limit Exceeded,15410,15429,False
-inkling:415:1,inkling,inkling-small-bf16-8cc5877b,415,1,hard,completed,,52522,3,4,RSN-OTH,Time Limit Exceeded,16795,16814,False
-inkling:415:2,inkling,inkling-small-bf16-8cc5877b,415,2,hard,completed,,62948,3,4,RSN-OTH,Time Limit Exceeded,17084,17103,False
-inkling:426:0,inkling,inkling-small-bf16-8cc5877b,426,0,hard,completed,,60126,0,1,RSN-OTH,MODEL REASONING,1032,1047,False
-inkling:435:1,inkling,inkling-small-bf16-8cc5877b,435,1,hard,completed,,41453,8,9,RSN-OTH,Error message: Wrong Answer,16516,16543,True
-inkling:45:0,inkling,inkling-small-bf16-8cc5877b,45,0,hard,completed,,64377,0,1,RSN-OTH,Error code: -4,15555,15569,False
-inkling:62:0,inkling,inkling-small-bf16-8cc5877b,62,0,hard,completed,,54516,0,1,GRD-EQV,1 3 2 != 2 1 3,16531,16545,False
-inkling:62:1,inkling,inkling-small-bf16-8cc5877b,62,1,hard,completed,,54508,0,1,GRD-EQV,1 3 2 != 2 1 3,16279,16293,False
-inkling:62:2,inkling,inkling-small-bf16-8cc5877b,62,2,hard,completed,,49148,0,1,GRD-EQV,1 3 2 != 2 1 3,15694,15708,False
-inkling:65:0,inkling,inkling-small-bf16-8cc5877b,65,0,hard,completed,,103857,3,4,RSN-OTH,Time Limit Exceeded,17125,17144,False
-inkling:65:1,inkling,inkling-small-bf16-8cc5877b,65,1,hard,completed,,87109,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 5 != 3,17214,17270,False
-inkling:65:2,inkling,inkling-small-bf16-8cc5877b,65,2,hard,completed,,91968,2,3,RSN-OTH,Time Limit Exceeded,16213,16232,False
-inkling:66:0,inkling,inkling-small-bf16-8cc5877b,66,0,hard,completed,,11512,0,1,GRD-EQV,Error message: Wrong answer at output_line_idx=0: 000 != 001,17438,17498,False
-inkling:66:1,inkling,inkling-small-bf16-8cc5877b,66,1,hard,completed,,15026,0,1,OWN-IF,Error message: Wrong answer at output_line_idx=2: 111 != 110,14991,15051,False
-inkling:66:2,inkling,inkling-small-bf16-8cc5877b,66,2,hard,completed,,11011,0,1,OWN-IF,Error message: Wrong answer at output_line_idx=2: 111 != 110,15532,15592,False
-inkling:67:0,inkling,inkling-small-bf16-8cc5877b,67,0,hard,completed,,77450,3,4,RSN-OTH,Error code: -4,17316,17330,False
-inkling:67:1,inkling,inkling-small-bf16-8cc5877b,67,1,hard,completed,,88096,8,9,RSN-OTH,Time Limit Exceeded,17346,17365,False
-inkling:69:0,inkling,inkling-small-bf16-8cc5877b,69,0,hard,completed,,88195,5,6,RSN-OTH,Error message: Wrong answer at output_line_idx=0: -1 != 3183189416598,14657,14726,False
-inkling:69:1,inkling,inkling-small-bf16-8cc5877b,69,1,hard,completed,,88165,5,6,RSN-OTH,,,,False
-inkling:69:2,inkling,inkling-small-bf16-8cc5877b,69,2,hard,completed,,74951,2,3,RSN-OTH,783 != 811,14479,14489,False
-inkling:70:2,inkling,inkling-small-bf16-8cc5877b,70,2,hard,incomplete,max_output_tokens,130469,0,0,OWN-SAT,(,168,169,False
-inkling:71:0,inkling,inkling-small-bf16-8cc5877b,71,0,hard,completed,,75106,3,4,RSN-OTH,Wrong answer at output_line_idx=0: 1 != 0,16869,16910,False
-inkling:71:2,inkling,inkling-small-bf16-8cc5877b,71,2,hard,completed,,78698,2,3,RSN-OTH,Time Limit Exceeded,16315,16334,False
-inkling:73:0,inkling,inkling-small-bf16-8cc5877b,73,0,hard,completed,,83779,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: No != Yes,16830,16889,False
-inkling:73:1,inkling,inkling-small-bf16-8cc5877b,73,1,hard,completed,,95090,0,1,RSN-OTH,No != Yes,14205,14214,False
-inkling:73:2,inkling,inkling-small-bf16-8cc5877b,73,2,hard,completed,,79513,0,1,RSN-OTH,Wrong answer at output_line_idx=3: No != Yes,14255,14299,False
-inkling:75:0,inkling,inkling-small-bf16-8cc5877b,75,0,medium,completed,,57981,7,8,RSN-OTH,Time Limit Exceeded,14945,14964,False
-inkling:75:1,inkling,inkling-small-bf16-8cc5877b,75,1,medium,completed,,76688,7,8,RSN-OTH,Time Limit Exceeded,13761,13780,False
-inkling:75:2,inkling,inkling-small-bf16-8cc5877b,75,2,medium,completed,,62279,7,8,RSN-OTH,Time Limit Exceeded,14363,14382,False
-inkling:76:0,inkling,inkling-small-bf16-8cc5877b,76,0,hard,completed,,87263,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 1 4 != 4 1,17983,18028,False
-inkling:76:1,inkling,inkling-small-bf16-8cc5877b,76,1,hard,completed,,69378,0,1,GRD-EQV,1 4 != 4 1,14752,14762,False
-inkling:76:2,inkling,inkling-small-bf16-8cc5877b,76,2,hard,completed,,114334,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 1 4 != 4 1,17985,18030,False
-inkling:99:0,inkling,inkling-small-bf16-8cc5877b,99,0,hard,completed,,36169,4,5,OWN-IF,Error message: Runtime Error,15038,15066,False
-super:116:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,116,1,hard,completed,,30046,0,1,RSN-OTH,Time Limit Exceeded,16193,16212,False
-super:12:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,12,0,hard,completed,,8741,0,1,OWN-IF,// the optimal order is decreasing (A-1)/B from,11922,11969,False
-super:128:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,128,0,hard,completed,,75847,0,1,RSN-OTH,261051014 != 680203339,14428,14450,False
-super:128:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,128,1,hard,completed,,64082,1,2,OBS-STR,,,,False
-super:128:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,128,2,hard,completed,,70273,1,2,RSN-OTH,Wrong answer at output_line_idx=1: 720066929 != 748683267,15687,15744,False
-super:13:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,13,2,easy,completed,,6773,0,1,OBS-VAL,Error code: -4,13023,13037,False
-super:130:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,130,0,hard,completed,,65461,2,3,RSN-OTH,72 != 58,18053,18061,False
-super:130:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,130,1,hard,completed,,59235,3,4,RSN-OTH,,,,False
-super:130:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,130,2,hard,completed,,55579,3,4,RSN-OTH,,11,11,False
-super:144:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,144,0,hard,completed,,51075,1,2,OBS-STR,I'm fairly confident the answer is f * (A-1) * (B-1) mod M.,8133,8192,False
-super:144:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,144,1,hard,completed,,40675,1,2,RSN-CMS,547531345 != 623378361,12660,12682,False
-super:144:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,144,2,hard,completed,,69546,1,2,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 819617791 != 623378361,14912,14984,False
-super:154:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,154,0,hard,completed,,9207,24,25,RSN-OTH,Error message: Wrong answer at output_line_idx=7: 3 != 4,13608,13664,False
-super:159:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,159,0,hard,completed,,33948,2,3,RSN-OTH,299473322 != 499122200,15910,15932,False
-super:170:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,170,0,hard,completed,,79393,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=2: 800000000004 != 800000000000,17355,17433,False
-super:170:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,170,1,hard,completed,,58267,0,1,OWN-SAT,Error code: -4,17340,17354,False
-super:170:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,170,2,hard,completed,,74842,0,1,OBS-STR,Error message: Wrong answer at output_line_idx=0: 3 != 4,17355,17411,False
-super:18:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,18,0,hard,completed,,16490,0,1,OWN-IF,,,,False
-super:18:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,18,1,hard,completed,,17532,0,1,GRD-EQV,1 1 1,15430,15435,False
-super:18:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,18,2,hard,completed,,21070,0,1,GRD-EQV,,,,False
-super:182:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,182,1,hard,completed,,48617,7,8,RSN-OTH,Time Limit Exceeded,14276,14295,False
-super:184:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,184,0,hard,completed,,48453,6,7,RSN-OTH,,,,False
-super:196:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,196,0,hard,completed,,73444,2,3,OWN-SAT,I give up.,10502,10512,False
-super:196:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,196,1,hard,completed,,72712,4,5,RSN-OTH,Time Limit Exceeded,13075,13094,False
-super:196:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,196,2,hard,completed,,59707,4,5,RSN-OTH,Time Limit Exceeded,13047,13066,False
-super:197:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,197,0,hard,completed,,85565,1,2,OWN-SAT,Error message: Wrong answer at output_line_idx=0: 5 != 4,13800,13856,True
-super:198:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,198,0,hard,completed,,74614,0,1,OBS-STR,Error message: Wrong answer at output_line_idx=0: 12 != 8,16791,16848,False
-super:199:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,199,0,hard,completed,,47471,12,13,RSN-OTH,,,,False
-super:199:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,199,1,hard,completed,,47466,12,13,GRD-EQV,163 167 170 != 1 8 169,13182,13204,False
-super:199:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,199,2,hard,completed,,43207,3,4,RSN-OTH,Error message: Wrong answer at output_line_idx=0: -1 != 6 7 8,13329,13390,False
-super:201:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,201,2,hard,completed,,86445,1,2,OWN-SAT,"I'll just print ""Yes"" for everything except when N=2 and A[0] > A[1].",11260,11329,False
-super:202:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,202,2,hard,completed,,61290,1,2,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 857372945 != 69292914,13480,13551,False
-super:203:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,203,0,hard,completed,,85544,3,4,no_supported_failure,Error message: Wrong answer at output_line_idx=3: No != Yes,13358,13417,False
-super:204:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,204,1,hard,completed,,32557,3,4,RSN-OTH,1 != 0,15024,15030,False
-super:206:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,206,0,hard,completed,,73554,1,2,OWN-SAT,Time Limit Exceeded,16604,16623,False
-super:206:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,206,2,hard,completed,,66306,0,1,OWN-SAT,We output 0 for all-distinct to avoid incorrect results.,12199,12255,False
-super:207:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,207,0,hard,completed,,99878,0,1,OWN-DKD,I give up.,11051,11061,False
-super:207:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,207,1,hard,completed,,73425,1,2,OBS-STR,Error message: Wrong answer at output_line_idx=7: 10 != 0,14891,14948,False
-super:207:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,207,2,hard,completed,,80137,0,1,OWN-SAT,I'll output a Python solution that reads input and prints 0 for each test case.,13709,13788,False
-super:209:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,209,0,hard,completed,,13480,0,1,RSN-OTH,110 != 010,15964,15974,False
-super:209:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,209,1,hard,completed,,16878,5,6,RSN-OTH,,,,False
-super:209:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,209,2,hard,completed,,17584,5,6,RSN-OTH,,,,False
-super:211:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,211,0,hard,completed,,61883,0,1,OWN-SAT,I'll write a placeholder solution.,12991,13025,False
-super:211:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,211,2,hard,completed,,59799,0,1,OWN-SAT,Placeholder: in a full solution we would process fixed parts here.,16295,16361,False
-super:213:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,213,0,medium,completed,,16417,30,31,RSN-CMS,,,,False
-super:213:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,213,1,medium,completed,,22772,30,31,RSN-OTH,0 != 6,13952,13958,False
-super:213:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,213,2,medium,completed,,19374,30,31,RSN-OTH,,,,False
-super:215:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,215,2,hard,completed,,64523,18,19,RSN-OTH,,11,11,False
-super:22:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,22,0,hard,completed,,38007,3,4,RSN-OTH,Time Limit Exceeded,15308,15327,False
-super:22:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,22,1,hard,completed,,25031,3,4,RSN-OTH,Time Limit Exceeded,15384,15403,False
-super:22:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,22,2,hard,completed,,35218,0,1,RSN-OTH,Error code: -4,14961,14975,False
-super:232:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,232,0,easy,completed,,30438,8,9,RSN-OTH,Time Limit Exceeded,15859,15878,False
-super:26:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,26,1,hard,completed,,83282,0,1,RSN-OTH,Error code: -4,17045,17059,False
-super:261:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,261,1,hard,completed,,53292,3,4,RSN-OTH,Failing test input: ['becda'],15123,15152,False
-super:266:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,266,0,medium,completed,,25377,1,2,RSN-OTH,Model stdout: 5,15669,15684,False
-super:266:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,266,2,medium,completed,,21977,1,2,RSN-OTH,Model stdout: 2,13711,13726,False
-super:288:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,288,2,hard,completed,,29139,2,3,RSN-OTH,,,,False
-super:293:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,293,0,hard,completed,,35274,0,1,RSN-OTH,,,,False
-super:293:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,293,1,hard,completed,,30042,1,2,RSN-OTH,,,,False
-super:293:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,293,2,hard,completed,,45769,0,1,RSN-OTH,,11,11,False
-super:310:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,310,0,hard,completed,,24617,0,1,RSN-OTH,1 != 3,14526,14532,False
-super:310:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,310,1,hard,completed,,29268,3,4,RSN-OTH,Time Limit Exceeded,12478,12497,False
-super:310:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,310,2,hard,completed,,23463,3,4,RSN-OTH,Time Limit Exceeded,12255,12274,False
-super:312:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,312,0,medium,completed,,1739,3,4,RSN-OTH,,,,False
-super:313:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,313,0,hard,completed,,6899,16,17,RSN-OTH,Error code: -4,12974,12988,False
-super:313:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,313,1,hard,completed,,3907,16,17,RSN-OTH,Error code: -4,12720,12734,False
-super:313:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,313,2,hard,completed,,2656,16,17,RSN-OTH,Error code: -4,10676,10690,False
-super:320:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,320,1,medium,completed,,4199,1,2,RSN-OTH,Error message: Wrong answer at output_line_idx=0: WAC != ACC,13130,13190,False
-super:336:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,336,0,hard,completed,,6488,4,5,GRD-EQV,0 0 23 22 != 22 23 0 0,14567,14589,False
-super:336:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,336,1,hard,completed,,6178,4,5,RSN-OTH,,,,False
-super:336:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,336,2,hard,completed,,19606,5,6,RSN-OTH,,,,False
-super:339:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,339,0,hard,completed,,6867,41,42,OWN-IF,Problem says positive integers,9096,9126,False
-super:339:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,339,1,hard,completed,,2609,41,42,GRD-REF,,,,False
-super:339:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,339,2,hard,completed,,6327,41,42,OWN-IF,if x > 0 and y > 0,10054,10072,False
-super:34:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,34,1,hard,completed,,75109,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=2: 28 != 26,16077,16135,False
-super:34:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,34,2,hard,completed,,55098,3,4,OBS-STR,Time Limit Exceeded,15124,15143,False
-super:351:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,351,0,hard,completed,,92060,18,19,RSN-OTH,I'll assume the formula is correct.,11992,12027,False
-super:351:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,351,1,hard,completed,,59986,5,6,RSN-OTH,I'll just output the solution that passes the samples.,9672,9726,False
-super:351:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,351,2,hard,completed,,85940,10,11,no_supported_failure,Takahashi,457,466,False
-super:352:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,352,2,hard,completed,,51635,2,3,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 1 != -1,14275,14332,False
-super:363:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,363,0,hard,completed,,58205,2,3,RSN-OTH,I'll provide a solution that uses the reduction and then uses a library? No external libraries.,9189,9284,False
-super:363:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,363,2,hard,completed,,77262,2,3,RSN-OTH,178 != 175,16158,16168,False
-super:364:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,364,0,hard,completed,,49327,1,2,RSN-OTH,586581882 != 299123226,18827,18849,False
-super:364:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,364,1,hard,completed,,63755,1,2,RSN-OTH,586581882 != 299123226,16655,16677,False
-super:364:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,364,2,hard,completed,,59939,7,8,RSN-OTH,0 != 261975141,15656,15670,False
-super:365:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,365,0,hard,completed,,86565,0,1,GRD-EQV,0 0 1 1 != 2 0 1 0,17814,17832,False
-super:365:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,365,1,hard,completed,,59200,0,1,RSN-OTH,,,,False
-super:365:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,365,2,hard,completed,,65152,0,1,RSN-OTH,,,,False
-super:367:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,367,1,hard,completed,,64835,40,41,RSN-OTH,4 != 6,17545,17551,False
-super:367:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,367,2,hard,completed,,58565,14,15,RSN-OTH,,11,11,False
-super:368:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,368,0,hard,completed,,49080,0,1,GRD-EQV,Error message: Wrong answer at output_line_idx=0: 36 43 != 2 7,16677,16739,False
-super:368:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,368,1,hard,completed,,20594,0,1,RSN-OTH,Time Limit Exceeded,15549,15568,False
-super:368:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,368,2,hard,completed,,25490,0,1,GRD-EQV,,11,11,False
-super:369:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,369,1,medium,completed,,40320,32,33,RSN-OTH,29795944758862,14897,14911,False
-super:370:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,370,0,hard,completed,,77337,4,5,RSN-OTH,Time Limit Exceeded,17089,17108,False
-super:370:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,370,2,hard,completed,,65130,0,1,OWN-SAT,Error message: Wrong answer at output_line_idx=0: 299 != 192,12967,13027,False
-super:371:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,371,0,hard,completed,,33888,20,21,RSN-OTH,"For N >= 4, Fennec wins iff the number of odd elements is odd",12851,12912,False
-super:371:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,371,1,hard,completed,,40583,20,21,RSN-OTH,,,,False
-super:371:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,371,2,hard,completed,,31172,20,21,RSN-OTH,if N ==,11006,11013,False
-super:372:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,372,0,hard,completed,,32861,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 241936836 != 939634344,15215,15287,False
-super:372:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,372,1,hard,completed,,58172,6,7,RSN-OTH,Time Limit Exceeded,15488,15507,False
-super:374:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,374,2,hard,completed,,100095,1,2,RSN-OTH,1,4784,4785,False
-super:375:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,375,0,hard,completed,,34202,11,12,RSN-OTH,153298 != 118997,16018,16034,False
-super:375:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,375,1,hard,completed,,30668,0,1,RSN-OTH,1000000000000000005,15722,15741,False
-super:376:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,376,0,hard,completed,,79459,0,1,RSN-CMS,EMD is not the answer.,9831,9853,False
-super:377:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,377,1,hard,completed,,27104,2,3,RSN-OTH,,,,False
-super:377:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,377,2,hard,completed,,8703,2,3,RSN-OTH,,,,False
-super:38:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,38,0,hard,completed,,45567,3,4,RSN-OTH,Time Limit Exceeded,15767,15786,False
-super:38:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,38,2,hard,completed,,41114,1,2,RSN-OTH,2 != 3,16556,16562,False
-super:382:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,382,2,hard,completed,,23605,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 6 != 2,14173,14229,False
-super:384:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,384,0,hard,completed,,44533,0,1,GRD-EQV,Wrong answer at output_line_idx=1: R 10 10 != B 2 3,18052,18103,False
-super:384:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,384,1,hard,completed,,57893,0,1,OBS-STR,Error message: Wrong answer: mismatched output length,18038,18091,False
-super:384:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,384,2,hard,completed,,49193,0,1,GRD-EQV,,,,False
-super:385:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,385,0,hard,completed,,92411,1,2,RSN-OTH,It's not correct for sample 3,11996,12025,False
-super:385:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,385,1,hard,completed,,55505,1,2,RSN-OTH,Wrong answer at output_line_idx=60: 1872 != 2133,14381,14429,False
-super:385:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,385,2,hard,completed,,93835,1,2,RSN-OTH,So the DP is wrong.,8768,8787,False
-super:390:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,390,0,hard,completed,,64391,2,3,RSN-OTH,Wrong answer at output_line_idx=2368: Yes != No,17594,17641,False
-super:390:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,390,1,hard,completed,,68542,2,3,RSN-OTH,,,,False
-super:390:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,390,2,hard,completed,,62089,2,3,OWN-SAT,This code is incomplete and likely incorrect for crossing.,12813,12871,False
-super:40:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,40,0,hard,completed,,46471,2,3,OWN-SAT,Due to length constraints we output a placeholder.,15177,15227,False
-super:40:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,40,1,hard,completed,,59564,0,1,OWN-SAT,"I'm sorry, I cannot complete this.",11277,11311,False
-super:40:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,40,2,hard,completed,,54162,0,1,OWN-SAT,I'm sorry.,8980,8990,False
-super:408:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,408,0,hard,completed,,66832,2,3,RSN-OTH,,,,False
-super:408:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,408,1,hard,completed,,80960,2,3,RSN-OTH,,,,False
-super:408:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,408,2,hard,completed,,53155,2,3,RSN-OTH,,,,False
-super:415:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,415,1,hard,completed,,50233,3,4,RSN-OTH,Time Limit Exceeded,17100,17119,False
-super:415:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,415,2,hard,completed,,42059,3,4,RSN-OTH,Time Limit Exceeded,14706,14725,False
-super:438:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,438,1,hard,completed,,3160,1,2,RSN-OTH,Runtime Error,10613,10626,False
-super:45:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,45,1,hard,completed,,52755,1,2,RSN-OTH,,11,11,False
-super:6:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,6,2,hard,completed,,21321,0,1,RSN-OTH,Model stdout: [6],17530,17547,False
-super:62:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,62,0,hard,completed,,19735,0,1,GRD-EQV,1 2 3 != 2 1 3,15309,15323,False
-super:62:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,62,1,hard,completed,,34727,1,2,RSN-OTH,5,1857,1858,False
-super:62:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,62,2,hard,completed,,28055,0,1,GRD-EQV,2 3 1 != 2 1 3,15192,15206,False
-super:64:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,64,1,hard,completed,,34638,5,6,RSN-OTH,-,1696,1697,False
-super:65:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,65,0,hard,completed,,49559,2,3,RSN-OTH,Time Limit Exceeded,16498,16517,False
-super:65:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,65,1,hard,completed,,44861,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 4 != 3,16677,16733,False
-super:65:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,65,2,hard,completed,,43670,2,3,RSN-OTH,Time Limit Exceeded,16921,16940,False
-super:66:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,66,0,hard,completed,,9437,0,1,GRD-EQV,000 != 001,13872,13882,False
-super:66:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,66,1,hard,completed,,6587,0,1,RSN-CMS,000 != 001,13887,13897,False
-super:66:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,66,2,hard,completed,,8241,0,1,GRD-EQV,000 != 001,13877,13887,False
-super:67:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,67,0,hard,completed,,62311,0,1,OWN-IF,"Error during testing: invalid syntax (<string>, line 2)",17362,17417,False
-super:67:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,67,1,hard,completed,,65630,3,4,RSN-OTH,,11,11,False
-super:67:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,67,2,hard,completed,,60242,3,4,RSN-OTH,Time Limit Exceeded,17362,17381,False
-super:69:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,69,1,hard,completed,,59561,2,3,OWN-SAT,I give up.,8749,8759,False
-super:70:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,70,2,hard,completed,,70251,4,5,RSN-OTH,Time Limit Exceeded,13902,13921,False
-super:71:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,71,1,hard,completed,,69317,0,1,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 2 != 1,16176,16232,False
-super:73:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,73,0,hard,completed,,61638,0,1,RSN-OTH,No,14432,14434,False
-super:73:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,73,1,hard,completed,,68320,0,1,OWN-SAT,"I'm out of time. I'll write a solution that outputs ""Yes"" for all test cases",11070,11146,False
-super:73:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,73,2,hard,completed,,68654,0,1,RSN-OTH,,,,False
-super:74:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,74,2,hard,completed,,15374,2,3,RSN-OTH,9151 != 1598400,13214,13229,False
-super:75:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,75,1,medium,completed,,28914,12,13,RSN-OTH,Time Limit Exceeded,13949,13968,False
-super:76:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,76,0,hard,completed,,64214,1,2,GRD-EQV,Error message: Wrong answer at output_line_idx=0: 8 4 != 4 8,16302,16362,False
-super:76:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,76,1,hard,completed,,93931,0,1,RSN-OTH,Model stdout:,17926,17939,False
-super:76:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,76,2,hard,completed,,81108,1,2,RSN-OTH,Error message: Wrong answer at output_line_idx=0: 6 4 != 4 8,17787,17847,False
-super:99:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,99,0,hard,completed,,12441,4,5,RSN-OTH,"Failing test input: [[7, 91], 0]",15026,15058,False
-super:99:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,99,1,hard,completed,,8601,10,11,RSN-OTH,,,,False
-super:99:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,99,2,hard,completed,,12901,4,5,OWN-IF,"Failing test input: [[7, 91], 0]",13615,13647,False
+glm:73:0,glm,glm-5.3-flash,73,0,hard,incomplete,max_output_tokens,261558,0,0,no_supported_failure,(,154,155,False
+glm:73:1,glm,glm-5.3-flash,73,1,hard,incomplete,max_output_tokens,261558,0,0,no_supported_failure,(,154,155,False
+glm:73:2,glm,glm-5.3-flash,73,2,hard,incomplete,max_output_tokens,261558,0,0,CTX-ST,(,154,155,False
+glm:74:2,glm,glm-5.3-flash,74,2,hard,incomplete,max_output_tokens,261633,0,0,CTX-ST,(,154,155,False
+glm:75:0,glm,glm-5.3-flash,75,0,medium,incomplete,max_output_tokens,261520,0,0,CTX-ST,(,156,157,False
+glm:75:1,glm,glm-5.3-flash,75,1,medium,incomplete,max_output_tokens,261520,0,0,CTX-ST,(,156,157,False
+glm:75:2,glm,glm-5.3-flash,75,2,medium,incomplete,max_output_tokens,261520,0,0,CTX-ST,(,156,157,False
+glm:76:0,glm,glm-5.3-flash,76,0,hard,incomplete,max_output_tokens,261240,0,0,CTX-ST,(,154,155,False
+glm:76:1,glm,glm-5.3-flash,76,1,hard,incomplete,max_output_tokens,261240,0,0,CTX-ST,(,154,155,False
+glm:76:2,glm,glm-5.3-flash,76,2,hard,incomplete,max_output_tokens,261240,0,0,no_supported_failure,Status: incomplete (max_output_tokens),135,173,False
+glm:91:0,glm,glm-5.3-flash,91,0,medium,completed,,43552,0,1,RSN-OTH,"UnboundLocalError(""cannot access local variable 'maxstart' where it is not associated with a value"")",16973,17073,False
+glm:99:0,glm,glm-5.3-flash,99,0,hard,completed,,41571,10,11,RSN-INF,IndexError('list index out of range'),16575,16612,False
+glm:99:1,glm,glm-5.3-flash,99,1,hard,completed,,42555,10,11,no_supported_failure,IndexError('list index out of range'),16735,16772,False
+glm:99:2,glm,glm-5.3-flash,99,2,hard,completed,,28425,10,11,no_supported_failure,IndexError('list index out of range'),16274,16311,False
+inkling:124:2,inkling,inkling-small-bf16-8cc5877b,124,2,hard,completed,,51079,0,1,RSN-INF,IndexError('list index out of range'),19861,19898,False
+inkling:128:0,inkling,inkling-small-bf16-8cc5877b,128,0,hard,completed,,76911,0,1,OWN-SAT,"Even if not fully correct for all cases, it solves the problem as per common interpretation.",10962,11054,False
+inkling:128:1,inkling,inkling-small-bf16-8cc5877b,128,1,hard,completed,,94282,0,1,RSN-INF,332748120 != 166374061,18108,18130,False
+inkling:128:2,inkling,inkling-small-bf16-8cc5877b,128,2,hard,completed,,90126,0,1,RSN-INF,"TypeError(""'Item' object is not an iterator"")",16968,17013,False
+inkling:130:1,inkling,inkling-small-bf16-8cc5877b,130,1,hard,incomplete,max_output_tokens,130317,0,0,no_supported_failure,(,169,170,False
+inkling:130:2,inkling,inkling-small-bf16-8cc5877b,130,2,hard,completed,,97201,1,2,RSN-INF,,,,False
+inkling:144:0,inkling,inkling-small-bf16-8cc5877b,144,0,hard,incomplete,max_output_tokens,130618,0,0,no_supported_failure,(,169,170,False
+inkling:144:1,inkling,inkling-small-bf16-8cc5877b,144,1,hard,completed,,97856,1,2,RSN-INF,866108659 != 623378361,15555,15577,False
+inkling:144:2,inkling,inkling-small-bf16-8cc5877b,144,2,hard,completed,,72956,1,2,RSN-INF,484677419 != 623378361,15575,15597,False
+inkling:151:1,inkling,inkling-small-bf16-8cc5877b,151,1,hard,completed,,38204,20,21,RSN-INF,Time Limit Exceeded,16942,16961,False
+inkling:151:2,inkling,inkling-small-bf16-8cc5877b,151,2,hard,completed,,80071,1,2,RSN-OTH,IndexError('list index out of range'),18302,18339,False
+inkling:170:0,inkling,inkling-small-bf16-8cc5877b,170,0,hard,incomplete,max_output_tokens,130382,0,0,no_supported_failure,(,169,170,False
+inkling:170:1,inkling,inkling-small-bf16-8cc5877b,170,1,hard,incomplete,max_output_tokens,130382,0,0,no_supported_failure,(,169,170,False
+inkling:170:2,inkling,inkling-small-bf16-8cc5877b,170,2,hard,completed,,82085,1,2,RSN-INF,Wrong answer at output_line_idx=0: 47 != 8,16757,16799,False
+inkling:18:0,inkling,inkling-small-bf16-8cc5877b,18,0,hard,completed,,30465,0,1,GRD-EQV,1 1 1 != 4 4 4,19677,19691,False
+inkling:18:1,inkling,inkling-small-bf16-8cc5877b,18,1,hard,completed,,32051,0,1,GRD-EQV,1 1 1 != 4 4 4,19679,19693,False
+inkling:18:2,inkling,inkling-small-bf16-8cc5877b,18,2,hard,completed,,33144,0,1,GRD-EQV,1 1 1,16911,16916,False
+inkling:195:0,inkling,inkling-small-bf16-8cc5877b,195,0,hard,completed,,35546,0,1,RSN-OTH,expected an indented block after 'if' statement on line 43,16240,16298,False
+inkling:196:0,inkling,inkling-small-bf16-8cc5877b,196,0,hard,completed,,75761,4,5,RSN-UAI,Time Limit Exceeded,16701,16720,False
+inkling:196:1,inkling,inkling-small-bf16-8cc5877b,196,1,hard,completed,,79165,0,1,RSN-INF,"TypeError(""'set' object is not subscriptable"")",17136,17182,False
+inkling:196:2,inkling,inkling-small-bf16-8cc5877b,196,2,hard,completed,,45236,4,5,RSN-UAI,Time Limit Exceeded,15101,15120,False
+inkling:197:1,inkling,inkling-small-bf16-8cc5877b,197,1,hard,completed,,84919,1,2,RSN-STM,5 != 4,17007,17013,False
+inkling:198:2,inkling,inkling-small-bf16-8cc5877b,198,2,hard,completed,,82308,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=0: 0 != 8,18952,19008,False
+inkling:199:0,inkling,inkling-small-bf16-8cc5877b,199,0,hard,completed,,64852,12,13,no_supported_failure,,,,False
+inkling:199:1,inkling,inkling-small-bf16-8cc5877b,199,1,hard,completed,,58113,12,13,RSN-INF,14 24 170,17066,17075,False
+inkling:199:2,inkling,inkling-small-bf16-8cc5877b,199,2,hard,completed,,69201,12,13,RSN-INF,14 24 170,18138,18147,False
+inkling:202:0,inkling,inkling-small-bf16-8cc5877b,202,0,hard,incomplete,max_output_tokens,130401,0,0,no_supported_failure,(,169,170,False
+inkling:202:1,inkling,inkling-small-bf16-8cc5877b,202,1,hard,completed,,118153,1,2,OWN-SAT,Time Limit Exceeded,19939,19958,False
+inkling:203:0,inkling,inkling-small-bf16-8cc5877b,203,0,hard,completed,,91087,1,2,RSN-INF,Time Limit Exceeded,19520,19539,False
+inkling:203:1,inkling,inkling-small-bf16-8cc5877b,203,1,hard,incomplete,max_output_tokens,130396,0,0,no_supported_failure,(,169,170,False
+inkling:203:2,inkling,inkling-small-bf16-8cc5877b,203,2,hard,completed,,103299,1,2,RSN-INF,No != Yes,16463,16472,False
+inkling:206:0,inkling,inkling-small-bf16-8cc5877b,206,0,hard,incomplete,max_output_tokens,130644,0,0,no_supported_failure,(,169,170,False
+inkling:206:1,inkling,inkling-small-bf16-8cc5877b,206,1,hard,incomplete,max_output_tokens,130644,0,0,no_supported_failure,(,169,170,False
+inkling:206:2,inkling,inkling-small-bf16-8cc5877b,206,2,hard,completed,,103989,1,2,OWN-SAT,But correct answer is non-zero.,13116,13147,False
+inkling:207:0,inkling,inkling-small-bf16-8cc5877b,207,0,hard,completed,,85228,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=2: 20 != 28,19663,19721,False
+inkling:207:1,inkling,inkling-small-bf16-8cc5877b,207,1,hard,incomplete,max_output_tokens,130058,0,0,no_supported_failure,(,169,170,False
+inkling:207:2,inkling,inkling-small-bf16-8cc5877b,207,2,hard,completed,,81931,1,2,RSN-INF,Error message: Wrong answer at output_line_idx=2: 23 != 0,17084,17141,False
+inkling:209:0,inkling,inkling-small-bf16-8cc5877b,209,0,hard,completed,,27460,5,6,no_supported_failure,11111 != 00001,21380,21394,False
+inkling:209:1,inkling,inkling-small-bf16-8cc5877b,209,1,hard,completed,,29622,5,6,no_supported_failure,,,,False
+inkling:209:2,inkling,inkling-small-bf16-8cc5877b,209,2,hard,completed,,22286,0,1,GRD-EQV,110 != 010,18401,18411,False
+inkling:211:0,inkling,inkling-small-bf16-8cc5877b,211,0,hard,incomplete,max_output_tokens,130117,0,0,no_supported_failure,Status: incomplete (max_output_tokens),150,188,False
+inkling:211:1,inkling,inkling-small-bf16-8cc5877b,211,1,hard,incomplete,max_output_tokens,130117,0,0,no_supported_failure,(,169,170,False
+inkling:213:0,inkling,inkling-small-bf16-8cc5877b,213,0,medium,completed,,64473,30,31,no_supported_failure,Error message: Wrong answer at output_line_idx=0: 0 != 6,19435,19491,False
+inkling:213:1,inkling,inkling-small-bf16-8cc5877b,213,1,medium,completed,,46605,30,31,no_supported_failure,0 != 6,19485,19491,False
+inkling:213:2,inkling,inkling-small-bf16-8cc5877b,213,2,medium,completed,,60238,30,31,no_supported_failure,Error message: Wrong answer at output_line_idx=0: 0 != 6,19435,19491,False
+inkling:22:0,inkling,inkling-small-bf16-8cc5877b,22,0,hard,completed,,47776,3,4,RSN-INF,Time Limit Exceeded,18176,18195,False
+inkling:22:1,inkling,inkling-small-bf16-8cc5877b,22,1,hard,completed,,87381,0,1,RSN-INF,Time Limit Exceeded,19509,19528,False
+inkling:22:2,inkling,inkling-small-bf16-8cc5877b,22,2,hard,completed,,64337,3,4,RSN-INF,Time Limit Exceeded,17200,17219,False
+inkling:234:0,inkling,inkling-small-bf16-8cc5877b,234,0,hard,completed,,84565,28,29,RSN-INF,Time Limit Exceeded,18863,18882,False
+inkling:26:0,inkling,inkling-small-bf16-8cc5877b,26,0,hard,completed,,61051,5,6,RSN-INF,Time Limit Exceeded,19393,19412,False
+inkling:26:2,inkling,inkling-small-bf16-8cc5877b,26,2,hard,completed,,63976,2,3,RSN-INF,Time Limit Exceeded,19392,19411,False
+inkling:261:0,inkling,inkling-small-bf16-8cc5877b,261,0,hard,completed,,87354,11,12,no_supported_failure,Model stdout: 10000,17038,17057,False
+inkling:261:2,inkling,inkling-small-bf16-8cc5877b,261,2,hard,completed,,77137,15,16,RSN-INF,Time Limit Exceeded,18814,18833,False
+inkling:277:1,inkling,inkling-small-bf16-8cc5877b,277,1,medium,completed,,28940,0,1,RSN-OTH,name 'MAX_V' is not defined,16728,16755,False
+inkling:293:0,inkling,inkling-small-bf16-8cc5877b,293,0,hard,completed,,57519,3,4,RSN-INF,Time Limit Exceeded,19309,19328,False
+inkling:307:2,inkling,inkling-small-bf16-8cc5877b,307,2,hard,completed,,47187,2,3,RSN-UAI,Time Limit Exceeded,17026,17045,False
+inkling:310:1,inkling,inkling-small-bf16-8cc5877b,310,1,hard,completed,,41987,3,4,RSN-INF,Time Limit Exceeded,15700,15719,False
+inkling:310:2,inkling,inkling-small-bf16-8cc5877b,310,2,hard,completed,,55328,0,1,RSN-INF,IndexError('index out of range'),15503,15535,False
+inkling:313:0,inkling,inkling-small-bf16-8cc5877b,313,0,hard,completed,,13016,16,17,no_supported_failure,IndexError('list assignment index out of range'),16152,16200,False
+inkling:313:1,inkling,inkling-small-bf16-8cc5877b,313,1,hard,completed,,27456,16,17,no_supported_failure,IndexError('list assignment index out of range'),15274,15322,False
+inkling:313:2,inkling,inkling-small-bf16-8cc5877b,313,2,hard,completed,,9106,16,17,no_supported_failure,IndexError('list assignment index out of range'),15138,15186,False
+inkling:322:1,inkling,inkling-small-bf16-8cc5877b,322,1,hard,completed,,19167,21,22,no_supported_failure,32 != 26,16835,16843,False
+inkling:336:0,inkling,inkling-small-bf16-8cc5877b,336,0,hard,completed,,30531,4,5,no_supported_failure,0 0 23 22 != 22 23 0 0,18601,18623,False
+inkling:336:1,inkling,inkling-small-bf16-8cc5877b,336,1,hard,completed,,39034,5,6,no_supported_failure,0 26 6 1 20 1 20 10 16 5 != 20 26 6 1 20 1 0 10 4 17,19748,19800,False
+inkling:336:2,inkling,inkling-small-bf16-8cc5877b,336,2,hard,completed,,19384,4,5,no_supported_failure,0 0 23 22 != 22 23 0 0,19746,19768,False
+inkling:339:0,inkling,inkling-small-bf16-8cc5877b,339,0,hard,completed,,22787,41,42,no_supported_failure,-1 != 3 0,14903,14912,False
+inkling:339:1,inkling,inkling-small-bf16-8cc5877b,339,1,hard,completed,,25978,41,42,GRD-REF,"No pair of positive integers (x,y) satisfies x^3 - y^3 = 1.",1072,1131,False
+inkling:339:2,inkling,inkling-small-bf16-8cc5877b,339,2,hard,completed,,16282,41,42,GRD-REF,-1 != 3 0,14728,14737,False
+inkling:342:0,inkling,inkling-small-bf16-8cc5877b,342,0,hard,completed,,104871,0,1,RSN-INF,"TypeError(""'bool' object is not callable"")",17651,17693,False
+inkling:342:2,inkling,inkling-small-bf16-8cc5877b,342,2,hard,completed,,75154,9,10,RSN-INF,1 != 2,18146,18152,False
+inkling:351:0,inkling,inkling-small-bf16-8cc5877b,351,0,hard,completed,,95440,12,13,RSN-INF,win = (c % 2 == 1),13091,13109,False
+inkling:351:1,inkling,inkling-small-bf16-8cc5877b,351,1,hard,completed,,94072,12,13,no_supported_failure,,11,11,False
+inkling:351:2,inkling,inkling-small-bf16-8cc5877b,351,2,hard,completed,,74854,27,28,OWN-SAT,But I'm not fully confident.,10864,10892,False
+inkling:352:1,inkling,inkling-small-bf16-8cc5877b,352,1,hard,completed,,68137,32,33,no_supported_failure,10 != 9,15925,15932,False
+inkling:352:2,inkling,inkling-small-bf16-8cc5877b,352,2,hard,completed,,50129,32,33,no_supported_failure,10 != 9,16153,16160,False
+inkling:363:0,inkling,inkling-small-bf16-8cc5877b,363,0,hard,completed,,62698,1,2,RSN-INF,324 != 333,17541,17551,False
+inkling:363:1,inkling,inkling-small-bf16-8cc5877b,363,1,hard,completed,,54443,1,2,RSN-INF,Error message: Wrong answer at output_line_idx=1: 324 != 333,18033,18093,False
+inkling:363:2,inkling,inkling-small-bf16-8cc5877b,363,2,hard,completed,,74622,2,3,OWN-SAT,IndexError('list index out of range'),20100,20137,False
+inkling:364:0,inkling,inkling-small-bf16-8cc5877b,364,0,hard,completed,,83211,9,10,RSN-INF,Time Limit Exceeded,18084,18103,False
+inkling:364:1,inkling,inkling-small-bf16-8cc5877b,364,1,hard,completed,,64961,7,8,RSN-INF,Error message: Wrong answer at output_line_idx=7: 0 != 261975141,18958,19022,False
+inkling:364:2,inkling,inkling-small-bf16-8cc5877b,364,2,hard,completed,,84098,9,10,RSN-INF,Time Limit Exceeded,18342,18361,False
+inkling:365:0,inkling,inkling-small-bf16-8cc5877b,365,0,hard,completed,,55405,0,1,GRD-EQV,2 0 0 1 != 2 0 1 0,19975,19993,False
+inkling:365:1,inkling,inkling-small-bf16-8cc5877b,365,1,hard,completed,,53801,6,7,no_supported_failure,Wrong answer at output_line_idx=1,18113,18146,False
+inkling:365:2,inkling,inkling-small-bf16-8cc5877b,365,2,hard,completed,,92999,0,1,GRD-EQV,0 0 1 1 != 2 0 1 0,19975,19993,False
+inkling:367:0,inkling,inkling-small-bf16-8cc5877b,367,0,hard,completed,,81484,15,16,no_supported_failure,Error message: Wrong answer at output_line_idx=0: 7 != 6,19657,19713,False
+inkling:367:1,inkling,inkling-small-bf16-8cc5877b,367,1,hard,completed,,73182,15,16,no_supported_failure,7 != 6,19411,19417,False
+inkling:367:2,inkling,inkling-small-bf16-8cc5877b,367,2,hard,completed,,100742,40,41,no_supported_failure,4 != 6,16974,16980,False
+inkling:368:0,inkling,inkling-small-bf16-8cc5877b,368,0,hard,completed,,7670,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 4 9 != 2 7,14626,14671,False
+inkling:368:1,inkling,inkling-small-bf16-8cc5877b,368,1,hard,completed,,44659,0,1,GRD-EQV,Wrong answer at output_line_idx=1: 3 17 != 11 68,18731,18779,False
+inkling:368:2,inkling,inkling-small-bf16-8cc5877b,368,2,hard,completed,,27530,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 4 9 != 2 7,17442,17487,False
+inkling:369:0,inkling,inkling-small-bf16-8cc5877b,369,0,medium,completed,,91603,3,4,RSN-INF,Error message: Wrong answer at output_line_idx=0: 997735722244 != 997753722244,16407,16485,False
+inkling:369:1,inkling,inkling-small-bf16-8cc5877b,369,1,medium,completed,,90668,32,33,no_supported_failure,,,,False
+inkling:369:2,inkling,inkling-small-bf16-8cc5877b,369,2,medium,completed,,73725,7,8,RSN-INF,98797991292745,15501,15515,False
+inkling:370:0,inkling,inkling-small-bf16-8cc5877b,370,0,hard,completed,,117166,33,34,RSN-INF,Time Limit Exceeded,19254,19273,False
+inkling:371:0,inkling,inkling-small-bf16-8cc5877b,371,0,hard,completed,,67783,20,21,no_supported_failure,N == 3:,10685,10692,False
+inkling:371:1,inkling,inkling-small-bf16-8cc5877b,371,1,hard,completed,,115889,10,11,OWN-SAT,RecursionError('maximum recursion depth exceeded while calling a Python object'),17967,18047,False
+inkling:371:2,inkling,inkling-small-bf16-8cc5877b,371,2,hard,incomplete,max_output_tokens,130377,0,0,no_supported_failure,Status: incomplete (max_output_tokens),150,188,False
+inkling:374:0,inkling,inkling-small-bf16-8cc5877b,374,0,hard,incomplete,max_output_tokens,130285,0,0,no_supported_failure,(,169,170,False
+inkling:374:1,inkling,inkling-small-bf16-8cc5877b,374,1,hard,incomplete,max_output_tokens,130285,0,0,no_supported_failure,(,169,170,False
+inkling:374:2,inkling,inkling-small-bf16-8cc5877b,374,2,hard,incomplete,max_output_tokens,130285,0,0,no_supported_failure,(,169,170,False
+inkling:375:0,inkling,inkling-small-bf16-8cc5877b,375,0,hard,completed,,57391,3,4,RSN-INF,122538 != 123582,20230,20246,False
+inkling:376:0,inkling,inkling-small-bf16-8cc5877b,376,0,hard,completed,,68982,1,2,RSN-INF,Error message: Wrong answer at output_line_idx=1: 5 != -1,18987,19044,False
+inkling:376:1,inkling,inkling-small-bf16-8cc5877b,376,1,hard,incomplete,max_output_tokens,130182,0,0,no_supported_failure,(max_output_tokens),169,188,False
+inkling:376:2,inkling,inkling-small-bf16-8cc5877b,376,2,hard,incomplete,max_output_tokens,130182,0,0,no_supported_failure,(,169,170,False
+inkling:377:0,inkling,inkling-small-bf16-8cc5877b,377,0,hard,completed,,59418,4,5,RSN-INF,3325111780609860 != 3325111792776422,18566,18602,False
+inkling:377:1,inkling,inkling-small-bf16-8cc5877b,377,1,hard,completed,,84920,4,5,RSN-INF,3328446342072933 != 3325111792776422,16386,16422,False
+inkling:377:2,inkling,inkling-small-bf16-8cc5877b,377,2,hard,completed,,85606,4,5,RSN-INF,3328446342072933 != 3325111792776422,19215,19251,False
+inkling:379:0,inkling,inkling-small-bf16-8cc5877b,379,0,hard,completed,,74270,0,1,RSN-INF,No != Yes,19119,19128,False
+inkling:38:2,inkling,inkling-small-bf16-8cc5877b,38,2,hard,completed,,46843,3,4,RSN-INF,Time Limit Exceeded,18114,18133,False
+inkling:381:2,inkling,inkling-small-bf16-8cc5877b,381,2,hard,completed,,55861,0,1,RSN-OTH,"NameError(""name 'N' is not defined"")",19347,19383,False
+inkling:382:2,inkling,inkling-small-bf16-8cc5877b,382,2,hard,completed,,32619,0,1,RSN-OTH,"TypeError(""'list' object cannot be interpreted as an integer"")",16177,16239,False
+inkling:384:0,inkling,inkling-small-bf16-8cc5877b,384,0,hard,completed,,86060,0,1,GRD-EQV,R 500000 500000 != B 2 3,20249,20273,False
+inkling:384:1,inkling,inkling-small-bf16-8cc5877b,384,1,hard,completed,,86438,0,1,GRD-EQV,R 1000000 1000000,17944,17961,False
+inkling:384:2,inkling,inkling-small-bf16-8cc5877b,384,2,hard,completed,,60074,0,1,GRD-EQV,R % 2 == 1,15543,15553,False
+inkling:385:1,inkling,inkling-small-bf16-8cc5877b,385,1,hard,completed,,83381,1,2,RSN-INF,Time Limit Exceeded,19353,19372,False
+inkling:388:0,inkling,inkling-small-bf16-8cc5877b,388,0,hard,completed,,109734,0,1,RSN-INF,if S[0] != 'B' or S[-1] != 'W':,16498,16529,False
+inkling:388:2,inkling,inkling-small-bf16-8cc5877b,388,2,hard,incomplete,max_output_tokens,130445,0,0,no_supported_failure,(,169,170,False
+inkling:389:1,inkling,inkling-small-bf16-8cc5877b,389,1,hard,completed,,87614,3,4,RSN-INF,995364226755 != 1151179798001,16090,16119,False
+inkling:390:0,inkling,inkling-small-bf16-8cc5877b,390,0,hard,completed,,83055,1,2,RSN-INF,Error message: Wrong answer at output_line_idx=2: No != Yes,20342,20401,False
+inkling:390:1,inkling,inkling-small-bf16-8cc5877b,390,1,hard,completed,,96132,2,3,RSN-INF,IndexError('list index out of range'),20396,20433,False
+inkling:390:2,inkling,inkling-small-bf16-8cc5877b,390,2,hard,completed,,95168,2,3,RSN-INF,,,,False
+inkling:40:0,inkling,inkling-small-bf16-8cc5877b,40,0,hard,completed,,110831,3,4,RSN-INF,Time Limit Exceeded,18596,18615,False
+inkling:40:1,inkling,inkling-small-bf16-8cc5877b,40,1,hard,incomplete,max_output_tokens,130752,0,0,CTX-ST,no code was extracted or executed against unit tests.,13677,13730,False
+inkling:40:2,inkling,inkling-small-bf16-8cc5877b,40,2,hard,completed,,95942,0,1,RSN-INF,"UnboundLocalError(""cannot access local variable 'lru_cache' where it is not associated with a value"")",18634,18735,False
+inkling:408:0,inkling,inkling-small-bf16-8cc5877b,408,0,hard,completed,,100031,18,19,no_supported_failure,Time Limit Exceeded,19386,19405,False
+inkling:408:1,inkling,inkling-small-bf16-8cc5877b,408,1,hard,completed,,85791,2,3,RSN-INF,Error message: Wrong Answer,17025,17052,False
+inkling:408:2,inkling,inkling-small-bf16-8cc5877b,408,2,hard,incomplete,max_output_tokens,130507,0,0,no_supported_failure,(,169,170,False
+inkling:415:0,inkling,inkling-small-bf16-8cc5877b,415,0,hard,completed,,61690,3,4,RSN-UAI,Time Limit Exceeded,17587,17606,False
+inkling:415:1,inkling,inkling-small-bf16-8cc5877b,415,1,hard,completed,,52522,3,4,RSN-INF,Time Limit Exceeded,18972,18991,False
+inkling:415:2,inkling,inkling-small-bf16-8cc5877b,415,2,hard,completed,,62948,3,4,RSN-INF,Time Limit Exceeded,19261,19280,False
+inkling:426:0,inkling,inkling-small-bf16-8cc5877b,426,0,hard,completed,,60126,0,1,RSN-INF,Error message: Wrong Answer,18227,18254,False
+inkling:435:1,inkling,inkling-small-bf16-8cc5877b,435,1,hard,completed,,41453,8,9,RSN-INF,Model stdout: 480,18723,18740,False
+inkling:45:0,inkling,inkling-small-bf16-8cc5877b,45,0,hard,completed,,64377,0,1,RSN-INF,IndexError('list index out of range'),17802,17839,False
+inkling:62:0,inkling,inkling-small-bf16-8cc5877b,62,0,hard,completed,,54516,0,1,GRD-EQV,1 3 2 != 2 1 3,18709,18723,False
+inkling:62:1,inkling,inkling-small-bf16-8cc5877b,62,1,hard,completed,,54508,0,1,GRD-EQV,1 3 2 != 2 1 3,18456,18470,False
+inkling:62:2,inkling,inkling-small-bf16-8cc5877b,62,2,hard,completed,,49148,0,1,GRD-EQV,1 3 2 != 2 1 3,17872,17886,False
+inkling:65:0,inkling,inkling-small-bf16-8cc5877b,65,0,hard,completed,,103857,3,4,RSN-UAI,Time Limit Exceeded,19302,19321,False
+inkling:65:1,inkling,inkling-small-bf16-8cc5877b,65,1,hard,completed,,87109,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=0: 5 != 3,19392,19448,False
+inkling:65:2,inkling,inkling-small-bf16-8cc5877b,65,2,hard,completed,,91968,2,3,RSN-INF,Time Limit Exceeded,18390,18409,False
+inkling:66:0,inkling,inkling-small-bf16-8cc5877b,66,0,hard,completed,,11512,0,1,GRD-EQV,Error message: Wrong answer at output_line_idx=0: 000 != 001,19613,19673,False
+inkling:66:1,inkling,inkling-small-bf16-8cc5877b,66,1,hard,completed,,15026,0,1,GRD-EQV,111 != 110,17215,17225,False
+inkling:66:2,inkling,inkling-small-bf16-8cc5877b,66,2,hard,completed,,11011,0,1,RSN-INF,111 != 110,17757,17767,False
+inkling:67:0,inkling,inkling-small-bf16-8cc5877b,67,0,hard,completed,,77450,3,4,RSN-INF,MemoryError(),19563,19576,False
+inkling:67:1,inkling,inkling-small-bf16-8cc5877b,67,1,hard,completed,,88096,8,9,RSN-INF,Time Limit Exceeded,19523,19542,False
+inkling:69:0,inkling,inkling-small-bf16-8cc5877b,69,0,hard,completed,,88195,5,6,RSN-INF,-1 != 3183189416598,16884,16903,False
+inkling:69:1,inkling,inkling-small-bf16-8cc5877b,69,1,hard,completed,,88165,5,6,RSN-INF,Error message: Wrong answer at output_line_idx=0: 31606523698 != 3183189416598,17604,17682,False
+inkling:69:2,inkling,inkling-small-bf16-8cc5877b,69,2,hard,completed,,74951,2,3,RSN-INF,783 != 811,16656,16666,False
+inkling:70:2,inkling,inkling-small-bf16-8cc5877b,70,2,hard,incomplete,max_output_tokens,130469,0,0,no_supported_failure,(,168,169,False
+inkling:71:0,inkling,inkling-small-bf16-8cc5877b,71,0,hard,completed,,75106,3,4,RSN-INF,Wrong answer at output_line_idx=0: 1 != 0,19046,19087,False
+inkling:71:2,inkling,inkling-small-bf16-8cc5877b,71,2,hard,completed,,78698,2,3,RSN-UAI,Time Limit Exceeded,18492,18511,False
+inkling:73:0,inkling,inkling-small-bf16-8cc5877b,73,0,hard,completed,,83779,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=0: No != Yes,19007,19066,False
+inkling:73:1,inkling,inkling-small-bf16-8cc5877b,73,1,hard,completed,,95090,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=1: No != Yes,16332,16391,False
+inkling:73:2,inkling,inkling-small-bf16-8cc5877b,73,2,hard,completed,,79513,0,1,RSN-INF,No != Yes,16468,16477,False
+inkling:75:0,inkling,inkling-small-bf16-8cc5877b,75,0,medium,completed,,57981,7,8,RSN-INF,Time Limit Exceeded,17122,17141,False
+inkling:75:1,inkling,inkling-small-bf16-8cc5877b,75,1,medium,completed,,76688,7,8,RSN-INF,Time Limit Exceeded,15938,15957,False
+inkling:75:2,inkling,inkling-small-bf16-8cc5877b,75,2,medium,completed,,62279,7,8,RSN-INF,Time Limit Exceeded,16540,16559,False
+inkling:76:0,inkling,inkling-small-bf16-8cc5877b,76,0,hard,completed,,87263,0,1,GRD-EQV,Error message: Wrong answer at output_line_idx=0: 1 4 != 4 1,20145,20205,False
+inkling:76:1,inkling,inkling-small-bf16-8cc5877b,76,1,hard,completed,,69378,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 1 4 != 4 1,16895,16940,False
+inkling:76:2,inkling,inkling-small-bf16-8cc5877b,76,2,hard,completed,,114334,0,1,GRD-EQV,1 4 != 4 1,20197,20207,False
+inkling:99:0,inkling,inkling-small-bf16-8cc5877b,99,0,hard,completed,,36169,4,5,RSN-OTH,IndexError('list index out of range'),17270,17307,False
+super:116:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,116,1,hard,completed,,30046,0,1,RSN-INF,Time Limit Exceeded,18370,18389,False
+super:12:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,12,0,hard,completed,,8741,0,1,RSN-OTH,"funcs.append((A, B))",10325,10345,False
+super:128:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,128,0,hard,completed,,75847,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=2: 261051014 != 680203339,16555,16627,False
+super:128:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,128,1,hard,completed,,64082,1,2,RSN-INF,Wrong answer at output_line_idx=1: 720066929 != 748683267,16978,17035,False
+super:128:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,128,2,hard,completed,,70273,1,2,RSN-INF,Wrong answer at output_line_idx=1: 720066929 != 748683267,17864,17921,False
+super:13:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,13,2,easy,completed,,6773,0,1,RSN-OTH,'s,2016,2018,False
+super:130:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,130,0,hard,completed,,65461,2,3,RSN-INF,Wrong answer at output_line_idx=0: 72 != 58,20194,20237,False
+super:130:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,130,1,hard,completed,,59235,3,4,RSN-INF,Wrong answer at output_line_idx=0: 2244369 != 2408605,18642,18695,False
+super:130:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,130,2,hard,completed,,55579,3,4,RSN-INF,ignoring the collision penalty,15008,15038,False
+super:144:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,144,0,hard,completed,,51075,1,2,RSN-INF,I'm fairly confident the answer is f * (A-1) * (B-1) mod M.,10309,10368,False
+super:144:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,144,1,hard,completed,,40675,1,2,RSN-INF,547531345 != 623378361,14837,14859,False
+super:144:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,144,2,hard,completed,,69546,1,2,RSN-INF,,,,False
+super:154:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,154,0,hard,completed,,9207,24,25,no_supported_failure,Error message: Wrong answer at output_line_idx=7: 3 != 4,15782,15838,False
+super:159:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,159,0,hard,completed,,33948,2,3,RSN-INF,299473322 != 499122200,18085,18107,False
+super:170:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,170,0,hard,completed,,79393,0,1,RSN-INF,800000000004,19582,19594,False
+super:170:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,170,1,hard,completed,,58267,0,1,no_supported_failure,MemoryError(),19587,19600,False
+super:170:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,170,2,hard,completed,,74842,0,1,RSN-INF,3 != 4,19582,19588,False
+super:18:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,18,0,hard,completed,,16490,0,1,GRD-EQV,1 1 1,17268,17273,False
+super:18:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,18,1,hard,completed,,17532,0,1,GRD-EQV,1 1 1,17569,17574,False
+super:18:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,18,2,hard,completed,,21070,0,1,GRD-EQV,7 7 7 != 4 4 4,17050,17064,False
+super:182:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,182,1,hard,completed,,48617,7,8,RSN-UAI,Time Limit Exceeded,16453,16472,False
+super:184:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,184,0,hard,completed,,48453,6,7,RSN-INF,The,9943,9946,False
+super:196:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,196,0,hard,completed,,73444,2,3,OWN-SAT,I give up.,12679,12689,False
+super:196:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,196,1,hard,completed,,72712,4,5,OWN-SAT,Time Limit Exceeded,15252,15271,False
+super:196:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,196,2,hard,completed,,59707,4,5,OWN-SAT,Time Limit Exceeded,15224,15243,False
+super:197:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,197,0,hard,completed,,85565,1,2,OWN-SAT,Error message: Wrong answer at output_line_idx=0: 5 != 4,15977,16033,False
+super:198:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,198,0,hard,completed,,74614,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=0: 12 != 8,18968,19025,False
+super:199:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,199,0,hard,completed,,47471,12,13,RSN-INF,,11,11,False
+super:199:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,199,1,hard,completed,,47466,12,13,no_supported_failure,163 167 170,15359,15370,False
+super:199:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,199,2,hard,completed,,43207,3,4,RSN-INF,Error message: Wrong answer at output_line_idx=0: -1 != 6 7 8,15506,15567,False
+super:201:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,201,2,hard,completed,,86445,1,2,OWN-SAT,"I'll just print ""Yes"" for everything except when N=2 and A[0] > A[1].",13437,13506,False
+super:202:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,202,2,hard,completed,,61290,1,2,RSN-INF,857372945 != 69292914,15708,15729,False
+super:203:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,203,0,hard,completed,,85544,3,4,RSN-INF,108,10127,10130,False
+super:204:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,204,1,hard,completed,,32557,3,4,RSN-INF,Error message: Wrong answer at output_line_idx=0: 1 != 0,17149,17205,False
+super:206:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,206,0,hard,completed,,73554,1,2,OWN-SAT,Time Limit Exceeded,18781,18800,False
+super:206:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,206,2,hard,completed,,66306,0,1,OWN-SAT,"I'll write a solution that uses the constant case DP and for all-distinct, I'll use a brute force for small N and a formula for large? Not.",11991,12130,False
+super:207:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,207,0,hard,completed,,99878,0,1,OWN-SAT,I give up.,13228,13238,False
+super:207:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,207,1,hard,completed,,73425,1,2,OWN-SAT,Error message: Wrong answer at output_line_idx=7: 10 != 0,17068,17125,False
+super:207:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,207,2,hard,completed,,80137,0,1,OWN-SAT,I'll output a Python solution that reads input and prints 0 for each test case.,15886,15965,False
+super:209:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,209,0,hard,completed,,13480,0,1,GRD-EQV,110 != 010,18139,18149,False
+super:209:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,209,1,hard,completed,,16878,5,6,no_supported_failure,11111 != 00001,18549,18563,False
+super:209:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,209,2,hard,completed,,17584,5,6,no_supported_failure,11111 != 00001,18830,18844,False
+super:211:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,211,0,hard,completed,,61883,0,1,OWN-SAT,I'll write a placeholder solution.,15168,15202,False
+super:211:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,211,2,hard,completed,,59799,0,1,OWN-SAT,This is clearly incomplete. I'm out of time. I'll submit this as a placeholder.,15123,15202,False
+super:213:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,213,0,medium,completed,,16417,30,31,no_supported_failure,,,,False
+super:213:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,213,1,medium,completed,,22772,30,31,no_supported_failure,,,,False
+super:213:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,213,2,medium,completed,,19374,30,31,no_supported_failure,0 != 6,16107,16113,False
+super:215:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,215,2,hard,completed,,64523,18,19,no_supported_failure,"This will fail on [2,2,1]",14738,14763,False
+super:22:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,22,0,hard,completed,,38007,3,4,RSN-INF,Time Limit Exceeded,17486,17505,False
+super:22:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,22,1,hard,completed,,25031,3,4,RSN-INF,Time Limit Exceeded,17560,17579,False
+super:22:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,22,2,hard,completed,,35218,0,1,RSN-OTH,"TypeError('can only assign array (not ""list"") to array slice')",17209,17271,False
+super:232:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,232,0,easy,completed,,30438,8,9,RSN-INF,Time Limit Exceeded,18037,18056,False
+super:26:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,26,1,hard,completed,,83282,0,1,RSN-INF,IndexError('list assignment index out of range'),19293,19341,False
+super:261:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,261,1,hard,completed,,53292,3,4,no_supported_failure,Model stdout: 5,17300,17315,False
+super:266:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,266,0,medium,completed,,25377,1,2,RSN-INF,Error message: Wrong Answer,17768,17795,False
+super:266:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,266,2,medium,completed,,21977,1,2,RSN-INF,Model stdout: 2,15839,15854,False
+super:288:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,288,2,hard,completed,,29139,2,3,RSN-INF,No != Yes,16702,16711,False
+super:293:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,293,0,hard,completed,,35274,0,1,RSN-INF,,11,11,False
+super:293:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,293,1,hard,completed,,30042,1,2,RSN-INF,,11,11,False
+super:293:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,293,2,hard,completed,,45769,0,1,RSN-INF,6 12 18 6 != 12 9 3 0,18415,18436,False
+super:310:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,310,0,hard,completed,,24617,0,1,RSN-INF,1 != 3,16702,16708,False
+super:310:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,310,1,hard,completed,,29268,3,4,RSN-INF,Time Limit Exceeded,14654,14673,False
+super:310:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,310,2,hard,completed,,23463,3,4,RSN-INF,Time Limit Exceeded,14430,14449,False
+super:312:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,312,0,medium,completed,,1739,3,4,RSN-SOB,,11,11,False
+super:313:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,313,0,hard,completed,,6899,16,17,no_supported_failure,IndexError('list assignment index out of range'),15218,15266,False
+super:313:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,313,1,hard,completed,,3907,16,17,RSN-INF,IndexError,12912,12922,False
+super:313:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,313,2,hard,completed,,2656,16,17,no_supported_failure,IndexError('list assignment index out of range'),10867,10915,False
+super:320:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,320,1,medium,completed,,4199,1,2,RSN-INF,WAC != ACC,13302,13312,False
+super:336:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,336,0,hard,completed,,6488,4,5,no_supported_failure,0 0 23 22,14689,14698,False
+super:336:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,336,1,hard,completed,,6178,4,5,no_supported_failure,0 0 23 22 != 22 23 0 0,16804,16826,False
+super:336:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,336,2,hard,completed,,19606,5,6,no_supported_failure,,,,False
+super:339:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,339,0,hard,completed,,6867,41,42,GRD-REF,"No pair of positive integers (x,y) satisfies x^3 - y^3 = 1.",1086,1145,False
+super:339:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,339,1,hard,completed,,2609,41,42,GRD-REF,y must be positive,3748,3766,False
+super:339:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,339,2,hard,completed,,6327,41,42,GRD-REF,-1 != 3 0,12596,12605,False
+super:34:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,34,1,hard,completed,,75109,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=2: 28 != 26,18254,18312,False
+super:34:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,34,2,hard,completed,,55098,3,4,RSN-INF,Time Limit Exceeded,17301,17320,False
+super:351:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,351,0,hard,completed,,92060,18,19,no_supported_failure,I'll assume the formula is correct.,14169,14204,False
+super:351:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,351,1,hard,completed,,59986,5,6,OWN-SAT,"Our formula gives Takahashi, which is wrong.",11016,11060,False
+super:351:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,351,2,hard,completed,,85940,10,11,no_supported_failure,,11,11,False
+super:352:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,352,2,hard,completed,,51635,2,3,RSN-INF,1 != -1,16502,16509,False
+super:363:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,363,0,hard,completed,,58205,2,3,OWN-SAT,I'll provide a solution that uses the reduction and then uses a library? No external libraries.,11366,11461,False
+super:363:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,363,2,hard,completed,,77262,2,3,RSN-INF,178 != 175,18335,18345,False
+super:364:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,364,0,hard,completed,,49327,1,2,RSN-INF,586581882 != 299123226,21004,21026,False
+super:364:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,364,1,hard,completed,,63755,1,2,RSN-INF,Wrong answer at output_line_idx=0: 586581882 != 299123226,18797,18854,False
+super:364:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,364,2,hard,completed,,59939,7,8,RSN-INF,0 != 261975141,17833,17847,False
+super:365:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,365,0,hard,completed,,86565,0,1,GRD-EQV,0 0 1 1 != 2 0 1 0,19991,20009,False
+super:365:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,365,1,hard,completed,,59200,0,1,GRD-EQV,0 0 1 1 != 2 0 1 0,17755,17773,False
+super:365:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,365,2,hard,completed,,65152,0,1,GRD-EQV,0 0 1 1 != 2 0 1 0,19959,19977,False
+super:367:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,367,1,hard,completed,,64835,40,41,no_supported_failure,4 != 6,19722,19728,False
+super:367:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,367,2,hard,completed,,58565,14,15,OWN-SAT,,11,11,False
+super:368:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,368,0,hard,completed,,49080,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 36 43 != 2 7,18869,18916,False
+super:368:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,368,1,hard,completed,,20594,0,1,RSN-INF,Time Limit Exceeded,17724,17743,False
+super:368:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,368,2,hard,completed,,25490,0,1,GRD-EQV,3 17,17517,17521,False
+super:369:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,369,1,medium,completed,,40320,32,33,no_supported_failure,,11,11,False
+super:370:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,370,0,hard,completed,,77337,4,5,RSN-INF,Time Limit Exceeded,19266,19285,False
+super:370:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,370,2,hard,completed,,65130,0,1,OWN-SAT,I'm out of time.,12732,12748,False
+super:371:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,371,0,hard,completed,,33888,20,21,no_supported_failure,Fennec != Snuke,15311,15326,False
+super:371:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,371,1,hard,completed,,40583,20,21,no_supported_failure,Fennec != Snuke,15391,15406,False
+super:371:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,371,2,hard,completed,,31172,20,21,no_supported_failure,Fennec != Snuke,15166,15181,False
+super:372:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,372,0,hard,completed,,32861,0,1,RSN-INF,241936836 != 939634344,17442,17464,False
+super:372:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,372,1,hard,completed,,58172,6,7,RSN-UAI,Time Limit Exceeded,17665,17684,False
+super:374:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,374,2,hard,completed,,100095,1,2,RSN-INF,119828983 != 261339902,15571,15593,False
+super:375:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,375,0,hard,completed,,34202,11,12,RSN-INF,153298 != 118997,18195,18211,False
+super:375:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,375,1,hard,completed,,30668,0,1,RSN-INF,c,9433,9434,False
+super:376:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,376,0,hard,completed,,79459,0,1,RSN-CMS,"EMD = 4 for sample 1, answer 3.",12344,12375,False
+super:377:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,377,1,hard,completed,,27104,2,3,RSN-INF,3139 != 2867,16426,16438,False
+super:377:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,377,2,hard,completed,,8703,2,3,RSN-INF,3300 != 2867,15850,15862,False
+super:38:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,38,0,hard,completed,,45567,3,4,RSN-INF,Time Limit Exceeded,17944,17963,False
+super:38:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,38,2,hard,completed,,41114,1,2,RSN-INF,2 != 3,18733,18739,False
+super:382:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,382,2,hard,completed,,23605,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=0: 6 != 2,16348,16404,False
+super:384:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,384,0,hard,completed,,44533,0,1,GRD-EQV,R 10 10 != B 2 3,20264,20280,False
+super:384:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,384,1,hard,completed,,57893,0,1,RSN-INF,Error message: Wrong answer: mismatched output length,20216,20269,False
+super:384:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,384,2,hard,completed,,49193,0,1,GRD-EQV,R 100 100 != B 2 3,19929,19947,False
+super:385:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,385,0,hard,completed,,92411,1,2,OWN-SAT,It's not correct for sample 3,14173,14202,False
+super:385:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,385,1,hard,completed,,55505,1,2,RSN-INF,Wrong answer at output_line_idx=60: 1872 != 2133,16558,16606,False
+super:385:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,385,2,hard,completed,,93835,1,2,OWN-SAT,So the DP is wrong.,10945,10964,False
+super:390:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,390,0,hard,completed,,64391,2,3,RSN-INF,Error message: Wrong answer at output_line_idx=2368: Yes != No,19756,19818,False
+super:390:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,390,1,hard,completed,,68542,2,3,RSN-INF,Error message: Wrong answer,19942,19969,False
+super:390:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,390,2,hard,completed,,62089,2,3,OWN-SAT,This code is incomplete and likely incorrect for crossing.,14990,15048,False
+super:40:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,40,0,hard,completed,,46471,2,3,OWN-SAT,Due to length constraints we output a placeholder.,17354,17404,False
+super:40:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,40,1,hard,completed,,59564,0,1,OWN-SAT,"I'm sorry, I cannot complete this.",13455,13489,False
+super:40:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,40,2,hard,completed,,54162,0,1,OWN-SAT,I'll just output,11367,11383,False
+super:408:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,408,0,hard,completed,,66832,2,3,RSN-INF,Model stdout: 2832370520,16916,16940,False
+super:408:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,408,1,hard,completed,,80960,2,3,RSN-INF,Error message: Wrong Answer,17351,17378,False
+super:408:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,408,2,hard,completed,,53155,2,3,RSN-INF,Error message: Wrong Answer,16739,16766,False
+super:415:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,415,1,hard,completed,,50233,3,4,RSN-INF,Time Limit Exceeded,19277,19296,False
+super:415:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,415,2,hard,completed,,42059,3,4,RSN-INF,Time Limit Exceeded,16883,16902,False
+super:438:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,438,1,hard,completed,,3160,1,2,RSN-INF,,11,11,False
+super:45:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,45,1,hard,completed,,52755,1,2,RSN-INF,IndexError('list index out of range'),17329,17366,False
+super:6:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,6,2,hard,completed,,21321,0,1,RSN-INF,Model stdout: [6],19647,19664,False
+super:62:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,62,0,hard,completed,,19735,0,1,GRD-EQV,1,1920,1921,False
+super:62:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,62,1,hard,completed,,34727,1,2,GRD-EQV,5,1979,1980,False
+super:62:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,62,2,hard,completed,,28055,0,1,GRD-EQV,2 3 1 != 2 1 3,17367,17381,False
+super:64:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,64,1,hard,completed,,34638,5,6,RSN-INF,Error code: -2,17903,17917,False
+super:65:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,65,0,hard,completed,,49559,2,3,RSN-INF,Time Limit Exceeded,18676,18695,False
+super:65:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,65,1,hard,completed,,44861,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=0: 4 != 3,18854,18910,False
+super:65:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,65,2,hard,completed,,43670,2,3,RSN-UAI,Time Limit Exceeded,19098,19117,False
+super:66:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,66,0,hard,completed,,9437,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 000 != 001,16012,16057,False
+super:66:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,66,1,hard,completed,,6587,0,1,GRD-EQV,Error message: Wrong answer at output_line_idx=0: 000 != 001,13959,14019,False
+super:66:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,66,2,hard,completed,,8241,0,1,GRD-EQV,Wrong answer at output_line_idx=0: 000 != 001,16016,16061,False
+super:67:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,67,0,hard,completed,,62311,0,1,RSN-OTH,"Error during testing: invalid syntax (<string>, line 2)",19540,19595,False
+super:67:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,67,1,hard,completed,,65630,3,4,RSN-INF,if c0X == c0Y:,15396,15410,False
+super:67:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,67,2,hard,completed,,60242,3,4,OWN-SAT,Time Limit Exceeded,19539,19558,False
+super:69:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,69,1,hard,completed,,59561,2,3,OWN-SAT,I give up.,10926,10936,False
+super:70:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,70,2,hard,completed,,70251,4,5,RSN-UAI,Time Limit Exceeded,16079,16098,False
+super:71:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,71,1,hard,completed,,69317,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=0: 2 != 1,18353,18409,False
+super:73:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,73,0,hard,completed,,61638,0,1,RSN-INF,No != Yes,16350,16359,False
+super:73:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,73,1,hard,completed,,68320,0,1,OWN-SAT,"I'm out of time. I'll write a solution that outputs ""Yes"" for all test cases, with a comment that it's a placeholder.",13247,13364,False
+super:73:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,73,2,hard,completed,,68654,0,1,RSN-INF,Error message: Wrong answer at output_line_idx=3: No != Yes,17790,17849,False
+super:74:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,74,2,hard,completed,,15374,2,3,RSN-INF,9151 != 1598400,15389,15404,False
+super:75:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,75,1,medium,completed,,28914,12,13,RSN-INF,Time Limit Exceeded,16124,16143,False
+super:76:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,76,0,hard,completed,,64214,1,2,GRD-EQV,Error message: Wrong answer at output_line_idx=0: 8 4 != 4 8,18479,18539,False
+super:76:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,76,1,hard,completed,,93931,0,1,RSN-INF,Model stdout:,20070,20083,False
+super:76:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,76,2,hard,completed,,81108,1,2,GRD-EQV,Error message: Wrong answer at output_line_idx=0: 6 4 != 4 8,19965,20025,False
+super:99:0,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,99,0,hard,completed,,12441,4,5,no_supported_failure,IndexError('list index out of range'),17228,17265,False
+super:99:1,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,99,1,hard,completed,,8601,10,11,no_supported_failure,IndexError('list index out of range'),16362,16399,False
+super:99:2,super,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16,99,2,hard,completed,,12901,4,5,RSN-OTH,,11,11,False

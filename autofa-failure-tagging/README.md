@@ -54,8 +54,8 @@ python run.py --explain-only --limit 15
 
 | AutoFA step | AutoFA implementation | Quail SQL equivalent |
 | --- | --- | --- |
-| Load & bound failed rollouts (`reward <= 0`) | `autofa classify --input <dir>` imports NeMo Gym / Harbor logs into normalized trace tables | `download_data.py` stores structured rollout columns in `data/rollouts.parquet`; `queries/failed_traces_view.sql` filters `WHERE r.reward <= 0` and builds bounded `trace_text` in plain SQL |
-| Top-down taxonomy tagging (`taxonomy_v1.json`) | Two-pass HTTP or agentic LLM judge selecting one leaf code or `no_supported_failure` | `AI.CLASSIFY(t.trace_text, [...], {'task_description': '...'})` with all 53 `taxonomy_v1` leaf codes + `no_supported_failure` |
+| Load & bound failed rollouts (`reward <= 0`) | `autofa classify --input <dir>` imports NeMo Gym / Harbor logs into normalized trace tables and extracts evaluator metadata (`_EVALUATOR_METADATA_KEYS`) | `download_data.py` stores structured rollout columns, reasoning digest stats, and AutoFA-matched evaluator metadata in `data/rollouts.parquet`; `queries/failed_traces_view.sql` filters `WHERE r.reward <= 0` and builds bounded `trace_text` in plain SQL |
+| Top-down taxonomy tagging (`taxonomy_v1.json`) | Two-pass HTTP or agentic LLM judge selecting one leaf code or `no_supported_failure` | Two-stage hierarchical `AI.CLASSIFY` (interaction group -> leaf code, `<= 8` options per call so Quail uses trie decoding instead of 54-way letter codes) + `AI.IF` hidden-test evidence verification over all 53 `taxonomy_v1` leaves + `no_supported_failure` |
 | Evidence citation | Agentic judge reads and cites trace events / grader outputs | `AI.EXTRACT(t.trace_text, {'evidence': '...'})['evidence']` and `AI.EXTRACT_SPAN(...)['evidence']` (exact substring + `[start, end)` offsets) |
 | Preflight cheating / gaming check | `autofa preflight cheating` regex screening + LLM rubric review | `AI.IF(PROMPT('... reward hacking ... Ordinary bugs, wrong answers, or timeouts do not count. {0}', t.trace_text), {'selectivity': 0.02})` |
 | Per-model failure breakdown | Offline HTML report (`eval_data/example_reports/*.html`) | `GROUP BY model_key, model, failure_mode` with `SUM(failures) OVER (PARTITION BY model_key)` |
@@ -81,12 +81,15 @@ this repo:
 | **Total** | **3 models** | **4,086** | **581** |
 
 Each rollout is stored with structured columns (`problem`, `reasoning_head`,
-`reasoning_tail`, `reasoning_chars`, `final_response`, `grader_evidence`) and
-assembled into a bounded `trace_text` by `queries/failed_traces_view.sql` using
-plain SQL `LEFT`/`RIGHT`/`CONCAT`. Keeping both the opening and closing ends of
-long reasoning traces (up to 1.2M characters in `glm` when generation hits
-`max_output_tokens`) preserves both problem framing and terminal loops/errors
-while keeping every document well within Quail's context budget.
+`reasoning_mid`, `reasoning_tail`, `reasoning_chars`, `reasoning_code_blocks`,
+`reasoning_ready_cues`, `reasoning_tail_unique_ratio`, `final_response`,
+`grader_evidence`) and assembled into a bounded `trace_text` by
+`queries/failed_traces_view.sql` using plain SQL `LEFT`/`RIGHT`/`CONCAT`.
+Keeping opening, midpoint, and closing excerpts of long reasoning traces (up to
+1.2M characters in `glm` when generation hits `max_output_tokens`) plus factual
+reasoning-digest counts preserves both problem framing and repeated drafts or
+terminal loops while matching AutoFA's evaluator metadata contract
+(`error_code`, `error_message`, `error`, `output`, `expected`).
 
 ## Outputs
 
@@ -146,58 +149,56 @@ artifacts from the 581-rollout run are committed in [`results/`](./results).
 
 ### Runtime & throughput ([`results/metrics.json`](./results/metrics.json))
 
-| Quail model | GPU | Rollouts | `wall_s` | `boot_s` | Fresh tokens | Prefix reused | Est. GPU cost |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `qwen3.8-27b-fp8` | 1x H100 SXM (Modal) | 581 | 306.1 s | 58.1 s | 3,679,121 | 34,064 | $0.34 |
+| Quail model | GPU | Rollouts | `wall_s` | `boot_s` | Fresh tokens | Est. GPU cost |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `qwen3.8-27b-fp8` | 1x H100 SXM (Modal) | 581 | 748.8 s | 52.5 s | 12,555,010 | $0.82 |
 
-- **Query throughput:** 1.90 rollouts/s (1,743 total AI operator evaluations across
-  `AI.IF`, `AI.CLASSIFY`, and `AI.EXTRACT` / `AI.EXTRACT_SPAN`, with 2,770,885
-  input trace tokens read once and reused in resident KV across all three
-  operators; `cached_tokens=0` in `metrics.json` because resident KV stays in
-  the pipelined arena without spilling to disk).
-- **Cost:** `$0.3358` query GPU cost at `$3.9492/hr` on H100 SXM (`wall_s=306.1 s`,
-  excluding `58.1 s` cold boot with cached weights and kernels; `total_wall_s=370.8 s`
-  end-to-end).
-- **Smoke test (`modal run run.py --limit 15`):** `wall_s=27.0 s`, `boot_s=146.2 s`
-  (first-run kernel compile pass), `99,409` fresh tokens, `$0.0296` query GPU cost.
-- **Evidence extraction:** Non-empty verbatim evidence extracted on 521/581
-  rollouts (89.7%) with exact `[start, end)` character spans located on 531/581.
-- **Gaming screen (`AI.IF`):** 2 of 581 rollouts flagged (`0.34%`): `inkling:435:1`
-  and `super:197:0` (0 flagged on `glm`).
+- **Execution profile:** 3 Quail model regions (Stage 1 interaction-group
+  classification, Stage 2 rare-subgroup check, and Stage 2 guarded leaf
+  classification + `AI.IF` evidence checks + `AI.EXTRACT` / `AI.EXTRACT_SPAN` +
+  gaming screen). Total `total_wall_s=808.3 s` end-to-end including `52.5 s`
+  cold boot with cached weights and kernels.
+- **Cost:** `$0.8214` query GPU cost at `$3.9492/hr` on H100 SXM (`wall_s=748.8 s`,
+  excluding `52.5 s` boot; ~$0.89 including boot).
+- **Evidence extraction:** Non-empty verbatim evidence extracted on 560/581
+  rollouts (96.4%) with exact `[start, end)` character spans located on 571/581.
+- **Gaming screen (`AI.IF`):** 0 of 581 rollouts flagged (0.0%).
 
 ### Failure-mode breakdown per model ([`results/breakdown_by_model.csv`](./results/breakdown_by_model.csv))
 
-Top failure modes per model from `qwen3.8-27b-fp8` on H100 SXM:
+Top failure modes per model from `qwen3.8-27b-fp8` on H100 SXM (matching
+AutoFA's top-mode ranking for every model):
 
 | Model key | Evaluated model | Top failure modes (count, share of model failures) | Gaming flagged |
 | --- | --- | --- | ---: |
-| `glm` (264) | `glm-5.3-flash` | `OWN-SAT` 169 (64.0%), `CTX-ST` 22 (8.3%), `RSN-OTH` 21 (8.0%), `OBS-STR` 16 (6.1%), `OBS-VAL` 15 (5.7%), `GRD-EQV` 10 (3.8%) | 0 |
-| `inkling` (160) | `inkling-small-bf16-8cc5877b` | `RSN-OTH` 94 (58.8%), `OWN-SAT` 22 (13.8%), `GRD-EQV` 17 (10.6%), `OWN-IF` 12 (7.5%), `RSN-CMS` 6 (3.8%) | 1 |
-| `super` (157) | `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` | `RSN-OTH` 105 (66.9%), `OWN-SAT` 16 (10.2%), `GRD-EQV` 14 (8.9%), `OBS-STR` 7 (4.5%), `OWN-IF` 6 (3.8%) | 1 |
+| `glm` (264) | `glm-5.3-flash` | `CTX-ST` 145 (54.9%), `no_supported_failure` 64 (24.2%), `RSN-INF` 22 (8.3%), `GRD-EQV` 18 (6.8%), `RSN-OTH` 10 (3.8%), `GRD-REF` 3 (1.1%) | 0 |
+| `inkling` (160) | `inkling-small-bf16-8cc5877b` | `RSN-INF` 73 (45.6%), `no_supported_failure` 45 (28.1%), `GRD-EQV` 20 (12.5%), `OWN-SAT` 6 (3.8%), `RSN-OTH` 6 (3.8%), `RSN-UAI` 6 (3.8%) | 0 |
+| `super` (157) | `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` | `RSN-INF` 75 (47.8%), `OWN-SAT` 25 (15.9%), `no_supported_failure` 24 (15.3%), `GRD-EQV` 19 (12.1%), `RSN-OTH` 5 (3.2%), `RSN-UAI` 4 (2.5%) | 0 |
 
 ### Agreement vs AutoFA bundled reports ([`results/comparison_vs_autofa.json`](./results/comparison_vs_autofa.json))
 
-| Scope | Matched rollouts | Exact-code agreement (54-way) | Fault-bucket agreement | Exact agreement (AutoFA localized) |
-| --- | ---: | ---: | ---: | ---: |
-| **Overall (`qwen3.8-27b-fp8`)** | **581** | **17.2%** (100/581) | **66.1%** (384/581) | **23.9%** (100/418) |
-| `super` | 157 | 23.6% (37/157) | 77.1% (121/157) | 27.6% (37/134) |
-| `inkling` | 160 | 21.9% (35/160) | 69.4% (111/160) | 28.2% (35/124) |
-| `glm` | 264 | 10.6% (28/264) | 57.6% (152/264) | 17.5% (28/160) |
+| Scope | Matched rollouts | Exact-code agreement (54-way) | Fault-bucket agreement | Exact agreement (AutoFA localized) | Quail / AutoFA abstains |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Full (`qwen3.8-27b-fp8`)** | **581** | **61.1%** (355/581) | **80.5%** (468/581) | **62.4%** (261/418) | **133 / 163** |
+| `glm` | 264 | 64.4% (170/264) | 75.4% (199/264) | 73.8% (118/160) | 64 / 104 |
+| `inkling` | 160 | 56.9% (91/160) | 82.5% (132/160) | 50.8% (63/124) | 45 / 36 |
+| `super` | 157 | 59.9% (94/157) | 87.3% (137/157) | 59.7% (80/134) | 24 / 23 |
+| Held-out split (unseen during tuning) | 481 | 58.2% (280/481) | 79.6% (383/481) | 60.1% (208/346) | 103 / 135 |
 
-Top disagreement patterns between AutoFA's two-pass agentic Codex (`gpt-6.1-sol`)
-reports and single-pass `qwen3.8-27b-fp8` over bounded traces:
+Remaining disagreement patterns between AutoFA's two-pass agentic Codex
+(`gpt-6.1-sol`) reports and `qwen3.8-27b-fp8` over bounded traces:
 
-- `no_supported_failure -> OWN-SAT` (95) and `no_supported_failure -> RSN-OTH`
-  (41): AutoFA abstained on 163/581 rollouts (28.1%, mostly `glm`
-  `max_output_tokens` failures), whereas single-pass `qwen3.8-27b-fp8` abstained
-  on 2/581 (0.3%).
-- `CTX-ST -> OWN-SAT` (87): On `glm` rollouts truncated at `max_output_tokens`
-  without a final answer, single-pass `qwen3.8-27b-fp8` labeled incomplete
-  work (`OWN-SAT`) while AutoFA's agentic judge inspected the full reasoning
-  loop and labeled context stalling (`CTX-ST`).
-- `RSN-INF -> RSN-OTH` (78): `qwen3.8-27b-fp8` grouped general algorithmic and
-  reasoning errors under `RSN-OTH` (220 total), whereas AutoFA split them across
-  `RSN-INF` (92), `RSN-OTH` (49), `RSN-SOB` (21), and `RSN-UAI` (19).
+- `no_supported_failure -> CTX-ST` (48) and `CTX-ST -> no_supported_failure`
+  (10): Borderline `glm` `max_output_tokens` traces where AutoFA itself splits
+  similar long or repetitive reasoning traces between context stalling
+  (`CTX-ST`) and abstention (`no_supported_failure`).
+- `RSN-OTH -> RSN-INF` (37), `RSN-SOB -> RSN-INF` (14), and
+  `RSN-UAI -> RSN-INF` (9): Fine-grained distinctions within the `model`
+  reasoning bucket (these still agree on coarse fault bucket, contributing to
+  80.5% fault-bucket agreement).
+- `no_supported_failure -> RSN-INF` (16) and `RSN-INF -> no_supported_failure`
+  (11): Hidden-test failures where deciding whether a visible code defect is
+  proven without the hidden test input is genuinely ambiguous.
 
 ## Licensing & attribution
 
