@@ -35,6 +35,16 @@ import sys
 import time
 from pathlib import Path
 
+REMOTE_EXAMPLE_DIR = "/root/example"
+_SCRIPT_DIR = Path(__file__).resolve().parent
+EXAMPLE_DIR = (
+    Path(REMOTE_EXAMPLE_DIR)
+    if not (_SCRIPT_DIR / "queries").exists() and Path(REMOTE_EXAMPLE_DIR).exists()
+    else _SCRIPT_DIR
+)
+if str(EXAMPLE_DIR) not in sys.path:
+    sys.path.insert(0, str(EXAMPLE_DIR))
+
 from compare_reports import compare_labels
 
 try:
@@ -42,11 +52,9 @@ try:
 except ModuleNotFoundError:  # Allows CPU `--explain-only` without Modal installed.
     modal = None  # type: ignore[assignment]
 
-EXAMPLE_DIR = Path(__file__).resolve().parent
 DEFAULT_DATA_DIR = EXAMPLE_DIR / "data"
 DEFAULT_OUTPUT_DIR = EXAMPLE_DIR / "outputs"
 QUERIES_DIR = EXAMPLE_DIR / "queries"
-REMOTE_EXAMPLE_DIR = "/root/example"
 
 DEFAULT_MODEL = "qwen3.8-27b-fp8"
 DEFAULT_DEVICE = "h100-sxm"
@@ -253,7 +261,12 @@ def run_pipeline(
         )
         primary_table = _strip_table_qualifiers(result.collect())
         elapsed_s = time.perf_counter() - started
-        report = dict(result.report) if result.report else {}
+        raw_report = dict(result.report) if result.report else {}
+        report = {
+            k: v
+            for k, v in raw_report.items()
+            if k not in ("executed_plan", "memory_trace", "memory_workers")
+        }
 
         if query_mode == "tag":
             _write_csv(primary_table, output_dir / "labels.csv")
@@ -307,11 +320,13 @@ def run_pipeline(
     )
     print(f"\nWrote outputs to {output_dir}")
     if "wall_s" in report:
+        usd = report.get("usd_per_query")
+        cost_str = f", est. GPU cost: ${usd:.4f}" if isinstance(usd, (int, float)) else ""
         print(
             f"Quail AI execution: {report['wall_s']:.2f} s "
             f"(boot: {report.get('boot_s', 0.0):.1f} s, "
             f"fresh tokens: {report.get('fresh_tokens', 'n/a')}, "
-            f"cached tokens: {report.get('cached_tokens', 'n/a')})"
+            f"cached tokens: {report.get('cached_tokens', 'n/a')}{cost_str})"
         )
     if comparison and comparison.get("matched_rollouts"):
         overall = comparison["overall"]
@@ -325,7 +340,7 @@ def run_pipeline(
 
 def _ignore_local_artifacts(path: Path) -> bool:
     parts = set(path.parts)
-    return bool(parts & {"data", "outputs", "__pycache__", ".venv", ".pytest_cache"})
+    return bool(parts & {"data", "outputs", "results", "__pycache__", ".venv", ".pytest_cache"})
 
 
 if modal is not None:
@@ -337,12 +352,35 @@ if modal is not None:
     kernel_cache = modal.Volume.from_name("quail-kernel-cache", create_if_missing=True)
     data_cache = modal.Volume.from_name("quail-examples-autofa-data", create_if_missing=True)
 
+    # Backport two H100 (SM90) warmup fixes for quail-engine==0.2.0 that are
+    # fixed upstream in fsdatalab/quail (#325 int64 cu_seqlens for FlashInfer
+    # SM90 GDN prefill, #332 skip _warm_row_classes when state slots < 2*m+1).
+    # Automatically a no-op once quail-engine > 0.2.0 is installed.
+    _PATCH_QUAIL_020 = (
+        "python -c '"
+        "import importlib.metadata, pathlib, quail; "
+        "ver = importlib.metadata.version(\"quail-engine\"); "
+        "root = pathlib.Path(quail.__file__).parent / \"backends/quail/executor\"; "
+        "gdn = root / \"gdn.py\"; "
+        "s = gdn.read_text(); "
+        "old = \"output_final_state=output_final_state, cu_seqlens=cu_seqlens,\"; "
+        "new = \"output_final_state=output_final_state, cu_seqlens=(cu_seqlens.int() if q.is_cuda and torch.cuda.get_device_capability(q.device)[0] == 10 else cu_seqlens.long()),\"; "
+        "gdn.write_text(s.replace(old, new, 1)) if ver == \"0.2.0\" and old in s else None; "
+        "wu = root / \"warmup.py\"; "
+        "w = wu.read_text(); "
+        "wold = \"    readers = max(m for _, m in ROW_CLASSES)\\n\"; "
+        "wnew = wold + \"    slots = getattr(arena, \\\"num_state_slots\\\", 0)\\n    if slots and slots < 2 * readers + 1:\\n        return\\n\"; "
+        "wu.write_text(w.replace(wold, wnew, 1)) if ver == \"0.2.0\" and wold in w and \"num_state_slots\" not in w else None"
+        "'"
+    )
+
     gpu_image = (
         modal.Image.from_registry(CUDA_BASE, add_python="3.12")
         .entrypoint([])
         .apt_install("git")
         .env(CACHE_ENV)
         .uv_pip_install("quail-engine>=0.2.0", "zstandard>=0.23.0", uv_version=UV_VERSION)
+        .run_commands(_PATCH_QUAIL_020)
         .add_local_dir(
             EXAMPLE_DIR,
             remote_path=REMOTE_EXAMPLE_DIR,
@@ -394,7 +432,7 @@ if modal is not None:
             print("Preparing AutoFA LiveCodeBench dataset in /vol/data ...", flush=True)
             download_and_prepare(
                 data_dir=data_dir,
-                models=models,
+                models=None,
                 include_passed=False,
                 include_reports=True,
                 force_download=force_download,
