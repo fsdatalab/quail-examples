@@ -101,8 +101,8 @@ fields to prevent label leakage during bottom-up detector validation.
 ## Results
 
 All runs below executed on Modal using `qwen3.8-27b-fp8` on 1x H100 SXM
-(`quail-engine==0.2.0` with upstream H100 warmup fixes `#325`/`#332`). Summary
-artifacts are committed in [`results/`](./results).
+(`fsdatalab/quail` `main` at `d3171d3c`). Summary artifacts are committed in
+[`results/`](./results).
 
 ### Part A — Top-Down Taxonomy Tagging & Preflight (`modal run run.py`, 581 failures)
 
@@ -153,21 +153,24 @@ Following [`SKILL.md`](./SKILL.md):
    - `det_explicit_complexity_gamble`: 9.1% panel precision (10/11 matches
      actually **passed** — cautious models that explicitly worry about TLE
      optimize enough to pass!).
-3. **Final validation (`--query discover`, 776.8 s, `boot_s=46.1 s`,
-   `12,091,876` fresh tokens, `$0.85`):** Scored the 6 qualified leak-free
-   detectors across **all 4,086 rollouts** (base failure rate = **14.2%**):
+3. **Final validation (`--query discover`, 607.0 s, `10,999,280` fresh tokens,
+   `$0.67`):** Adding cheap SQL prefilters (`pf_multi_solution`, `pf_hedge_cue`,
+   `pf_long_reasoning`) before each semantic `AI.IF` cut full-population runtime
+   from 776.8 s (`$0.85`) to 607.0 s (`$0.67`) while boosting combined failure
+   precision from 76.0% to **84.4%** across **all 4,086 rollouts** (base failure
+   rate = **14.2%**):
 
 #### Full-population detector table ([`results/detector_summary.csv`](./results/detector_summary.csv))
 
 | Detector (zero reward/grader leakage) | Type | Matches (F / P) | Failure coverage | Pass FP rate | Failure precision | Lift vs 14.2% base |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `det_indecisive_redraft_stall` | SQL digest | 146 (146 / 0) | 25.1% | 0.0% | **100.0%** | **7.03x** |
-| `det_multi_solution_divergence` | `AI.IF` | 100 (90 / 10) | 15.5% | 0.3% | **90.0%** | **6.33x** |
+| `det_multi_solution_divergence` | SQL + `AI.IF` | 99 (91 / 8) | 15.7% | 0.2% | **91.9%** | **6.46x** |
 | `det_unconverged_math_exhaustion` | SQL digest | 39 (39 / 0) | 6.7% | 0.0% | **100.0%** | **7.03x** |
 | `det_degenerate_loop_truncation` | SQL digest | 30 (30 / 0) | 5.2% | 0.0% | **100.0%** | **7.03x** |
-| `det_hedged_or_heuristic_submission` | `AI.IF` | 34 (23 / 11) | 4.0% | 0.3% | **67.6%** | **4.76x** |
-| `det_unverified_thrashing_submission` | `AI.IF` | 153 (60 / 93) | 10.3% | 2.7% | **39.2%** | **2.76x** |
-| **Combined library (`ANY_DETECTOR`)** | **6 detectors** | **471 (358 / 113)** | **61.6%** | **3.2%** | **76.0%** | **5.35x** |
+| `det_hedged_or_heuristic_submission` | SQL + `AI.IF` | 29 (28 / 1) | 4.8% | 0.0% | **96.6%** | **6.79x** |
+| `det_unverified_thrashing_submission` | SQL + `AI.IF` | 118 (59 / 59) | 10.2% | 1.7% | **50.0%** | **3.52x** |
+| **Combined library (`ANY_DETECTOR`)** | **6 detectors** | **424 (358 / 66)** | **61.6%** | **1.9%** | **84.4%** | **5.94x** |
 
 #### Complementary cross-model insights (top-down + bottom-up together)
 
@@ -178,18 +181,17 @@ Following [`SKILL.md`](./SKILL.md):
   repetition control), and `det_unconverged_math_exhaustion` (9.8% — genuine
   math difficulty). Meanwhile, leak-free validation proves >120k-char reasoning
   on completed `glm` runs is **not** a failure signal (`det_unverified_thrashing_submission`:
-  16.7% precision, 0.86x lift — 70/84 matched `glm` rollouts passed!).
+  17.2% precision, 0.89x lift — 53/64 matched `glm` rollouts passed!).
 - **`NVIDIA-Nemotron-3.5-Super`:** Bottom-up catches **43.9%** of all `super`
-  failures at **79.3% precision (6.88x lift)** purely from behavior before
-  grading: `det_unverified_thrashing_submission` (26.8% cov, **76.4% prec**,
-  **6.62x lift** — unlike `glm`, thrashing past 120k chars strongly predicts
-  failure on `super`), `det_multi_solution_divergence` (20.4% cov, **91.4%
-  prec**, **7.93x lift**), and `det_hedged_or_heuristic_submission` (14.0% cov,
-  **88.0% prec**, **7.63x lift**).
-- **`inkling-small`:** `det_multi_solution_divergence` alone flags 35 rollouts
-  with **91.4% failure precision (7.78x lift)**, catching 20.0% of all `inkling`
-  failures blindly from the prompt and solution before grading; combined library
-  precision is **79.5% (6.76x lift)**.
+  failures at **90.8% precision (7.88x lift)** purely from behavior before
+  grading: `det_unverified_thrashing_submission` (26.8% cov, **87.5% prec**,
+  **7.59x lift** — unlike `glm`, thrashing past 120k chars strongly predicts
+  failure on `super`), `det_multi_solution_divergence` (20.4% cov, **97.0%
+  prec**, **8.41x lift**), and `det_hedged_or_heuristic_submission` (17.8% cov,
+  **96.6% prec**, **8.38x lift**).
+- **`inkling-small`:** Combined library catches **37.5%** of `inkling` failures
+  at **95.2% failure precision (8.11x lift)** and 0.2% pass FP rate (`det_multi_solution_divergence`:
+  20.6% cov, **91.7% prec**, **7.80x lift**).
 
 ## Licensing & attribution
 
