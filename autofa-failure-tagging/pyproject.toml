@@ -1,0 +1,16 @@
+[project]
+name = "quail-example-autofa-failure-tagging"
+version = "0.1.0"
+description = "NVIDIA AutoFA-style top-down failure tagging over LiveCodeBench eval traces in Quail SQL"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+dependencies = [
+    "modal>=1.0.0",
+    "pyarrow>=20.0.0",
+    "zstandard>=0.23.0",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "quail-engine>=0.2.0",
+]

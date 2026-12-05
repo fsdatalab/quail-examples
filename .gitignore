@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Downloaded datasets and generated outputs (keep repos lightweight and clean)
+*/data/
+*/outputs/
+*.tar.zst
+*.parquet
+*.arrow
+
+# OS / editors
+.DS_Store
+.env
