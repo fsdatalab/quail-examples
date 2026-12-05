@@ -570,25 +570,29 @@ if modal is not None:
     kernel_cache = modal.Volume.from_name("quail-kernel-cache", create_if_missing=True)
     data_cache = modal.Volume.from_name("quail-examples-autofa-data", create_if_missing=True)
 
-    # Backport two H100 (SM90) warmup fixes for quail-engine==0.2.0 that are
-    # fixed upstream in fsdatalab/quail (#325 int64 cu_seqlens for FlashInfer
-    # SM90 GDN prefill, #332 skip _warm_row_classes when state slots < 2*m+1).
-    # Automatically a no-op once quail-engine > 0.2.0 is installed.
-    _PATCH_QUAIL_020 = (
+    # Overlay fsdatalab/quail main (with its matching prebuilt _quail_native wheel)
+    # on top of quail-engine>=0.2.0 so Modal gets the latest Qwen3.8 prefill/decode
+    # kernels (#324, #332), SM90 GDN fix (#325), guard ordering (#337), and KV
+    # concurrency fixes (#351) without compiling Rust from scratch.
+    _QUAIL_MAIN_REV = "d3171d3c"
+    _QUAIL_NATIVE_KEY = "1e064be867caa246"
+    _INSTALL_QUAIL_MAIN = (
         "python -c '"
-        "import importlib.metadata, pathlib, quail; "
-        "ver = importlib.metadata.version(\"quail-engine\"); "
-        "root = pathlib.Path(quail.__file__).parent / \"backends/quail/executor\"; "
-        "gdn = root / \"gdn.py\"; "
-        "s = gdn.read_text(); "
-        "old = \"output_final_state=output_final_state, cu_seqlens=cu_seqlens,\"; "
-        "new = \"output_final_state=output_final_state, cu_seqlens=(cu_seqlens.int() if q.is_cuda and torch.cuda.get_device_capability(q.device)[0] == 10 else cu_seqlens.long()),\"; "
-        "gdn.write_text(s.replace(old, new, 1)) if ver == \"0.2.0\" and old in s else None; "
-        "wu = root / \"warmup.py\"; "
-        "w = wu.read_text(); "
-        "wold = \"    readers = max(m for _, m in ROW_CLASSES)\\n\"; "
-        "wnew = wold + \"    slots = getattr(arena, \\\"num_state_slots\\\", 0)\\n    if slots and slots < 2 * readers + 1:\\n        return\\n\"; "
-        "wu.write_text(w.replace(wold, wnew, 1)) if ver == \"0.2.0\" and wold in w and \"num_state_slots\" not in w else None"
+        "import io, shutil, sysconfig, tarfile, urllib.request, zipfile; "
+        "from pathlib import Path; "
+        "pure = Path(sysconfig.get_paths()[\"purelib\"]); "
+        "plat = Path(sysconfig.get_paths()[\"platlib\"]); "
+        f"src = urllib.request.urlopen(\"https://github.com/fsdatalab/quail/archive/{_QUAIL_MAIN_REV}.tar.gz\", timeout=60).read(); "
+        "tf = tarfile.open(fileobj=io.BytesIO(src), mode=\"r:gz\"); "
+        "root = tf.getnames()[0].split(\"/\", 1)[0]; "
+        "shutil.rmtree(pure / \"quail\", ignore_errors=True); "
+        "[(setattr(m, \"name\", m.name[len(root) + 1:]), tf.extract(m, pure)) for m in tf.getmembers() if m.name.startswith(root + \"/quail/\")]; "
+        f"whl = urllib.request.urlopen(\"https://github.com/fsdatalab/quail/releases/download/native-wheels/quail_native-{_QUAIL_NATIVE_KEY}-linux-x86_64.whl\", timeout=60).read(); "
+        "zf = zipfile.ZipFile(io.BytesIO(whl)); "
+        "shutil.rmtree(plat / \"_quail_native\", ignore_errors=True); "
+        "zf.extractall(plat, [n for n in zf.namelist() if n.startswith(\"_quail_native/\")]); "
+        "import quail, _quail_native; "
+        "print(\"Installed quail main + native\", len(_quail_native.LOGICAL_RULES))"
         "'"
     )
 
@@ -598,7 +602,7 @@ if modal is not None:
         .apt_install("git")
         .env(CACHE_ENV)
         .uv_pip_install("quail-engine>=0.2.0", "zstandard>=0.23.0", uv_version=UV_VERSION)
-        .run_commands(_PATCH_QUAIL_020)
+        .run_commands(_INSTALL_QUAIL_MAIN)
         .add_local_dir(
             EXAMPLE_DIR,
             remote_path=REMOTE_EXAMPLE_DIR,

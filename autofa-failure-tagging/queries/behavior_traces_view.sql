@@ -4,6 +4,8 @@
 -- Crucially omits `reward`, `tests_passed`, `tests_total`, `error_code`,
 -- `error_message`, and `grader_evidence` from `trace_text` so every candidate
 -- detector is judged purely on observable model behavior with zero label leakage.
+-- Also computes cheap SQL prefilter flags (`pf_multi_solution`, `pf_hedge_cue`,
+-- `pf_long_reasoning`) so rows matching no prefilter skip GPU inference at 0 cost.
 
 CREATE VIEW behavior_traces AS
 SELECT
@@ -22,6 +24,15 @@ SELECT
     r.reasoning_code_blocks,
     r.reasoning_ready_cues,
     r.reasoning_tail_unique_ratio,
+    regexp_count(
+        r.problem,
+        '(?i)(multiple|any of them|any valid|any solution|any answer|any optimal|any such|any one|any pair|any sequence|any order|any string|any permutation|find a |construct a |output any|print any|if there are several)'
+    ) > 0 AS pf_multi_solution,
+    regexp_count(
+        CONCAT(r.reasoning_head, '\n', r.reasoning_mid, '\n', r.reasoning_tail, '\n', r.final_response),
+        '(?i)(heuristic|approximat|placeholder|stub|might not|may not|hope |fallback|given the time|not fully|just try|let''s just|uncertain|not sure|guess)'
+    ) > 0 AS pf_hedge_cue,
+    r.reasoning_chars >= 100000 AS pf_long_reasoning,
     CONCAT(
         '[METADATA]\n',
         'Model: ', r.model, '\n',
