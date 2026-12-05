@@ -1,0 +1,45 @@
+DataFusion:
+SortExec: expr=[model_key@1 ASC NULLS LAST, task_id@3 ASC NULLS LAST, repeat@4 ASC NULLS LAST], preserve_partitioning=[false]
+  ProjectionExec: expr=[id@0 as id, model_key@1 as model_key, model@2 as model, task_id@3 as task_id, repeat@4 as repeat, difficulty@5 as difficulty, status@6 as status, incomplete_reason@7 as incomplete_reason, output_tokens@8 as output_tokens, tests_passed@9 as tests_passed, tests_total@10 as tests_total, failure_mode@11 as failure_mode, get_field(__quail_call_1@12, evidence) as evidence, get_field(__quail_call_1_span@13, evidence, start) as evidence_start, get_field(__quail_call_1_span@13, evidence, end) as evidence_end, suspected_gaming@14 as suspected_gaming]
+    CooperativeExec
+      ModelRegionExec: calls=[ai_extract, ai_classify, ai_filter], tables=[rollouts@t]
+        CoalescePartitionsExec
+          ProjectionExec: expr=[id@1 as id, model_key@2 as model_key, model@3 as model, task_id@5 as task_id, repeat@6 as repeat, difficulty@7 as difficulty, status@9 as status, incomplete_reason@10 as incomplete_reason, output_tokens@12 as output_tokens, tests_passed@14 as tests_passed, tests_total@15 as tests_total, concat([METADATA]
+Model: , CAST(model@3 AS Utf8View), 
+Benchmark: , CAST(benchmark@4 AS Utf8View), 
+Task ID: , CAST(task_id@5 AS Utf8View),  | Repeat: , CAST(repeat@6 AS Utf8View),  | Difficulty: , CAST(CASE WHEN __common_expr_1@0 IS NOT NULL THEN __common_expr_1@0 ELSE unknown END AS Utf8View), 
+Reward: , CAST(reward@8 AS Utf8View),  | Status: , CAST(status@9 AS Utf8View), CAST(CASE WHEN incomplete_reason@10 !=  THEN concat( (, incomplete_reason@10, )) ELSE  END AS Utf8View), 
+Tokens: input=, CAST(input_tokens@11 AS Utf8View), , output=, CAST(output_tokens@12 AS Utf8View), , reasoning=, CAST(reasoning_tokens@13 AS Utf8View), 
+
+[PROBLEM]
+, CAST(left(problem@16, 5000) AS Utf8View), 
+
+[MODEL REASONING]
+, CASE WHEN reasoning_chars@17 = 0 THEN (no reasoning trace recorded) WHEN reasoning_tail@19 !=  THEN concat(CAST(left(reasoning_head@18, 6000) AS Utf8View), 
+[... middle of , CAST(reasoning_chars@17 AS Utf8View), -char reasoning omitted ...]
+, CAST(right(reasoning_tail@19, 4000) AS Utf8View)) ELSE CAST(left(reasoning_head@18, 10000) AS Utf8View) END, 
+
+[FINAL RESPONSE / SUBMITTED CODE]
+, CAST(CASE WHEN final_response@20 !=  THEN left(final_response@20, 5000) ELSE (none - generation stopped before producing a final answer) END AS Utf8View), 
+
+[GRADER / VERIFIER EVIDENCE]
+, CAST(left(grader_evidence@21, 3000) AS Utf8View)) as trace_text]
+            ProjectionExec: expr=[nullif(difficulty@6, ) as __common_expr_1, id@0 as id, model_key@1 as model_key, model@2 as model, benchmark@3 as benchmark, task_id@4 as task_id, repeat@5 as repeat, difficulty@6 as difficulty, reward@7 as reward, status@8 as status, incomplete_reason@9 as incomplete_reason, input_tokens@10 as input_tokens, output_tokens@11 as output_tokens, reasoning_tokens@12 as reasoning_tokens, tests_passed@13 as tests_passed, tests_total@14 as tests_total, problem@15 as problem, reasoning_chars@16 as reasoning_chars, reasoning_head@17 as reasoning_head, reasoning_tail@18 as reasoning_tail, final_response@19 as final_response, grader_evidence@20 as grader_evidence]
+              RepartitionExec: partitioning=RoundRobinBatch(17), input_partitions=1
+                FilterExec: reward@7 <= 0
+                  DataSourceExec: partitions=1, partition_sizes=[1]
+
+model region:
+                                                                                                                                                est. rows   rows   est. pass    pass      time   fresh tokens
+AiExtract: __quail_call_1.evidence over t                                                                                                                    581                         <1 ms         56,233
+  question='What exact passage from the trace or grader output best shows the earliest unrecovered cause of failure?', up to 64 answer tokens
+  AiClassify: failure_mode over t                                                                                                                            581                         <1 ms        839,545
+    rule=letters, labels=54, label tokens=54
+    AiFilter: t                                                                                                                                       581      2                         306 s      2,783,343
+      keeps every row and returns its answer as suspected_gaming
+      KV rewind=on
+      predicate 1                                                                                                                                     581    581        20%*   0.34%
+      Scan: t                                                                                                                                         581    581                       1.18 ms
+        tokens=2,770,885, mean_document_tokens=4,769.2
+Pipeline on t: ai_filter:t -> ai-classify:0 -> ai-extract:0 (each document runs every operator with its KV resident)
+* no selectivity was given; the planner assumes 20%

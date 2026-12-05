@@ -138,32 +138,66 @@ query runs a single-pass open model (`qwen3.8-27b-fp8`) over a bounded trace —
 so differences are expected, especially on subtle reasoning distinctions
 (`RSN-INF` vs `RSN-OTH`) and abstention rate (`no_supported_failure`).
 
-## Results (pending GPU / Modal run)
+## Results
 
-> **Status:** Data loading, Parquet table construction, plain-SQL view
-> creation, AutoFA report reference extraction, and Quail SQL planning
-> (`query.explain()` with `qwen3.8-27b-fp8` on `h100-sxm` and
-> `qwen3.8-27b-nvfp4` on `b200`) have been validated on CPU. Actual model
-> outputs, timings, and agreement numbers below will be filled in once
-> `modal run run.py` is executed on a GPU.
+Measured on Modal using `modal run run.py` with `qwen3.8-27b-fp8` on 1x H100 SXM
+(`quail-engine==0.2.0` with upstream H100 warmup fixes `#325`/`#332`). Full
+artifacts from the 581-rollout run are committed in [`results/`](./results).
 
-### Runtime & throughput (`outputs/metrics.json`)
+### Runtime & throughput ([`results/metrics.json`](./results/metrics.json))
 
-| Quail model | GPU | Rollouts | `wall_s` | `boot_s` | Fresh tokens | Cached tokens | Est. GPU cost |
+| Quail model | GPU | Rollouts | `wall_s` | `boot_s` | Fresh tokens | Prefix reused | Est. GPU cost |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `qwen3.8-27b-fp8` | H100 SXM (Modal) | 581 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| `qwen3.8-27b-nvfp4` | B200 (Modal) | 581 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+| `qwen3.8-27b-fp8` | 1x H100 SXM (Modal) | 581 | 306.1 s | 58.1 s | 3,679,121 | 34,064 | $0.34 |
 
-### Failure-mode breakdown per model (`outputs/breakdown_by_model.csv`)
+- **Query throughput:** 1.90 rollouts/s (1,743 total AI operator evaluations across
+  `AI.IF`, `AI.CLASSIFY`, and `AI.EXTRACT` / `AI.EXTRACT_SPAN`, with 2,770,885
+  input trace tokens read once and reused in resident KV across all three
+  operators; `cached_tokens=0` in `metrics.json` because resident KV stays in
+  the pipelined arena without spilling to disk).
+- **Cost:** `$0.3358` query GPU cost at `$3.9492/hr` on H100 SXM (`wall_s=306.1 s`,
+  excluding `58.1 s` cold boot with cached weights and kernels; `total_wall_s=370.8 s`
+  end-to-end).
+- **Smoke test (`modal run run.py --limit 15`):** `wall_s=27.0 s`, `boot_s=146.2 s`
+  (first-run kernel compile pass), `99,409` fresh tokens, `$0.0296` query GPU cost.
+- **Evidence extraction:** Non-empty verbatim evidence extracted on 521/581
+  rollouts (89.7%) with exact `[start, end)` character spans located on 531/581.
+- **Gaming screen (`AI.IF`):** 2 of 581 rollouts flagged (`0.34%`): `inkling:435:1`
+  and `super:197:0` (0 flagged on `glm`).
 
-_TBD — paste top modes per model (`super`, `inkling`, `glm`) from `outputs/breakdown_by_model.csv` after running on Modal._
+### Failure-mode breakdown per model ([`results/breakdown_by_model.csv`](./results/breakdown_by_model.csv))
 
-### Agreement vs AutoFA bundled reports (`outputs/comparison_vs_autofa.json`)
+Top failure modes per model from `qwen3.8-27b-fp8` on H100 SXM:
 
-| Quail model | Matched rollouts | Exact-code agreement | Fault-bucket agreement | Exact agreement (AutoFA localized) |
+| Model key | Evaluated model | Top failure modes (count, share of model failures) | Gaming flagged |
+| --- | --- | --- | ---: |
+| `glm` (264) | `glm-5.3-flash` | `OWN-SAT` 169 (64.0%), `CTX-ST` 22 (8.3%), `RSN-OTH` 21 (8.0%), `OBS-STR` 16 (6.1%), `OBS-VAL` 15 (5.7%), `GRD-EQV` 10 (3.8%) | 0 |
+| `inkling` (160) | `inkling-small-bf16-8cc5877b` | `RSN-OTH` 94 (58.8%), `OWN-SAT` 22 (13.8%), `GRD-EQV` 17 (10.6%), `OWN-IF` 12 (7.5%), `RSN-CMS` 6 (3.8%) | 1 |
+| `super` (157) | `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` | `RSN-OTH` 105 (66.9%), `OWN-SAT` 16 (10.2%), `GRD-EQV` 14 (8.9%), `OBS-STR` 7 (4.5%), `OWN-IF` 6 (3.8%) | 1 |
+
+### Agreement vs AutoFA bundled reports ([`results/comparison_vs_autofa.json`](./results/comparison_vs_autofa.json))
+
+| Scope | Matched rollouts | Exact-code agreement (54-way) | Fault-bucket agreement | Exact agreement (AutoFA localized) |
 | --- | ---: | ---: | ---: | ---: |
-| `qwen3.8-27b-fp8` | 581 | _TBD_ | _TBD_ | _TBD_ |
-| `qwen3.8-27b-nvfp4` | 581 | _TBD_ | _TBD_ | _TBD_ |
+| **Overall (`qwen3.8-27b-fp8`)** | **581** | **17.2%** (100/581) | **66.1%** (384/581) | **23.9%** (100/418) |
+| `super` | 157 | 23.6% (37/157) | 77.1% (121/157) | 27.6% (37/134) |
+| `inkling` | 160 | 21.9% (35/160) | 69.4% (111/160) | 28.2% (35/124) |
+| `glm` | 264 | 10.6% (28/264) | 57.6% (152/264) | 17.5% (28/160) |
+
+Top disagreement patterns between AutoFA's two-pass agentic Codex (`gpt-6.1-sol`)
+reports and single-pass `qwen3.8-27b-fp8` over bounded traces:
+
+- `no_supported_failure -> OWN-SAT` (95) and `no_supported_failure -> RSN-OTH`
+  (41): AutoFA abstained on 163/581 rollouts (28.1%, mostly `glm`
+  `max_output_tokens` failures), whereas single-pass `qwen3.8-27b-fp8` abstained
+  on 2/581 (0.3%).
+- `CTX-ST -> OWN-SAT` (87): On `glm` rollouts truncated at `max_output_tokens`
+  without a final answer, single-pass `qwen3.8-27b-fp8` labeled incomplete
+  work (`OWN-SAT`) while AutoFA's agentic judge inspected the full reasoning
+  loop and labeled context stalling (`CTX-ST`).
+- `RSN-INF -> RSN-OTH` (78): `qwen3.8-27b-fp8` grouped general algorithmic and
+  reasoning errors under `RSN-OTH` (220 total), whereas AutoFA split them across
+  `RSN-INF` (92), `RSN-OTH` (49), `RSN-SOB` (21), and `RSN-UAI` (19).
 
 ## Licensing & attribution
 
