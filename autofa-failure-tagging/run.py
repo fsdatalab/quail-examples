@@ -7,9 +7,6 @@ Usage:
     # Full run across all 581 failed rollouts on H100
     modal run run.py
 
-    # Run Qwen3.8-27B FP8 on H100 (slower, higher agreement with AutoFA)
-    modal run run.py --model qwen3.8-27b-fp8
-
     # CPU-only plan validation (requires local data via `python download_data.py`)
     python run.py --explain-only --limit 15
 
@@ -721,8 +718,7 @@ if modal is not None:
         """Run AutoFA top-down tagging or bottom-up discovery on Modal.
 
         Args:
-            model: Quail model spec (default: qwen4-35b-a3b-fp8 on h100-sxm;
-                or qwen3.8-27b-fp8).
+            model: Quail model spec (default: qwen4-35b-a3b-fp8).
             device: Quail device spec (h100-sxm, b200, or l40s).
             gpus: Number of GPUs (1, 2, 4, or 8).
             models: Optional comma-separated subset of AutoFA models (e.g. "super,inkling").
@@ -823,7 +819,7 @@ def _cli() -> None:
     parser.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        help="Quail model spec (default: qwen4-35b-a3b-fp8 on h100-sxm; or qwen3.8-27b-fp8).",
+        help="Quail model spec (default: qwen4-35b-a3b-fp8).",
     )
     parser.add_argument(
         "--device",
