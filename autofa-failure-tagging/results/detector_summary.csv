@@ -2,7 +2,7 @@ detector,matches,fail_matches,pass_matches,failure_coverage_pct,pass_fp_rate_pct
 det_degenerate_loop_truncation,30,30,0,5.2,0.0,100.0,7.03
 det_indecisive_redraft_stall,146,146,0,25.1,0.0,100.0,7.03
 det_unconverged_math_exhaustion,39,39,0,6.7,0.0,100.0,7.03
-det_multi_solution_divergence,99,91,8,15.7,0.2,91.9,6.46
-det_hedged_or_heuristic_submission,29,28,1,4.8,0.0,96.6,6.79
-det_unverified_thrashing_submission,118,59,59,10.2,1.7,50.0,3.52
-ANY_DETECTOR,424,358,66,61.6,1.9,84.4,5.94
+det_multi_solution_divergence,54,54,0,9.3,0.0,100.0,7.03
+det_hedged_or_heuristic_submission,49,45,4,7.7,0.1,91.8,6.46
+det_unverified_thrashing_submission,37,30,7,5.2,0.2,81.1,5.7
+ANY_DETECTOR,332,322,10,55.4,0.3,97.0,6.82
