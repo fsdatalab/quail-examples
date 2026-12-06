@@ -21,6 +21,7 @@ anyone can run it on a GPU out of the box.
 | Example | What it shows | Quail functions | Dataset | Inspired by |
 | --- | --- | --- | --- | --- |
 | [`autofa-failure-tagging`](./autofa-failure-tagging) | Full NVIDIA AutoFA workflow in SQL: preflight gaming screen, top-down 53-leaf taxonomy classification + evidence spans, and bottom-up failure discovery + leak-free detector validation across all passing & failing rollouts (plus agent [`SKILL.md`](./autofa-failure-tagging/SKILL.md)) | `AI.CLASSIFY`, `AI.MAP`, `AI.EXTRACT`, `AI.EXTRACT_SPAN`, `AI.IF` | LiveCodeBench v6 rollouts for 3 models (4,086 total: 3,505 pass + 581 fail, fetched at runtime from AutoFA) | [NVIDIA AutoFA](https://github.com/NVIDIA/AutoFA) ([blog](https://huggingface.co/blog/nvidia/autofa)) |
+| [`atlantic-cc-curation`](./atlantic-cc-curation) | Two-phase web pretraining curation in one SQL query: Appendix D filtering (`AI.IF`), graded quality scoring (`AI.SCORE`), and Markdown HTML extraction (`AI.MAP`) with cascade agreement and cost per million pages | `AI.IF`, `AI.SCORE`, `AI.MAP` | Common Crawl HTML WARCs (`CC-MAIN-2014-23`, optional `CC-MAIN-2026-12`) joined with pre-dedup Atlantic-CC cascade scores (fetched at runtime; Common Crawl Terms of Use) | [Atlantic-CC](https://arxiv.org/abs/2612.02061) ([code](https://github.com/marin-community/atlantic-cc), [dataset](https://huggingface.co/datasets/commoncrawl/atlantic-cc-v1.0)) |
 
 ## Quick start
 

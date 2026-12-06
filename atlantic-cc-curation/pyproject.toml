@@ -1,0 +1,18 @@
+[project]
+name = "quail-example-atlantic-cc-curation"
+version = "0.1.0"
+description = "Atlantic-CC Generative Curation (LLM web filtering and Markdown extraction) in Quail SQL"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+dependencies = [
+    "charset-normalizer>=3.0.0",
+    "modal>=1.0.0",
+    "pyarrow>=20.0.0",
+    "resiliparse>=2.1.0",
+    "warcio>=1.8.0",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "quail-engine>=0.2.0",
+]

@@ -1,0 +1,295 @@
+{
+  "query_mode": "curate",
+  "query_file": "curate_pages.sql",
+  "quail_model": "qwen4-35b-a3b-fp8",
+  "device": "h100-sxm",
+  "gpus": 1,
+  "input_rows": 2000,
+  "output_rows": 409,
+  "total_wall_s": 901.267,
+  "quail_totals": {
+    "regions": 2,
+    "wall_s": 808.42,
+    "boot_s": 86.32,
+    "fresh_tokens": 4816945,
+    "cached_tokens": 0,
+    "gpu_usd_per_hour": 3.95,
+    "est_query_usd": 0.8868
+  },
+  "quail_report": {
+    "regions": [
+      {
+        "backend": "quail",
+        "backend_metrics": {
+          "inferences": [
+            {
+              "admission_s": 5.132,
+              "aliases": [
+                "p"
+              ],
+              "answer_admission": "headroom",
+              "answer_evictions": 0,
+              "answer_tokens": 317597,
+              "answers_stopped_early": 0,
+              "borrowed_prefix_tokens": 29792,
+              "decode_rows": 317830,
+              "headroom_granted_pages": 46.433,
+              "headroom_granted_share": 0.489,
+              "headroom_partial_admissions": 0,
+              "headroom_running_pages": 0.0,
+              "input_rows": 409,
+              "output": "clean_text",
+              "pack_s": 12.797,
+              "pass_decode_rows": 317830,
+              "pass_kv_read": 1806797230,
+              "pass_median_decode_rows": 48.0,
+              "pass_pairs": 6729040277,
+              "pass_passes": 7419,
+              "pass_prefill_tokens": 1792650,
+              "pass_replay_tokens": 0,
+              "pass_sol_s": 89.504,
+              "recomputed_tokens": 0,
+              "suffix_tokens": 433
+            }
+          ]
+        },
+        "boot": {
+          "arena_s": 0.0,
+          "boot_s": 1.86,
+          "kind": "cold",
+          "load_model_s": 0.0,
+          "pipeline_s": 0.0,
+          "warm_kernels_s": 1.83,
+          "warm_tier": "graphs"
+        },
+        "boot_kind": "cold",
+        "boot_s": 1.86,
+        "cached_tokens": 0,
+        "coordinator_wall_s": 680.91,
+        "documents_per_second": 0.6006675073628828,
+        "estimated_seconds": 8.234665431562417,
+        "evaluated_document_pairs": 0,
+        "evaluated_documents": 409,
+        "executed_join_plan": [],
+        "fresh_tokens": 2110480,
+        "kv_manager": {
+          "evicted_keys": 0,
+          "evicted_pages": 0,
+          "evicted_prefix_tokens": 0,
+          "join_anchor_hits": 0,
+          "join_anchor_misses": 0,
+          "retained_after_filters": 0,
+          "retained_pages_after_filters": 0,
+          "retained_prefix_tokens_after_filters": 0
+        },
+        "memory_bytes": {
+          "kv": 10899292160,
+          "other": 8900111360,
+          "peak": 66617903104,
+          "state": 7467663360,
+          "weights": 39350836224
+        },
+        "memory_capacity": {
+          "pages": 33262,
+          "slots": 115
+        },
+        "memory_events": [],
+        "memory_trace_started": 225.06145095,
+        "node_metrics": {
+          "ai-map:0": {
+            "admission_s": 5.132,
+            "answer_evictions": 0,
+            "answer_tokens": 317597,
+            "answers_stopped_early": 0,
+            "borrowed_prefix_tokens": 29792,
+            "cached_tokens": 0,
+            "chunks": 0,
+            "decode_rows": 317830,
+            "evaluated_document_pairs": 0,
+            "evaluated_documents": 409,
+            "fresh_tokens": 2110480,
+            "gpu_s": 0.0,
+            "headroom_granted_pages": 46.433,
+            "headroom_granted_share": 0.489,
+            "headroom_partial_admissions": 0,
+            "headroom_running_pages": 0.0,
+            "input_rows": 409,
+            "kv_hits": 0,
+            "kv_misses": 0,
+            "kv_recomputations": 0,
+            "kv_removals": 0,
+            "output_rows": 409,
+            "pack_s": 12.797,
+            "pass_decode_rows": 317830,
+            "pass_kv_read": 1806797230,
+            "pass_median_decode_rows": 48.0,
+            "pass_pairs": 6729040277,
+            "pass_passes": 7419,
+            "pass_prefill_tokens": 1792650,
+            "pass_replay_tokens": 0,
+            "pass_sol_s": 89.504,
+            "peak_gpu_bytes": 0,
+            "recomputed_tokens": 0,
+            "suffix_tokens": 433,
+            "wall_s": 680.8507007090001
+          },
+          "scan:p": {
+            "cached_tokens": 0,
+            "chunks": 0,
+            "evaluated_document_pairs": 0,
+            "evaluated_documents": 0,
+            "fresh_tokens": 0,
+            "gpu_s": 0.0,
+            "input_rows": 0,
+            "kv_hits": 0,
+            "kv_misses": 0,
+            "kv_recomputations": 0,
+            "kv_removals": 0,
+            "output_rows": 409,
+            "peak_gpu_bytes": 0,
+            "wall_s": 0.0005628760000035982
+          }
+        },
+        "order_rule": "by_cost",
+        "peak_gib": 62.04275703430176,
+        "stages": [],
+        "usd_per_query": 0.7469573341328449,
+        "wall_s": 680.91,
+        "region_id": 0,
+        "planning_s": 0.3176,
+        "input_ready_s": 0.3176,
+        "physical_prepare_s": 0.0,
+        "model_wall_s": 680.91,
+        "finish_s": 0.0,
+        "worker_total_s": 682.7765
+      },
+      {
+        "backend": "quail",
+        "backend_metrics": {
+          "inferences": []
+        },
+        "boot": {
+          "arena_s": 0.23,
+          "boot_s": 84.46,
+          "kind": "cold",
+          "load_model_s": 69.91,
+          "pipeline_s": 0.01,
+          "warm_kernels_s": 8.86,
+          "warm_tier": "touch"
+        },
+        "boot_kind": "cold",
+        "boot_s": 84.46,
+        "cached_tokens": 0,
+        "coordinator_wall_s": 127.51,
+        "documents_per_second": 15.68473871739188,
+        "estimated_seconds": 9.154080422309804,
+        "evaluated_document_pairs": 0,
+        "evaluated_documents": 1986,
+        "executed_join_plan": [],
+        "fresh_tokens": 2706465,
+        "kv_manager": {
+          "evicted_keys": 0,
+          "evicted_pages": 0,
+          "evicted_prefix_tokens": 0,
+          "join_anchor_hits": 0,
+          "join_anchor_misses": 0,
+          "retained_after_filters": 0,
+          "retained_pages_after_filters": 0,
+          "retained_prefix_tokens_after_filters": 0
+        },
+        "memory_bytes": {
+          "kv": 4829347840,
+          "other": 7761262080,
+          "peak": 66427523584,
+          "state": 14486077440,
+          "weights": 39350836224
+        },
+        "memory_capacity": {
+          "pages": 14738,
+          "slots": 224
+        },
+        "memory_events": [],
+        "memory_trace_started": 95.358554414,
+        "node_metrics": {
+          "ai_filter:p": {
+            "borrowed_prefix_tokens": 55872,
+            "cached_tokens": 0,
+            "chunks": 0,
+            "evaluated_document_pairs": 0,
+            "evaluated_documents": 1986,
+            "fresh_tokens": 2706465,
+            "gpu_s": 0.0,
+            "input_rows": 2000,
+            "kv_hits": 0,
+            "kv_misses": 0,
+            "kv_recomputations": 0,
+            "kv_removals": 0,
+            "output_rows": 409,
+            "pack_s": 0.429,
+            "peak_gpu_bytes": 0,
+            "wall_s": 127.48223456599999
+          },
+          "scan:p": {
+            "cached_tokens": 0,
+            "chunks": 0,
+            "evaluated_document_pairs": 0,
+            "evaluated_documents": 0,
+            "fresh_tokens": 0,
+            "gpu_s": 0.0,
+            "input_rows": 0,
+            "kv_hits": 0,
+            "kv_misses": 0,
+            "kv_recomputations": 0,
+            "kv_removals": 0,
+            "output_rows": 2000,
+            "peak_gpu_bytes": 0,
+            "wall_s": 0.002100966000000426
+          }
+        },
+        "order_rule": "by_cost",
+        "peak_gib": 61.8654522895813,
+        "stages": [
+          {
+            "alias": "p",
+            "evaluated": 2000,
+            "observed_selectivity": 0.2045,
+            "op": "filter",
+            "provided_selectivity": 0.35,
+            "stage": 0,
+            "written_position": 0
+          }
+        ],
+        "usd_per_query": 0.139881195315495,
+        "wall_s": 127.51,
+        "region_id": 1,
+        "planning_s": 0.008,
+        "input_ready_s": 0.008,
+        "physical_prepare_s": 0.0,
+        "model_wall_s": 127.51,
+        "finish_s": 0.0,
+        "worker_total_s": 212.2818
+      }
+    ]
+  },
+  "overall_agreement": {
+    "n": 2000,
+    "tp": 390,
+    "fp": 19,
+    "tn": 1310,
+    "fn": 281,
+    "agreement": 0.85,
+    "precision": 0.9535,
+    "recall": 0.5812,
+    "f1": 0.7222,
+    "cohen_kappa": 0.6276,
+    "cascade_keep_rate": 0.3355,
+    "quail_keep_rate": 0.2045
+  },
+  "cost_per_million": {
+    "input_rows": 2000,
+    "docs_per_sec": 2.474,
+    "sec_per_1k_docs": 404.21,
+    "gpu_hours_per_1m_docs": 112.28,
+    "usd_per_1m_docs": 443.4
+  }
+}

@@ -1,0 +1,6 @@
+run,query,model,gpu,pages,quail_kept,wall_s,boot_s,fresh_tokens,est_usd,pages_per_s,usd_per_1m_pages,agreement,f1,precision,recall,roc_auc,extract_token_f1
+curate_qwen4_2000,curate (AI.IF + AI.MAP),qwen4-35b-a3b-fp8,1x H100 SXM,2000,409,808.42,86.32,4816945,0.8868,2.474,443.4,0.85,0.7222,0.9535,0.5812,,0.7786
+curate_qwen38_2000,curate (AI.IF + AI.MAP),qwen3.8-27b-fp8,1x H100 SXM,2000,320,1041.64,67.38,4418939,1.1427,1.92,571.35,0.8215,0.6398,0.9906,0.4724,,0.8041
+filter_qwen4_full,filter (AI.IF + AI.SCORE),qwen4-35b-a3b-fp8,1x H100 SXM,13183,2668,705.51,86.28,25356421,0.7739,18.686,58.7,0.8486,0.7185,0.9546,0.576,0.9179,
+ab_filter_qwen4_500,filter (AI.IF + AI.SCORE),qwen4-35b-a3b-fp8,1x H100 SXM,500,105,49.35,75.88,1002015,0.0541,10.132,108.2,0.852,0.7279,0.9429,0.5928,0.9358,
+ab_filter_qwen38_500,filter (AI.IF + AI.SCORE),qwen3.8-27b-fp8,1x H100 SXM,500,74,53.55,58.89,1000159,0.0587,9.337,117.4,0.81,0.6058,0.9865,0.4371,0.9298,
