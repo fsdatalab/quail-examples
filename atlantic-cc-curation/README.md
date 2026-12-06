@@ -4,16 +4,17 @@ Building open pretraining data (text used to train a language model from
 scratch) is critical work for the open-source AI community. Stanford and the
 Marin community advanced the field in December 2026 with
 [Atlantic-CC](https://arxiv.org/abs/2612.02061), a 17.1-trillion-token dataset
-curated from [Common Crawl](https://commoncrawl.org) (a public archive of
-crawled web pages) using a large language model (LLM) and plain-English
-filtering and Markdown-extraction instructions. Running Atlantic-CC's LLM
-pipeline (`GC-LLM`, a fine-tuned Qwen3-8B model on Google Cloud TPU v6e)
-reaches 0.46 pages per second per chip, so the authors trained a three-stage
-**classifier cascade** (fastText, a 26M-parameter transformer, and a
-68M-parameter ModernBERT model) to scale across the full web. The Atlantic-CC
-paper reports compute in FLOPs and TPU days rather than dollars; multiplying
-the authors' published throughput (`603.5` TPU v6e chip-hours per million pages
-in [`planner_series.json`](https://github.com/marin-community/generative-curation/blob/main/sections/sec4_gc_cascade/cache/planner/planner_series.json))
+(9.95 billion deduplicated pages from 8.58 million archives) curated from
+[Common Crawl](https://commoncrawl.org) (a public archive of crawled web pages)
+using a large language model (LLM) and plain-English filtering and
+Markdown-extraction instructions. Running Atlantic-CC's LLM pipeline
+(`GC-LLM`, a fine-tuned Qwen3-8B model on Google Cloud TPU v6e) reaches 0.46
+pages per second per chip, so the authors trained a three-stage **classifier
+cascade** (fastText, a 26M-parameter transformer, and a 68M-parameter
+ModernBERT model) to scale across the full web. The Atlantic-CC paper reports
+compute in FLOPs and TPU days rather than dollars; multiplying the authors'
+published throughput (`603.5` TPU v6e chip-hours per million pages in
+[`planner_series.json`](https://github.com/marin-community/generative-curation/blob/main/sections/sec4_gc_cascade/cache/planner/planner_series.json))
 by Google Cloud's published on-demand TPU v6e rate (`$2.70` per chip-hour)
 gives roughly **$1,630 per million pages** (and roughly **$1,289 per million
 pages** for LLM filtering alone).
@@ -111,8 +112,8 @@ extraction.
 ## Quick start
 
 Install and authenticate [Modal](https://modal.com) (a cloud service running
-Python functions on GPUs), then run a 25-page smoke test or a measured run with
-`qwen4-35b-a3b-fp8` on one NVIDIA H100 SXM GPU:
+Python functions on GPUs), then run a 25-page smoke test or a benchmark run
+with `qwen4-35b-a3b-fp8` on one NVIDIA H100 SXM GPU:
 
 ```bash
 uv pip install modal
@@ -121,8 +122,8 @@ modal setup
 cd atlantic-cc-curation
 modal run run.py --limit 25                              # 25-page smoke test
 modal run run.py                                         # 2,000-page filter + extraction
-modal run run.py --query filter --limit 0                # 13,183-page filter + score
-modal run run.py --query filter-prefiltered --limit 0    # 13,183-page SQL prefilter + LLM filter
+modal run run.py --query filter --limit 0                # 1-WARC (13,183-page) filter + score
+modal run run.py --query filter-prefiltered --limit 0    # 1-WARC SQL prefilter + LLM filter
 modal run run.py --query curate-prefiltered              # 2,000-page SQL prefilter + filter + extract
 ```
 
@@ -130,15 +131,47 @@ Run `python download_data.py` followed by
 `python run.py --explain-only --limit 25` to validate the SQL plan on CPU
 without a GPU.
 
+## Use with an AI coding agent
+
+Paste the prompt below into Claude Code, Cursor, or Codex inside
+`atlantic-cc-curation/` for an interactive walkthrough on the sample Common
+Crawl archive or on a custom Parquet table:
+
+```text
+Guide me step by step through curating web pages or documents with Quail SQL
+using the files in atlantic-cc-curation/. Ask one short question at a time:
+1. Ask whether I want to run on the bundled Common Crawl sample or on a local
+   Parquet table (and inspect the table schema if I provide one).
+2. Ask what content I want to accept or reject, and help me adapt the
+   plain-English instructions in queries/curate_pages.sql (or
+   queries/filter_prefiltered.sql).
+3. Run a cheap smoke test first (`modal run run.py --limit 25` or CPU
+   `python run.py --explain-only --limit 25`), then show me 3 accepted and 3
+   rejected example rows so I can tighten the rules.
+4. Suggest deterministic SQL prefilters (length, language, URL, or keyword
+   regexes) to reject obvious non-matches on CPU at zero GPU cost before
+   running `AI.IF`.
+5. Estimate the GPU wall time and dollar cost before launching a larger Modal
+   run, and summarize the final throughput, acceptance rate, and cost per
+   million pages.
+```
+
 ## Cost per million pages: Quail vs Atlantic-CC
 
+Atlantic-CC v1.0 spans 8.58 million Common Crawl Web Archive (WARC) files
+(9.95 billion deduplicated pages; the smallest 400M-1x academic subset holds
+10,364 WARCs and 82.3 million pages). The benchmarks below evaluate one
+complete Common Crawl WARC file from crawl `CC-MAIN-2014-23` (222 MB
+compressed, containing 13,183 non-empty HTML pages with exact pre-deduplication
+classifier cascade labels) so downloads stay fast and each run costs under one
+dollar.
 Quail runs execute on one Modal H100 SXM GPU (`$3.95` per hour) with
-`qwen4-35b-a3b-fp8` over real Common Crawl pages from archive `CC-MAIN-2014-23`
-(2,000 pages in 808.4 seconds for `$0.89` on `curate_pages.sql`; all 13,183
-pages in 705.5 seconds for `$0.77` on `filter_and_score.sql` and in 474.2
-seconds for `$0.52` on `filter_prefiltered.sql`). Atlantic-CC dollar figures
-are not printed in the paper; the table derives them from the authors'
-published throughput (`planner_series.json` in
+`qwen4-35b-a3b-fp8`: 2,000 sampled pages in 808.4 seconds (`$0.89`) on
+`curate_pages.sql`, and all 13,183 pages of the WARC file in 705.5 seconds
+(`$0.77`) on `filter_and_score.sql` and in 474.2 seconds (`$0.52`) on
+`filter_prefiltered.sql`. Atlantic-CC dollar figures are not printed in the
+paper; the table derives them from the authors' published throughput
+(`planner_series.json` in
 [`marin-community/generative-curation`](https://github.com/marin-community/generative-curation))
 multiplied by Google Cloud's published on-demand TPU v6e price (`$2.70` per
 chip-hour). Aggregate summary files with zero raw web text live under
@@ -179,7 +212,7 @@ labels practical in one SQL query.
 
 ## Optional Stage-0 deterministic SQL prefilter
 
-Nearly half of raw Common Crawl pages in `CC-MAIN-2014-23` (13,183 pages) fail
+Nearly half of raw Common Crawl pages in the 13,183-page WARC sample fail
 obvious, deterministic checks already stated in the Atlantic-CC filtering
 instructions. `queries/filter_prefiltered.sql` and
 `queries/curate_prefiltered.sql` encode four pure-SQL rules using DataFusion's
@@ -232,10 +265,96 @@ returning a score from `0` to `1` for a yes-or-no question) on the same
 filtering instructions, computing each page's key-value (KV) cache once and
 reusing the cached state for `AI.SCORE` in under 1 millisecond.
 
-See [`DETAILS.md`](./DETAILS.md) for the Atlantic-CC baseline cost derivation,
-five-stage classifier cascade breakdown, `AI.SCORE` correlation against the
-classifier cascade's probabilities, extraction quality metrics, dataset
-construction notes, and repository file layout.
+---
+
+## Technical details
+
+### Atlantic-CC baseline cost derivation
+
+Baseline throughput numbers for Atlantic-CC's `GC-LLM` and `GC-Cascade` come
+from `sections/sec4_gc_cascade/cache/planner/planner_series.json` in
+[`marin-community/generative-curation`](https://github.com/marin-community/generative-curation),
+which projects 317,015,920,000 Common Crawl pages onto a 1,000-chip TPU v6e
+cluster:
+
+- **`GC-LLM` filter + extract** (`anchors.lpv11`, fine-tuned Qwen3-8B):
+  `7,971.15` cluster-days (`191,307,633` TPU v6e chip-hours) for `317,015.92M`
+  pages = **`603.5` TPU v6e chip-hours per 1M pages** (`0.46` pages/s/chip).
+  Multiplying by Google Cloud's published on-demand TPU v6e rate (`$2.70` per
+  chip-hour in `us-east1`/`us-east5`) gives **`~$1,630` per 1M pages**.
+- **`GC-LLM` filter only** (`anchors.lpv11` minus `anchors.oracle_then_lpv11`):
+  `7,971.15 - 1,666.28 = 6,304.87` cluster-days = **`477.3` TPU v6e chip-hours
+  per 1M pages** (`0.58` pages/s/chip), or **`~$1,289` per 1M pages** on
+  demand.
+- **`GC-Cascade`** (`anchors.v2`, fastText + 26M pooled transformer + 68M
+  ModernBERT + Rust Resiliparse): `5.99` TPU cluster-days (`0.45` TPU v6e
+  chip-hours per 1M pages, **`~$1.22` per 1M pages** on demand) plus `2.66`
+  CPU cluster-days (on 5,000 CPU cores), after labeling 90M–474M pages and
+  training the three classifiers.
+
+### Five-stage classifier cascade agreement and `AI.SCORE` calibration
+
+Atlantic-CC's classifier cascade routes each page through fastText (forwards at
+`>= 0.0048`), a 26M pooled transformer (accepts at `>= 0.8883`, rejects below
+`0.079`, sends the middle band onward), and a 68M ModernBERT model (accepts at
+`>= 0.4378`). Column labels such as `pooled_drop` and `fasttext_drop` match the
+upstream stage names stored in `pages.parquet`. Across the 13,183-page WARC
+sample ([`results/filter_qwen4_full_stage_agreement.csv`](./results/filter_qwen4_full_stage_agreement.csv)),
+Quail (`qwen4-35b-a3b-fp8`) reaches `84.9%` agreement (`95.5%` precision,
+`57.6%` recall, `0.719` F1, `0.9179` ROC-AUC):
+
+| Cascade stage | Cascade decision | Pages | Quail accepted | Agreement | Mean `AI.SCORE` | Mean `pooled_prob` | Mean `modernbert_prob` |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `pooled_accept` | accept | 2,599 | 2,087 | 80.3% | 0.802 | 0.971 | — |
+| `modernbert_accept` | accept | 1,823 | 460 | 25.2% | 0.269 | 0.619 | 0.760 |
+| `modernbert_drop` | reject | 2,370 | 80 | 96.6% | 0.046 | 0.236 | 0.163 |
+| `pooled_drop` | reject | 3,812 | 20 | 99.5% | 0.009 | 0.030 | — |
+| `fasttext_drop` | reject | 2,579 | 21 | 99.2% | 0.011 | — | — |
+
+`AI.SCORE` correlates strongly with `pooled_prob` (Spearman `0.7484`, Pearson
+`0.7610` across 10,604 fastText-forwarded pages) and with `modernbert_prob`
+(Spearman `0.4739`, Pearson `0.4646` across 4,193 middle-band pages). Lowering
+the cutoff to `AI.SCORE >= 0.05` raises agreement to `86.8%` (`0.783` F1). On
+the 2,000-page extraction run
+([`results/curate_qwen4_analysis.json`](./results/curate_qwen4_analysis.json)),
+`AI.MAP` produces 409 non-empty Markdown outputs (median 471 words) with
+`91.2%` token precision and `0.779` token F1 against Resiliparse plain text.
+
+### Dataset construction and rejected pages
+
+The published [`commoncrawl/atlantic-cc-v1.0`](https://huggingface.co/datasets/commoncrawl/atlantic-cc-v1.0)
+release stores only pages accepted by the classifier cascade and remaining
+after global deduplication (which removes roughly 84% of accepted pages).
+Comparing a raw WARC archive directly against the deduplicated release would
+mislabel deduplicated accepted pages as filter rejections.
+
+`download_data.py` avoids deduplication confounding by downloading one complete
+Common Crawl WARC file over HTTPS from `https://data.commoncrawl.org` and
+joining every HTML response by `WARC-Record-ID` against pre-deduplication
+production cascade scores (`survivors.parquet`, IDs and probabilities only)
+pinned in [`marin-community/atlantic-cc`](https://github.com/marin-community/atlantic-cc)
+at commit `5df9bcc48e`. Two pinned fixtures are supported via `--fixtures`:
+`f1` (default: one `CC-MAIN-2014-23` WARC, 222 MB, 13,183 HTML pages, 33.5%
+cascade accept rate) and `f3` (optional: one `CC-MAIN-2026-12` WARC, 845 MB,
+~18,463 HTML pages). `run.py` draws a deterministic proportionally stratified
+sample (seed 42) across all five cascade stages whenever `--limit N` is set.
+
+### Repository files
+
+```text
+atlantic-cc-curation/
+├── README.md                   # Overview, examples, agent prompt, benchmarks, and details
+├── pyproject.toml              # Python 3.12 dependencies
+├── download_data.py            # Fetches Common Crawl WARC + cascade score IDs into data/
+├── analyze_results.py          # Computes agreement, correlation, extraction, and $/1M stats
+├── run.py                      # Modal GPU app (`modal run run.py`) + `--explain-only` check
+├── queries/
+│   ├── curate_pages.sql        # One-query AI.IF filter + AI.MAP Markdown extraction
+│   ├── curate_prefiltered.sql  # Stage-0 SQL prefilter + AI.IF + AI.MAP extraction
+│   ├── filter_and_score.sql    # AI.IF filter + AI.SCORE calibration query
+│   └── filter_prefiltered.sql  # Stage-0 SQL prefilter + AI.IF + AI.SCORE calibration
+└── results/                    # Committed aggregate JSON/CSV/plan summaries (no raw pages)
+```
 
 ## Licensing and attribution
 
