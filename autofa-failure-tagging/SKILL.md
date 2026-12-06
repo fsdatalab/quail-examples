@@ -39,9 +39,11 @@ NVIDIA AutoFA:
 
 ## Phase 1: Build two views once (0 GPU tokens)
 
-Keep outcome-aware views and leak-free behavior views strictly separate:
+Build outcome-aware views and leak-free behavior views strictly apart:
 
 1. `failed_traces` (`queries/failed_traces_view.sql`): `WHERE reward <= 0`,
+   fills an 8,000-character budget per run in priority order (grader evidence,
+   reasoning end, start, and middle, submitted code, trimmed problem), and
    includes AutoFA-matched evaluator metadata (`error_code`, `error_message`,
    `error`, `output`, `expected`; omits hidden test inputs and raw tracebacks).
    Use for **top-down classification**, **preflight gaming**, and **Round 1
@@ -60,6 +62,8 @@ Run `queries/tag_failures.sql` (`modal run run.py`):
 - Gate abstention (`no_supported_failure`) explicitly with `AI.IF` checks on
   hidden-test mismatches where no concrete defect is visible without the hidden
   test input.
+- Compare the submitted code with the reasoning (`AI.IF` `code_mismatch`) and
+  send code slips in the reasoning group to `RSN-OTH`.
 - Extract verbatim evidence (`AI.EXTRACT` / `AI.EXTRACT_SPAN`) and screen for
   reward hacking (`AI.IF`) in the same query.
 
@@ -92,7 +96,7 @@ Read `outputs/detector_summary.csv`:
   uncovered failures (`failed = TRUE AND NOT any_det`) with
   `python run.py --inspect ...`.
 - **Refine** rubrics to exclude false-positive patterns, add detectors for
-  newly spotted residual mechanisms, and re-score on the panel until every kept
+  newly spotted residual mechanisms, and re-score on the panel until every remaining
   detector achieves high precision (`>= 80%` on the 50/50 panel, lift `>= 1.6x`).
 
 ### Round 4 — Full-population validation (100% of passing + failing rollouts)
