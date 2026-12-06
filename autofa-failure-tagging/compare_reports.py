@@ -98,8 +98,20 @@ def _fault_bucket(code: str) -> str:
     return side
 
 
+TUNING_IDS_PATH = Path(__file__).resolve().parent / "tuning_ids.json"
+
+
 def compare_labels(quail_rows: list[dict], reference_rows: list[dict]) -> dict:
-    """Compute agreement metrics between Quail labels and AutoFA report labels."""
+    """Compute agreement metrics between Quail labels and AutoFA report labels.
+
+    `held_out` covers the rollouts outside `tuning_ids.json`, the 100 rollouts
+    used to tune the prompts in `queries/tag_failures.sql`.
+    """
+    tuning_ids = (
+        set(json.loads(TUNING_IDS_PATH.read_text(encoding="utf-8")))
+        if TUNING_IDS_PATH.exists()
+        else set()
+    )
     ref_by_id = {row["id"]: row for row in reference_rows}
     matched = []
     for row in quail_rows:
@@ -145,6 +157,7 @@ def compare_labels(quail_rows: list[dict], reference_rows: list[dict]) -> dict:
             ).most_common(8),
         }
 
+    held_out = [(q, r) for q, r in matched if q["id"] not in tuning_ids]
     by_model: dict[str, list[tuple[dict, dict]]] = collections.defaultdict(list)
     confusions: collections.Counter[tuple[str, str]] = collections.Counter()
     for q, r in matched:
@@ -155,6 +168,7 @@ def compare_labels(quail_rows: list[dict], reference_rows: list[dict]) -> dict:
     return {
         "matched_rollouts": len(matched),
         "overall": _summarize(matched),
+        "held_out": _summarize(held_out) if held_out else None,
         "by_model": {k: _summarize(v) for k, v in sorted(by_model.items())},
         "top_disagreements": [
             {"autofa_code": a, "quail_code": q, "count": c}
