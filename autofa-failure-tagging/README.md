@@ -1,45 +1,59 @@
-# Label why AI evaluation runs fail, with one SQL query
+# Replicating NVIDIA AutoFA Failure Analysis in Quail SQL
 
-You evaluated an AI model, many runs failed, and you want the cause of each
-failure without reading each failed run yourself. Quail labels the cause of
-every failed run with one SQL query on one GPU: in the demo, 581 failed runs
-in 4.5 minutes on one H100, for $0.29, each with a supporting quote.
+NVIDIA released [AutoFA](https://github.com/NVIDIA/AutoFA)
+([blog](https://huggingface.co/blog/nvidia/autofa)) to explain why AI models
+fail evaluation runs. A run is one attempt by an AI model at one benchmark
+problem, and a run can fail for reasons outside the model's control, such as a
+grader (the program that checks the answer) rejecting a valid answer. AutoFA
+labels each failed run with one of 53 causes from a fixed list, such as
+`GRD-EQV` for a grader that rejected a valid answer, and quotes the passage of
+the run that shows the cause. AutoFA asks OpenAI's `gpt-6.1-sol` through Codex,
+a coding agent that reads the whole run in windows of up to 512,000
+characters, in two passes. AutoFA's reports for its 581 failed LiveCodeBench
+runs record 197.2 million input tokens and 1.68 million output tokens, about
+339,000 input tokens per failed run. At OpenAI's published `gpt-6.1-sol`
+prices, AutoFA's labeling costs **$36.50 to $411.19** for the 581 runs ($0.063
+to $0.71 per failed run), depending on how many input tokens hit OpenAI's
+prompt cache. AutoFA's reports record no labeling time.
 
-An AI model, such as GLM, writes a program for each problem in LiveCodeBench,
-a benchmark of programming contest problems, and each attempt is a run. An
-automatic grader runs tests that compare the program's output to an expected
-output, and each run produces a trace: a log of the model's reasoning, its
-program, and the grader's test results. Failed runs need a cause, and the
-cause is not always the model's fault.
+The demo in `autofa-failure-tagging/` tests whether
+[Quail](https://github.com/fsdatalab/quail) (a SQL engine running open-weight
+LLMs on GPUs) can run AutoFA's labeling as one SQL query for much less. Quail
+labels all 581 failed runs with `qwen4-35b-a3b-fp8` on one NVIDIA H100 GPU
+(`$3.95` per hour on [Modal](https://modal.com)) in **100.8 seconds for
+$0.11**, **330x cheaper** than AutoFA's lowest cost, and reads 44x fewer
+tokens per failed run. Quail picks the same cause as AutoFA for **50.9%** of
+failed runs and blames the same party (the AI model, the problem or grader,
+the test harness, or nobody) for **73.5%**. Quail reads less because each
+LiveCodeBench run is a single turn, so a fixed budget of 8,000 characters per
+failed run holds what decides the cause: the grader's test results, the
+model's reasoning, the submitted code, and the problem. ML engineers can
+point the same query at a table of their own failed runs and edit the
+plain-English causes without training a model.
 
-[Quail](https://github.com/fsdatalab/quail) is a SQL engine whose AI
-functions, such as `AI.CLASSIFY`, ask a language model about each row of a
-table. The demo stores one trace per row, and one query asks Quail's
-language model (Qwen4 by default) for the cause of each failure. Quail
-schedules the questions for all rows together on the GPU, so you write one
-query instead of a loop of model calls per run.
+## Example input and Quail output
 
-## What AutoFA is, and why we compare against it
+LiveCodeBench is a benchmark of programming contest problems. For each
+problem, an AI model writes a program, and a grader runs the program on tests
+and compares its output with the expected output, character for character.
+Each row of the `failed_traces` view holds one failed run in 8,000
+characters, filled in priority order: the grader's test results first, then
+the model's reasoning (its end, where the model settles on an approach or
+loops, then its start, then its middle), then the submitted code, then the
+problem statement, trimmed to its opening, its sample tests, and any sentence
+saying that any valid answer is accepted. Quail evaluates `AI.CLASSIFY` (a SQL
+function asking an LLM to pick one option from a list) on the row to pick the
+cause, `AI.IF` (a SQL function asking an LLM a yes-or-no question) to check
+whether the code does what the reasoning concluded, and `AI.EXTRACT` (a SQL
+function asking an LLM to copy a passage out of text) to quote the evidence.
 
-[NVIDIA AutoFA](https://github.com/NVIDIA/AutoFA)
-([blog](https://huggingface.co/blog/nvidia/autofa)) is a tool that sorts
-failed runs into a fixed list of 53 causes. AutoFA names each cause with a
-short code, such as `GRD-EQV` for a grader that rejected a valid answer.
-AutoFA also ships 4,086 LiveCodeBench runs from three AI models, 581 of them
-failed, with a cause for each failed run from a large coding agent (Codex,
-`gpt-6.1-sol`). The demo uses AutoFA's list of causes, and AutoFA's causes
-serve as an answer key: the results below count how often Quail picks the
-same cause as AutoFA.
-
-## One failed run
+### Failed run `inkling:76:0`: the grader rejects a valid answer
 
 The inkling-small model wrote a program for a problem that asks for pairs of
 vertices to remove from a tree. The problem says "If there are multiple
-solutions, you may print any of them." The program printed the pair `1 4`,
-the expected output holds the same pair in the other order, `4 1`, and the
-grader failed the run because the text differed.
-
-Quail reads the trace, which ends with the grader's test results:
+solutions, you may print any of them." The program printed the pair `1 4`, and
+the grader's test results show an expected output with the same pair in the
+other order:
 
 ```text
 Unit tests passed: 0 / 1
@@ -50,8 +64,7 @@ Expected stdout: 4 1
 2 3
 ```
 
-Quail returns the cause and the evidence, the passage of the trace that
-shows the cause:
+Quail returns the cause and a quote from the run:
 
 ```text
 cause:    the grader rejected a valid answer (GRD-EQV)
@@ -59,13 +72,44 @@ evidence: "Wrong answer at output_line_idx=0: 1 4 != 4 1"
 ```
 
 The grader accepted only one of several valid answers, so the failure is the
-grader's fault, not the model's. AutoFA gives the run the same cause.
+grader's fault, not the model's, and AutoFA gives the run the same cause. An
+ML engineer reading the label fixes the grader instead of debugging the model.
+
+### Failed run `glm:401:0`: the code drops what the reasoning concluded
+
+The GLM model reasoned that the answer is the base count plus the best gain
+over all values and windows, starting from a gain of 0, and checked the
+examples by hand. The submitted code sets `best_gain = 0` but then compares
+and returns `best`, a name it never sets, and the grader reports a crash:
+
+```text
+Unit tests passed: 0 / 1
+Error message: Runtime Error
+Exception / error detail: UnboundLocalError("cannot access local variable 'best' where it is not associated with a value")
+```
+
+Quail's `AI.IF` answers `TRUE` to "Does the code fail to implement the
+conclusion of the reasoning?", and Quail returns:
+
+```text
+cause:    a reasoning failure outside the other reasoning causes (RSN-OTH)
+evidence: "if mx > best:"
+```
+
+The algorithm in the reasoning is right, and only the code slipped, so the fix
+is a code review step rather than a better algorithm. AutoFA gives the run the
+same cause, with the explanation that `best_gain = 0` replaces the needed
+`best = 0`.
 
 ## Quick start
 
+Install and authenticate [Modal](https://modal.com) (a cloud service running
+Python functions on GPUs), then label 15 failed runs or all 581 with
+`qwen4-35b-a3b-fp8` on one NVIDIA H100 SXM GPU:
+
 ```bash
 uv pip install modal
-modal setup                   # log in to Modal, which runs the GPU
+modal setup
 
 cd autofa-failure-tagging
 modal run run.py --limit 15   # 15 failed runs, 5 per AI model
@@ -73,94 +117,98 @@ modal run run.py              # all 581 failed runs
 ```
 
 `modal run run.py` downloads AutoFA's runs and causes, runs
-[`queries/tag_failures.sql`](./queries/tag_failures.sql) on one H100, and
-writes three main files into `outputs/`:
+[`queries/tag_failures.sql`](./queries/tag_failures.sql), and writes
+`labels.csv` (one cause and quote per failed run), `breakdown_by_model.csv`
+(causes per AI model), and `comparison_vs_autofa.json` (agreement with AutoFA)
+into `outputs/`. To read a failed run on your own machine without a GPU, run
+`python download_data.py`, then `python run.py --inspect inkling:76:0`; a run
+ID names the AI model, the problem, and the attempt number.
 
-- `labels.csv` has one row per failed run, with its cause and evidence.
-- `breakdown_by_model.csv` counts the causes for each AI model.
-- `comparison_vs_autofa.json` measures agreement with AutoFA's causes.
+## Cost for 581 failed runs: Quail vs AutoFA
 
-To read a trace on your own machine without a GPU, run
-`python download_data.py`, then `python run.py --inspect inkling:76:0`. A run
-ID such as `inkling:76:0` names the AI model, the problem, and the attempt
-number.
+Quail measurements run on one Modal H100 SXM GPU (`$3.9492` per hour) with
+`qwen4-35b-a3b-fp8` and `fsdatalab/quail` `main` at `d2e33619`
+([`results/metrics.json`](./results/metrics.json)). AutoFA figures come from
+the `judge_attempts` field of AutoFA's reports
+(`eval_data/example_reports/*.html` at commit `06590648`), priced at OpenAI's
+published [`gpt-6.1-sol` rates](https://developers.openai.com/api/docs/models/gpt-6.1-sol)
+($2.00 per million input tokens, $0.10 per million cached input tokens, and
+$10.00 per million output tokens).
 
-## Results
+| System | Hardware or service | Tokens per failed run | Time | Cost for 581 runs | Cost per failed run | Same cause as AutoFA | Same fault category as AutoFA |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Quail (`tag_failures.sql`)** | 1x H100 SXM ($3.95/hr) | 7,694 | 100.8 s | **$0.11** | $0.00019 | 50.9% (49.1% held out) | 73.5% (72.6% held out) |
+| AutoFA (agentic Codex, `gpt-6.1-sol`) | OpenAI API | 339,422 | not recorded | $36.50–$411.19 | $0.063–$0.71 | Reference | Reference |
 
-| Failed runs labeled | Time | Cost | Same cause as AutoFA | Same fault category as AutoFA |
-| ---: | ---: | ---: | ---: | ---: |
-| 581 | 267.4 s | $0.29 | 49.4% | 72.8% |
+Column definitions:
+- **System**: the labeling pipeline being compared.
+- **Hardware or service**: where the language model runs, with the hourly GPU
+  price used for Quail's cost.
+- **Tokens per failed run**: for Quail, fresh tokens (tokens the GPU reads
+  without reusing KV, the language model's cached attention state); for
+  AutoFA, input tokens sent to OpenAI, cached or not.
+- **Time**: query time, without the 59.4 s Quail takes to load its language
+  model. AutoFA's reports record no labeling time.
+- **Cost for 581 runs**: for Quail, query time in hours times the hourly GPU
+  price; for AutoFA, the low end bills every input token at the cached rate
+  and the high end bills none at the cached rate.
+- **Same cause as AutoFA**: share of failed runs where Quail picks the same one
+  of 54 causes as AutoFA: the 53 causes, plus `no_supported_failure` when no
+  cause has evidence in the run.
+- **Same fault category as AutoFA**: share of failed runs where Quail and
+  AutoFA blame the same party.
 
-- **Failed runs labeled** counts the failed runs that the query labeled.
-- **Time** is the query time on one H100 GPU, without the 63 s that Quail
-  takes to load its language model.
-- **Cost** is the time in hours times the H100 price of $3.9492 per hour.
-- **Same cause as AutoFA** is the share of failed runs where Quail picks the
-  same one of 54 causes as AutoFA: the 53 causes, plus
-  `no_supported_failure` when no cause has evidence in the trace.
-- **Same fault category as AutoFA** is the share of failed runs where Quail
-  and AutoFA blame the same party: the AI model, the problem or grader, the
-  test harness (the code that runs the program), or nobody.
-
-Quail's prompts, the questions in the query, were tuned on 100 of the 581
-failed runs. Quail picks the same cause as AutoFA on 47.6% of the other 481
-failed runs, and the same fault category on 71.9%.
-
-The causes show a different weak point for each AI model. GLM fails mostly
-by stalling: in 144 of its 264 failed runs, it ran out of output tokens while
-repeating checks and code drafts it had already written. The other two
-models, inkling-small and Nemotron Super, fail mostly from reasoning bugs
-that reach the program, in 93 of 160 and 108 of 157 failed runs.
-
-## Choosing Quail's language model
-
-Quail uses Qwen4 (`qwen4-35b-a3b-fp8`) by default. The option
-`--model qwen3.8-27b-fp8` switches to Qwen3.8, which takes twice as long and
-picks the same cause as AutoFA more often:
-
-| Language model | Time | Cost | Same cause as AutoFA | Same fault category as AutoFA |
-| --- | ---: | ---: | ---: | ---: |
-| `qwen4-35b-a3b-fp8` (default) | 267.4 s | $0.29 | 49.4% | 72.8% |
-| `qwen3.8-27b-fp8` | 524.9 s | $0.58 | 56.8% | 77.1% |
-
-Both rows use the prompts in `queries/tag_failures.sql`, which were tuned for
-Qwen4. Qwen3.8 reached 60.2% same cause and 80.2% same fault category with
-earlier prompts. [`DETAILS.md`](./DETAILS.md#language-model-comparison-qwen4-and-qwen38)
-gives the full comparison.
+Quail's prompts were tuned on 100 of the 581 failed runs, and the held-out
+numbers cover the other 481. AutoFA's causes are themselves LLM labels, so
+agreement measures how often two labelers match, not accuracy. AutoFA's coding
+agent reads every token of a run, which matters for long multi-turn agent
+runs; Quail's 330x lower cost comes from reading only the 8,000 characters
+that decide a single-turn failure. [`DETAILS.md`](./DETAILS.md#character-budgets-on-the-tuning-runs)
+compares budgets of 8,000, 15,000, and 30,000 characters.
 
 ## How the query works
 
-The query asks Quail's language model several questions about each failed
-run. A first `AI.CLASSIFY` picks a group of causes, such as reasoning bugs,
+`queries/failed_traces_view.sql` fills the 8,000-character budget into one
+`trace_text` column in plain SQL, with no GPU work. `queries/tag_failures.sql`
+then asks every question about `trace_text`:
+
+```sql
+WITH stage1 AS (
+    SELECT t.*, AI.CLASSIFY(t.trace_text, [<6 groups of causes>]) AS failure_group
+    FROM failed_traces t
+)
+SELECT s.id,
+       CASE WHEN s.failure_group = 'reasoning'
+                 AND AI.IF(PROMPT('<does the code fail to implement the reasoning?> {0}', s.trace_text))
+            THEN 'RSN-OTH'
+            WHEN s.failure_group = 'reasoning'
+            THEN AI.CLASSIFY(s.trace_text, [<6 reasoning causes>])
+            ...
+       END AS failure_mode,
+       AI.EXTRACT(s.trace_text, {'evidence': '<question>'})['evidence'] AS evidence
+FROM stage1 s;
+```
+
+A first `AI.CLASSIFY` picks a group of causes, such as reasoning bugs,
 stalling, or grader faults, and a second `AI.CLASSIFY` picks one cause within
-the group. `AI.IF` yes/no questions decide when no cause has enough evidence,
-and `AI.EXTRACT` copies the evidence out of the trace. Quail holds the KV of
-each trace, the language model's cached attention state, on the GPU across
-all the questions, so the GPU reads each trace once instead of once per
-question.
+the group. `AI.IF` questions decide when no cause has enough evidence, and
+one `AI.IF` reads the submitted code against the reasoning: a run in the
+reasoning group whose code does not implement what the reasoning concluded
+gets `RSN-OTH`, the cause AutoFA uses for code slips. Quail holds the KV of
+each run on the GPU across all the questions, so the GPU reads each run once
+instead of once per question.
 
-## Label your own failed runs
-
-Quail needs one table row per failed run and two SQL files:
-
-1. [`queries/failed_traces_view.sql`](./queries/failed_traces_view.sql)
-   builds each trace from the problem, the model's reasoning, its final
-   answer, and the grader's results. Point the view at your own columns.
-2. [`queries/tag_failures.sql`](./queries/tag_failures.sql) lists the causes
-   and asks the questions. Edit the causes and prompts to fit your benchmark.
-
+To label your own failed runs, point `queries/failed_traces_view.sql` at your
+own columns and edit the causes and prompts in `queries/tag_failures.sql`.
 Quail runs the same SQL on any supported local GPU after
 `uv pip install quail-engine`; `run_pipeline` in [`run.py`](./run.py) shows
 the Python calls.
 
-## More
-
-- [`DETAILS.md`](./DETAILS.md) explains every cause code, gives agreement per
-  AI model, maps each AutoFA stage to Quail SQL, and covers detectors that
-  find new failure patterns across all 4,086 runs.
-- [`SKILL.md`](./SKILL.md) tells a coding agent, such as Claude Code, Codex,
-  or Cursor, how to run the analysis with Quail SQL.
-- [`results/`](./results) holds the outputs of the full query.
+See [`DETAILS.md`](./DETAILS.md) for the AutoFA cost derivation, what each AI
+function reads, the character budgets tried on the tuning runs, the
+mismatch check, every cause code, agreement per AI model, and detectors that find new failure patterns
+across all 4,086 runs. [`SKILL.md`](./SKILL.md) tells a coding agent, such as
+Claude Code, Codex, or Cursor, how to run the analysis with Quail SQL.
 
 ## Licensing and attribution
 
