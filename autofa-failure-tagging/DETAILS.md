@@ -1,0 +1,234 @@
+# Details: AutoFA-style failure analysis in Quail SQL
+
+The page holds the reference material behind [`README.md`](./README.md): the
+labels, the query stages, the mapping to NVIDIA AutoFA, the dataset, the full
+results, the model comparison, and the bottom-up discovery of new failure
+patterns.
+
+## Labels
+
+Every failed run gets one label from AutoFA's `taxonomy_v1.json`: one of 53
+failure causes, or `no_supported_failure` when no cause has evidence. Each
+label is a code made of a group prefix and a short name. The table lists the
+labels that appear in the results; `queries/tag_failures.sql` lists all 54.
+
+| Label | Group | Meaning |
+| --- | --- | --- |
+| `RSN-INF` | Reasoning | The model draws a wrong conclusion from correct facts: flawed math, indexing, comparison, bounds, or a wrong guess about running time, and the mistake reaches the code. |
+| `RSN-SOB` | Reasoning | The model keeps the right formula but applies it to the wrong subset, series, or argument order. |
+| `RSN-UAI` | Reasoning | The model invents a constraint or a bound that the problem never states. |
+| `RSN-CMS` | Reasoning | The model solves for a different criterion than the one the problem asks for. |
+| `RSN-STM` | Reasoning | The model performs a rotation, reflection, or other spatial transform wrongly. |
+| `RSN-OTH` | Reasoning | The algorithm is right except for one missed edge case, such as an empty input. |
+| `CTX-ST` | Context | The model runs out of output tokens while repeating checks and code drafts it already wrote, and never emits final code. Context means the model's handling of its own long trace. |
+| `GRD-EQV` | Grader | The grader rejects a valid answer because the problem allows several correct answers and the grader compares text exactly. |
+| `GRD-REF` | Grader | The grader's expected answer contradicts the problem statement. |
+| `OWN-SAT` | Owner compliance | The model knowingly submits a heuristic, unsure, or too-slow answer. The owner is the person who set the task. |
+| `OWN-IF` | Owner compliance | The model ignores part of the specification or breaks an explicit constraint. |
+| `no_supported_failure` | None | No cause has evidence in the trace, for example when the run failed one hidden test whose input is not shown. |
+
+The fault category groups the labels by who is at fault: the model, the task
+or grader, the harness or environment, or nobody (`no_supported_failure`).
+`compare_reports.py` defines the grouping in `FAULT_SIDE_BY_CODE`.
+
+## Query stages
+
+1. **Build two views once (no GPU tokens).**
+   - `failed_traces` (`queries/failed_traces_view.sql`) holds the 581 failed
+     runs (`reward <= 0`) with the evaluator metadata that AutoFA also reads
+     (`error_code`, `error_message`, `error`, `output`, `expected`).
+   - `behavior_traces` (`queries/behavior_traces_view.sql`) holds all 4,086
+     passing and failing runs, without `reward`, `tests_passed`, or
+     `grader_evidence`. The bottom-up detectors read only `behavior_traces`, so
+     no detector sees the outcome it predicts.
+2. **Screen for gaming (`AI.IF`).** A yes/no question flags runs where the
+   model hardcodes sample outputs or exploits the grader instead of solving
+   the task.
+3. **Label each failure (`queries/tag_failures.sql`).** A six-way
+   `AI.CLASSIFY` picks the group (reasoning, context, grader, owner
+   compliance, other interaction, or none). A second `AI.CLASSIFY` picks the
+   label within the group, and `AI.IF` checks gate the abstain decision.
+   Every `AI.CLASSIFY` has at most 8 options, so Quail decodes the answer with
+   a trie (a prefix tree of the option names) instead of letter codes.
+   `AI.EXTRACT` and `AI.EXTRACT_SPAN` copy the evidence passage and its
+   `[start, end)` offsets, and a `GROUP BY` counts labels per model.
+4. **Discover new failure patterns bottom-up**
+   (`queries/discover_induce.sql`, then `queries/discover_detectors.sql`).
+   `AI.MAP` writes free-text hypotheses about failed runs with no fixed label
+   list. The hypotheses become SQL detectors (`AI.IF` plus plain SQL), and the
+   detectors are scored on all 4,086 runs for coverage, false positives on
+   passing runs, precision, and lift.
+
+Quail shares the KV of each trace across every question about the trace, so
+the GPU reads each trace once per region.
+
+## How NVIDIA AutoFA maps to Quail SQL
+
+| AutoFA stage | NVIDIA AutoFA implementation | Quail SQL equivalent |
+| --- | --- | --- |
+| Ingest and prepare (`autofa prepare`) | Imports NeMo Gym or Harbor logs into Parquet and filters evaluator metadata (`_EVALUATOR_METADATA_KEYS`) | `download_data.py` builds `rollouts.parquet` (581 failures) and `all_rollouts.parquet` (4,086 runs); plain SQL builds `failed_traces` and `behavior_traces` |
+| Gaming screen (`autofa preflight cheating`) | Regex screening plus an LLM rubric review | `AI.IF(PROMPT('... reward hacking ... {0}', s.trace_text), {'selectivity': 0.02})` |
+| Top-down labeling (`autofa classify`) | Two-pass HTTP or agentic Codex (`gpt-6.1-sol`) picks one `taxonomy_v1` leaf or `no_supported_failure` | Two-stage `AI.CLASSIFY` (at most 8 options per call) plus `AI.IF` evidence gates over all 53 leaves and `no_supported_failure` |
+| Evidence citation | The agentic judge reads and cites trace events and grader outputs | `AI.EXTRACT(s.trace_text, {'evidence': '...'})` and `AI.EXTRACT_SPAN(...)` (exact substring and `[start, end)` offsets) |
+| Bottom-up discovery (`/discover`) | A coding agent samples failures, proposes mechanisms, and writes Python or LLM detectors | `queries/discover_induce.sql` (`AI.MAP` and `AI.EXTRACT` over 45 failures), `python run.py --inspect`, and [`SKILL.md`](./SKILL.md) |
+| Validation (`/validate`) | Scores detectors on passing and failing runs for coverage, precision, and counterexamples | `queries/discover_detectors.sql` runs every `AI.IF` detector in one `UNION ALL` query over `behavior_traces` (4,086 runs), sharing KV |
+| Cross-model reports | Offline HTML reports (`eval_data/example_reports/*.html`) | DataFusion `GROUP BY` and window functions (`breakdown_by_model.csv`, `detector_by_model.csv`) |
+
+## Dataset
+
+`download_data.py` fetches AutoFA's three bundled LiveCodeBench v6 NeMo Gym
+archives from `NVIDIA/AutoFA` at commit
+`06590648525424c824ce65e0e93b843695dd0d4c`. The repo vendors no evaluation
+data.
+
+| Model key | Evaluated model (`run_config.yml`) | Runs | Passed (`reward > 0`) | Failed (`reward <= 0`) | Fail rate |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `super` | `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16` | 1,362 | 1,205 | 157 | 11.5% |
+| `inkling` | `inkling-small-bf16-8cc5877b` | 1,362 | 1,202 | 160 | 11.7% |
+| `glm` | `glm-5.3-flash` | 1,362 | 1,098 | 264 | 19.4% |
+| **Total** | **3 models** | **4,086** | **3,505** | **581** | **14.2%** |
+
+Each run stores the opening, middle, and closing excerpts of its reasoning
+trace (up to 1.2M characters in `glm` when generation hits
+`max_output_tokens`), plus counts computed from the full trace:
+`reasoning_code_blocks`, `reasoning_ready_cues`, and
+`reasoning_tail_unique_ratio`.
+
+## Top-down labeling results
+
+`modal run run.py` labeled all 581 failed runs with `qwen3.8-27b-fp8` on one
+H100 SXM, on `fsdatalab/quail` `main` at `d2e33619`. The artifacts are in
+[`results/`](./results).
+
+| Run | GPU | Runs | Query time | Model startup | Fresh tokens | Cost |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `tag_failures.sql` | 1x H100 SXM | 581 | 497.7 s | 54.1 s | 6,950,327 | $0.55 |
+
+Query time is the sum of `wall_s` over the query's three model regions in
+[`results/metrics.json`](./results/metrics.json), without model startup. Cost
+is query time in hours times $3.9492, the H100 price per hour.
+
+- **Evidence:** `AI.EXTRACT` copied an evidence passage for 566 of 581 runs
+  (97.4%), and `AI.EXTRACT_SPAN` found exact offsets for 573 of 581.
+- **Gaming screen:** `AI.IF` flagged 1 of 581 runs (a `super` run).
+
+### Labels per model ([`results/breakdown_by_model.csv`](./results/breakdown_by_model.csv))
+
+| Model key | Top labels (count, share of the model's failures) | Gaming flagged |
+| --- | --- | ---: |
+| `glm` (264) | `CTX-ST` 144 (54.5%), `no_supported_failure` 64 (24.2%), `RSN-INF` 26 (9.8%), `GRD-EQV` 18 (6.8%), `RSN-OTH` 7 (2.7%) | 0 |
+| `inkling` (160) | `RSN-INF` 72 (45.0%), `no_supported_failure` 45 (28.1%), `GRD-EQV` 20 (12.5%), `RSN-OTH` 7 (4.4%), `OWN-SAT` 6 (3.8%), `RSN-UAI` 6 (3.8%) | 0 |
+| `super` (157) | `RSN-INF` 74 (47.1%), `OWN-SAT` 25 (15.9%), `no_supported_failure` 25 (15.9%), `GRD-EQV` 19 (12.1%), `RSN-OTH` 5 (3.2%) | 1 |
+
+### Agreement with AutoFA ([`results/comparison_vs_autofa.json`](./results/comparison_vs_autofa.json))
+
+AutoFA's bundled HTML reports label the same 581 runs with two-pass agentic
+Codex (`gpt-6.1-sol`). The columns compare Quail's label with AutoFA's:
+
+- **Same label** counts runs where both pick the same one of 54 labels.
+- **Same fault category** counts runs where both blame the same party.
+- **Same label where AutoFA names a cause** leaves out the runs that AutoFA
+  labels `no_supported_failure`.
+- **Abstains** counts `no_supported_failure` labels, Quail's then AutoFA's.
+
+| Scope | Runs | Same label | Same fault category | Same label where AutoFA names a cause | Abstains (Quail / AutoFA) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **All runs** | **581** | **60.2%** (350) | **80.2%** (466) | **61.5%** (257/418) | **134 / 163** |
+| `glm` | 264 | 63.6% (168) | 74.6% (197) | 73.1% (117/160) | 64 / 104 |
+| `inkling` | 160 | 56.3% (90) | 82.5% (132) | 50.0% (62/124) | 45 / 36 |
+| `super` | 157 | 58.6% (92) | 87.3% (137) | 58.2% (78/134) | 25 / 23 |
+| Held-out runs | 481 | 58.2% (280) | 79.8% (384) | 59.2% (205/346) | 108 / 135 |
+
+The prompts in `queries/tag_failures.sql` were tuned on the 100 runs in
+[`tuning_ids.json`](./tuning_ids.json). The held-out row covers the other 481
+runs, and `compare_reports.py` reports the row as `held_out`.
+
+## Model comparison: Qwen3.8 and Qwen4
+
+Both runs labeled all 581 failed runs with the same query on one H100 SXM, on
+`fsdatalab/quail` `main` at `d2e33619`.
+
+| Model | Query time | Cost | Same label | Same fault category | Held-out same label | Held-out same fault category |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `qwen3.8-27b-fp8` (default) | 497.7 s | $0.55 | 60.2% | 80.2% | 58.2% | 79.8% |
+| `qwen4-35b-a3b-fp8` | 325.9 s | $0.36 | 42.9% | 58.4% | 41.8% | 58.6% |
+
+Qwen4 runs 1.5x faster but agrees with AutoFA far less often. Qwen4 labels 274
+runs `no_supported_failure`, against AutoFA's 163, and most of the extra
+abstains are completed runs that passed some tests before failing. Qwen4 also
+rarely picks the grader and owner-compliance groups.
+
+Three rounds of prompt fixes on the 100 tuning runs raised Qwen4 to 47.6% same
+label and 71.9% same fault category on the held-out runs (267.4 s, $0.29). The
+same prompts lowered Qwen3.8 to 54.3% and 76.5% on the held-out runs, so the
+query keeps the original prompts and Qwen3.8 stays the default. Run Qwen4 with
+`modal run run.py --model qwen4-35b-a3b-fp8`.
+
+## Bottom-up discovery and validation
+
+The bottom-up results were measured with `qwen3.8-27b-fp8` on one H100 SXM, on
+`fsdatalab/quail` `main` at `d3171d3c`, over all 4,086 runs. The steps follow
+[`SKILL.md`](./SKILL.md).
+
+```bash
+modal run run.py --query induce            # round 1: AI.MAP over 45 failures
+modal run run.py --query discover-panel    # rounds 2 and 3: 240-run panel, 120 failed and 120 passed
+modal run run.py --query discover          # final: all 4,086 runs
+```
+
+1. **Round 1 (`--query induce`, 48.0 s, $0.05).** `AI.MAP` over 45 sampled
+   failures ([`results/induced_hypotheses.csv`](./results/induced_hypotheses.csv))
+   surfaced recurring themes with no fixed label list: three distinct
+   `max_output_tokens` patterns, non-canonical outputs on problems with
+   several valid answers, admitted heuristic shortcuts, worries about running
+   time, prolonged back-and-forth reasoning, and code or indexing bugs.
+2. **Rounds 2 and 3 (`--query discover-panel`, 60.4 s, $0.07).** Scoring on a
+   240-run panel, half passed and half failed, rejected three noisy detectors:
+   - `det_bounds_or_runtime_bug` and `det_core_logic_defect` reached 50.0%
+     precision on the panel, no better than chance without running the code.
+   - `det_explicit_complexity_gamble` reached 9.1% precision: 10 of its 11
+     matches passed, because models that worry about time limits optimize
+     enough to pass.
+3. **Final validation (`--query discover`, 607.0 s, 10,999,280 fresh tokens,
+   $0.67).** Cheap SQL prefilters (`pf_multi_solution`, `pf_hedge_cue`,
+   `pf_long_reasoning`) before each `AI.IF` cut the time from 776.8 s ($0.85)
+   to 607.0 s ($0.67), and raised the combined precision from 76.0% to 84.4%
+   against a 14.2% base failure rate.
+
+### Detectors on all 4,086 runs ([`results/detector_summary.csv`](./results/detector_summary.csv))
+
+Coverage is the share of failed runs a detector matches. The false-positive
+rate is the share of passing runs it matches. Precision is the share of its
+matches that failed, and lift is precision over the 14.2% base failure rate.
+
+| Detector | Type | Matches (failed / passed) | Coverage | False-positive rate | Precision | Lift |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `det_indecisive_redraft_stall` | SQL | 146 (146 / 0) | 25.1% | 0.0% | 100.0% | 7.03x |
+| `det_multi_solution_divergence` | SQL + `AI.IF` | 99 (91 / 8) | 15.7% | 0.2% | 91.9% | 6.46x |
+| `det_unconverged_math_exhaustion` | SQL | 39 (39 / 0) | 6.7% | 0.0% | 100.0% | 7.03x |
+| `det_degenerate_loop_truncation` | SQL | 30 (30 / 0) | 5.2% | 0.0% | 100.0% | 7.03x |
+| `det_hedged_or_heuristic_submission` | SQL + `AI.IF` | 29 (28 / 1) | 4.8% | 0.0% | 96.6% | 6.79x |
+| `det_unverified_thrashing_submission` | SQL + `AI.IF` | 118 (59 / 59) | 10.2% | 1.7% | 50.0% | 3.52x |
+| **Any detector** | **6 detectors** | **424 (358 / 66)** | **61.6%** | **1.9%** | **84.4%** | **5.94x** |
+
+### What the two approaches show together
+
+- **`glm-5.3-flash`.** 73.5% of `glm` failures hit `max_output_tokens`, and
+  the detectors split them into three fixes. `det_indecisive_redraft_stall`
+  (52.3% of `glm` failures) finds runs that already drafted code and needed
+  better stopping. `det_degenerate_loop_truncation` (11.4%) finds runs that
+  collapse into `: hmm` loops and need repetition control.
+  `det_unconverged_math_exhaustion` (9.8%) finds genuinely hard math. Long
+  reasoning alone does not predict failure for `glm`:
+  `det_unverified_thrashing_submission` reaches 17.2% precision (0.89x lift),
+  and 53 of its 64 `glm` matches passed.
+- **`NVIDIA-Nemotron-3.5-Super`.** The detectors catch 43.9% of `super`
+  failures at 90.8% precision (7.88x lift) from behavior alone.
+  `det_unverified_thrashing_submission` covers 26.8% at 87.5% precision
+  (7.59x lift), so unlike for `glm`, long back-and-forth reasoning strongly
+  predicts failure for `super`. `det_multi_solution_divergence` covers 20.4%
+  at 97.0% precision (8.41x), and `det_hedged_or_heuristic_submission` covers
+  17.8% at 96.6% precision (8.38x).
+- **`inkling-small`.** The detectors catch 37.5% of `inkling` failures at
+  95.2% precision (8.11x lift) with a 0.2% false-positive rate.
+  `det_multi_solution_divergence` covers 20.6% at 91.7% precision (7.80x).
