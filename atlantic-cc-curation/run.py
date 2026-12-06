@@ -220,6 +220,7 @@ def run_pipeline(
     pages = load_pages_table(parquet_path, limit=limit)
     query_files = {
         "curate": "curate_pages.sql",
+        "curate-hybrid": "curate_hybrid.sql",
         "filter": "filter_and_score.sql",
         "curate-prefiltered": "curate_prefiltered.sql",
         "filter-prefiltered": "filter_prefiltered.sql",
@@ -641,7 +642,7 @@ def _cli() -> None:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument(
         "--query",
-        choices=["curate", "filter", "curate-prefiltered", "filter-prefiltered"],
+        choices=["curate", "curate-hybrid", "filter", "curate-prefiltered", "filter-prefiltered"],
         default="curate",
     )
     parser.add_argument("--explain-only", action="store_true")

@@ -1,7 +1,8 @@
 system,model,hardware,pages,accepted_pages,wall_s,est_usd,pages_per_s_per_chip,chip_hours_per_1m,usd_per_1m_pages,agreement,precision,f1,roc_auc,extract_token_f1
-Quail filter + extract (curate_pages.sql),qwen4-35b-a3b-fp8,1x H100 SXM (.95/hr),2000,409,808.42,0.8868,2.474,112.28,443.4,0.85,0.9535,0.7222,,0.7786
-Quail filter + score (filter_and_score.sql),qwen4-35b-a3b-fp8,1x H100 SXM (.95/hr),13183,2668,705.51,0.7739,18.686,14.87,58.7,0.8486,0.9546,0.7185,0.9179,
-Quail SQL prefilter + filter + score (filter_prefiltered.sql),qwen4-35b-a3b-fp8,1x H100 SXM (.95/hr),13183,2509,474.16,0.5201,27.803,9.99,39.45,0.8444,0.9725,0.7041,0.8824,
-Atlantic-CC GC-LLM filter + extract (derived from planner_series.json),Fine-tuned Qwen3-8B,TPU v6e (.70/chip-hr),99996,20903,,,0.46,603.5,1629.5,1.0,1.0,1.0,,
+Quail hybrid SQL prefilter + AI.IF + Resiliparse extract (curate_hybrid.sql),qwen4-35b-a3b-fp8,1x H100 SXM (.95/hr),13183,2501,220.14,0.2415,59.885,4.64,18.32,0.8443,0.9736,0.7035,,1.0
+Quail SQL prefilter + AI.IF + AI.SCORE (filter_prefiltered.sql),qwen4-35b-a3b-fp8,1x H100 SXM (.95/hr),13183,2509,474.16,0.5201,27.803,9.99,39.45,0.8444,0.9725,0.7041,0.8824,
+Quail AI.IF + AI.SCORE (filter_and_score.sql),qwen4-35b-a3b-fp8,1x H100 SXM (.95/hr),13183,2668,705.51,0.7739,18.686,14.87,58.7,0.8486,0.9546,0.7185,0.9179,
+Quail AI.IF + AI.MAP LLM extract (curate_pages.sql),qwen4-35b-a3b-fp8,1x H100 SXM (.95/hr),2000,409,808.42,0.8868,2.474,112.28,443.4,0.85,0.9535,0.7222,,0.7786
+Atlantic-CC GC-LLM filter + LLM extract (derived from planner_series.json),Fine-tuned Qwen3-8B,TPU v6e (.70/chip-hr),99996,20903,,,0.46,603.5,1629.5,1.0,1.0,1.0,,
 Atlantic-CC GC-LLM filter only (derived from planner_series.json),Fine-tuned Qwen3-8B,TPU v6e (.70/chip-hr),99996,20903,,,0.58,477.3,1288.7,1.0,1.0,1.0,,
-"Atlantic-CC GC-Cascade (distilled, after training)",fastText + 26M Pooled + 68M ModernBERT,TPU v6e (.70/chip-hr) + CPU,99996,20985,,,612.6,0.45,1.22,0.946,0.87,0.871,,
+Atlantic-CC distilled pipeline (3 trained classifiers + rule-based extractor),fastText + 26M Pooled + 68M ModernBERT,TPU v6e (.70/chip-hr) + CPU,99996,20985,,,612.6,0.45,1.22,0.946,0.87,0.871,,
