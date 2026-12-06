@@ -1,0 +1,152 @@
+{
+  "overall_agreement": {
+    "n": 13183,
+    "tp": 2046,
+    "fp": 23,
+    "tn": 8738,
+    "fn": 2376,
+    "agreement": 0.818,
+    "precision": 0.9889,
+    "recall": 0.4627,
+    "f1": 0.6304,
+    "cohen_kappa": 0.5299,
+    "cascade_keep_rate": 0.3354,
+    "quail_keep_rate": 0.1569
+  },
+  "fasttext_survivors_agreement": {
+    "n": 10604,
+    "tp": 2046,
+    "fp": 22,
+    "tn": 6160,
+    "fn": 2376,
+    "agreement": 0.7739,
+    "precision": 0.9894,
+    "recall": 0.4627,
+    "f1": 0.6305,
+    "cohen_kappa": 0.4968,
+    "cascade_keep_rate": 0.417,
+    "quail_keep_rate": 0.195
+  },
+  "by_cascade_stage": [
+    {
+      "cascade_stage": "pooled_accept",
+      "cascade_decision": "keep",
+      "docs": 2599,
+      "quail_kept": 1783,
+      "quail_keep_rate": 0.686,
+      "agreement_with_cascade": 0.686,
+      "mean_quail_score": 0.6853,
+      "mean_pooled_prob": 0.9709,
+      "mean_modernbert_prob": null
+    },
+    {
+      "cascade_stage": "modernbert_accept",
+      "cascade_decision": "keep",
+      "docs": 1823,
+      "quail_kept": 263,
+      "quail_keep_rate": 0.1443,
+      "agreement_with_cascade": 0.1443,
+      "mean_quail_score": 0.1726,
+      "mean_pooled_prob": 0.6191,
+      "mean_modernbert_prob": 0.7595
+    },
+    {
+      "cascade_stage": "modernbert_drop",
+      "cascade_decision": "drop",
+      "docs": 2370,
+      "quail_kept": 21,
+      "quail_keep_rate": 0.0089,
+      "agreement_with_cascade": 0.9911,
+      "mean_quail_score": 0.0264,
+      "mean_pooled_prob": 0.2362,
+      "mean_modernbert_prob": 0.1629
+    },
+    {
+      "cascade_stage": "pooled_drop",
+      "cascade_decision": "drop",
+      "docs": 3812,
+      "quail_kept": 1,
+      "quail_keep_rate": 0.0003,
+      "agreement_with_cascade": 0.9997,
+      "mean_quail_score": 0.0073,
+      "mean_pooled_prob": 0.03,
+      "mean_modernbert_prob": null
+    },
+    {
+      "cascade_stage": "fasttext_drop",
+      "cascade_decision": "drop",
+      "docs": 2579,
+      "quail_kept": 1,
+      "quail_keep_rate": 0.0004,
+      "agreement_with_cascade": 0.9996,
+      "mean_quail_score": 0.0072,
+      "mean_pooled_prob": null,
+      "mean_modernbert_prob": null
+    }
+  ],
+  "score_calibration": {
+    "scored_docs": 13183,
+    "roc_auc_vs_cascade_kept": 0.9034,
+    "vs_modernbert_prob": {
+      "n": 4193,
+      "spearman_rho": 0.4671,
+      "pearson_r": 0.4358
+    },
+    "vs_pooled_prob": {
+      "n": 10604,
+      "spearman_rho": 0.7271,
+      "pearson_r": 0.7281
+    },
+    "best_threshold_f1": {
+      "threshold": 0.05,
+      "f1": 0.7825,
+      "agreement": 0.8732
+    },
+    "calibration_buckets": [
+      {
+        "quail_score_bucket": "[0.0, 0.1)",
+        "docs": 10292,
+        "cascade_keep_rate": 0.161,
+        "mean_modernbert_prob": 0.3592
+      },
+      {
+        "quail_score_bucket": "[0.1, 0.3)",
+        "docs": 523,
+        "cascade_keep_rate": 0.8509,
+        "mean_modernbert_prob": 0.685
+      },
+      {
+        "quail_score_bucket": "[0.3, 0.5)",
+        "docs": 271,
+        "cascade_keep_rate": 0.9225,
+        "mean_modernbert_prob": 0.7256
+      },
+      {
+        "quail_score_bucket": "[0.5, 0.7)",
+        "docs": 268,
+        "cascade_keep_rate": 0.9627,
+        "mean_modernbert_prob": 0.8072
+      },
+      {
+        "quail_score_bucket": "[0.7, 0.9)",
+        "docs": 352,
+        "cascade_keep_rate": 0.9773,
+        "mean_modernbert_prob": 0.8207
+      },
+      {
+        "quail_score_bucket": "[0.9, 1.0)",
+        "docs": 1477,
+        "cascade_keep_rate": 0.9939,
+        "mean_modernbert_prob": 0.8874
+      }
+    ]
+  },
+  "extraction_stats": null,
+  "cost_per_million": {
+    "input_rows": 13183,
+    "docs_per_sec": 9.725,
+    "sec_per_1k_docs": 102.83,
+    "gpu_hours_per_1m_docs": 28.56,
+    "usd_per_1m_docs": 112.8
+  }
+}

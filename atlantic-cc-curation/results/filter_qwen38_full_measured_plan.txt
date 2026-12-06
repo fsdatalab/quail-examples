@@ -1,0 +1,19 @@
+                                                           est. rows     rows   est. pass    pass         time   fresh tokens
+quail.ai_score                                                         13,183                            <1 ms      7,827,255
+  backend=quail
+  keep_kv=False
+  model=qwen3.8-27b-fp8
+  batching=token_based_admission
+  output=quail_score
+  aliases=['p']
+  expected_rows=13183.0
+  estimated_seconds=557.4002780159617
+  share_prefixes=True
+  AiFilter: p                                                 13,183   13,183                       1.36e+03 s     17,563,014
+    keeps every row and returns its answer as quail_keep
+    KV rewind=on
+    predicate 1                                               13,183   13,183        20%*   15.7%
+    Scan: p                                                   13,183   13,183                          3.33 ms
+      tokens=9,917,207, mean_document_tokens=752.3
+Pipeline on p: ai_filter:p -> ai-score:0 (each document runs every operator with its KV resident)
+* no selectivity was given; the planner assumes 20%
