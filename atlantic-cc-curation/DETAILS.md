@@ -155,7 +155,9 @@ atlantic-cc-curation/
 ├── analyze_results.py        # Computes agreement, correlation, extraction, and $/1M stats
 ├── run.py                    # Modal GPU app (`modal run run.py`) + `--explain-only` check
 ├── queries/
-│   ├── curate_pages.sql      # One-query AI.IF filter + AI.MAP Markdown extraction
-│   └── filter_and_score.sql  # AI.IF filter + AI.SCORE calibration query
-└── results/                  # Committed aggregate JSON/CSV/plan summaries (no raw pages)
+│   ├── curate_pages.sql        # One-query AI.IF filter + AI.MAP Markdown extraction
+│   ├── curate_prefiltered.sql  # Stage-0 SQL prefilter + AI.IF + AI.MAP extraction
+│   ├── filter_and_score.sql    # AI.IF filter + AI.SCORE calibration query
+│   └── filter_prefiltered.sql  # Stage-0 SQL prefilter + AI.IF + AI.SCORE calibration
+└── results/                    # Committed aggregate JSON/CSV/plan summaries (no raw pages)
 ```

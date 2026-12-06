@@ -1,0 +1,33 @@
+DataFusion:
+UnionExec
+  ProjectionExec: expr=[doc_id@0 as doc_id, fixture@1 as fixture, crawl@2 as crawl, url@3 as url, cascade_kept@4 as cascade_kept, cascade_stage@5 as cascade_stage, fasttext_score@6 as fasttext_score, pooled_prob@7 as pooled_prob, modernbert_prob@8 as modernbert_prob, plain_text_chars@9 as plain_text_chars, CAST(false AS Boolean) as quail_keep, CAST(0 AS Float64) as quail_score]
+    FilterExec: plain_text_chars@9 < 250 OR CAST(regexp_count(plain_text@10, [^\x00-\x7F]) AS Float64) > 0.15 * CAST(character_length(plain_text@10) AS Float64) OR regexp_count(left(plain_text@10, 3000), (?i)\b(the|and|of|to|in|is|for|with|that|this|are|was|from|have|be|not|by|as|on|you|it|an|or|at)\b) < 5 OR CAST(regexp_count(left(plain_text@10, 3000), (?i)\b(the|and|of|to|in|is|for|with|that|this|are|was|from|have|be|not|by|as|on|you|it|an|or|at)\b) AS Float64) < 0.06 * CAST(greatest(regexp_count(left(plain_text@10, 3000), \S+), 1) AS Float64) OR regexp_count(left(plain_text@10, 3000), (?i)\b(der|die|das|und|ist|nicht|ein|eine|les|des|une|dans|pour|avec|est|que|los|las|por|para|con|una|del|che|non|per|della|een|het|van|voor|met|nie|jest|przez|который|это|для)\b) > regexp_count(left(plain_text@10, 3000), (?i)\b(the|and|of|to|in|is|for|with|that|this|are|was|from|have|be|not|by|as|on|you|it|an|or|at)\b) OR regexp_count(plain_text@10, [a-z]{3,}[.!?](\s|$)) < 3 OR plain_text_chars@9 < 3000 AND regexp_count(plain_text@10, (?i)(add to cart|add to bag|add to wishlist|shopping cart|buy now|out of stock|in stock|free shipping|checkout|price:\s*[\$£€])) > 0 OR plain_text_chars@9 < 2000 AND regexp_count(plain_text@10, (?i)(404 not found|page not found|access denied|403 forbidden|enable javascript|forgot your password|password recovery|sign in to continue|log in to your account|create an account|domain is for sale|your shopping cart is empty)) > 0 OR regexp_count(url@3, (?i)(/login|/signin|/sign-in|/signup|/register|/forgot|/password|/cart|/checkout|/basket|/wishlist|/search\?|/wp-login|/account|forgotlogin|shoppingcart|/gallery/|/calendar)) != 0, projection=[doc_id@0, fixture@1, crawl@2, url@3, cascade_kept@4, cascade_stage@5, fasttext_score@6, pooled_prob@7, modernbert_prob@8, plain_text_chars@9]
+      RepartitionExec: partitioning=RoundRobinBatch(17), input_partitions=1
+        DataSourceExec: partitions=1, partition_sizes=[1]
+  CooperativeExec
+    ModelRegionExec: calls=[ai_score, ai_filter], tables=[pages@f]
+      CoalescePartitionsExec
+        FilterExec: plain_text_chars@9 >= 250 AND CAST(regexp_count(plain_text@10, [^\x00-\x7F]) AS Float64) <= 0.15 * CAST(character_length(plain_text@10) AS Float64) AND regexp_count(left(plain_text@10, 3000), (?i)\b(the|and|of|to|in|is|for|with|that|this|are|was|from|have|be|not|by|as|on|you|it|an|or|at)\b) >= 5 AND CAST(regexp_count(left(plain_text@10, 3000), (?i)\b(the|and|of|to|in|is|for|with|that|this|are|was|from|have|be|not|by|as|on|you|it|an|or|at)\b) AS Float64) >= 0.06 * CAST(greatest(regexp_count(left(plain_text@10, 3000), \S+), 1) AS Float64) AND regexp_count(left(plain_text@10, 3000), (?i)\b(der|die|das|und|ist|nicht|ein|eine|les|des|une|dans|pour|avec|est|que|los|las|por|para|con|una|del|che|non|per|della|een|het|van|voor|met|nie|jest|przez|который|это|для)\b) <= regexp_count(left(plain_text@10, 3000), (?i)\b(the|and|of|to|in|is|for|with|that|this|are|was|from|have|be|not|by|as|on|you|it|an|or|at)\b) AND regexp_count(plain_text@10, [a-z]{3,}[.!?](\s|$)) >= 3 AND (plain_text_chars@9 >= 3000 OR regexp_count(plain_text@10, (?i)(add to cart|add to bag|add to wishlist|shopping cart|buy now|out of stock|in stock|free shipping|checkout|price:\s*[\$£€])) <= 0) AND (plain_text_chars@9 >= 2000 OR regexp_count(plain_text@10, (?i)(404 not found|page not found|access denied|403 forbidden|enable javascript|forgot your password|password recovery|sign in to continue|log in to your account|create an account|domain is for sale|your shopping cart is empty)) <= 0) AND regexp_count(url@3, (?i)(/login|/signin|/sign-in|/signup|/register|/forgot|/password|/cart|/checkout|/basket|/wishlist|/search\?|/wp-login|/account|forgotlogin|shoppingcart|/gallery/|/calendar)) = 0
+          RepartitionExec: partitioning=RoundRobinBatch(17), input_partitions=1
+            DataSourceExec: partitions=1, partition_sizes=[1]
+
+model region:
+                                                           est. rows    rows   est. pass    pass      time   fresh tokens
+quail.ai_score                                                         6,734                         <1 ms      4,078,370
+  backend=quail
+  keep_kv=False
+  model=qwen4-35b-a3b-fp8
+  batching=token_based_admission
+  output=quail_score
+  aliases=['f']
+  expected_rows=6734.0
+  estimated_seconds=35.849406694623056
+  share_prefixes=True
+  AiFilter: f                                                  6,734   6,734                         474 s     10,566,574
+    keeps every row and returns its answer as quail_keep
+    KV rewind=on
+    predicate 1                                                6,734   6,734        20%*   37.3%
+    Scan: f                                                    6,734   6,734                       2.34 ms
+      tokens=6,578,225, mean_document_tokens=976.9
+Pipeline on f: ai_filter:f -> ai-score:0 (each document runs every operator with its KV resident)
+* no selectivity was given; the planner assumes 20%

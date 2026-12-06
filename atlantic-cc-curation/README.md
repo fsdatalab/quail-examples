@@ -1,33 +1,41 @@
-# Replicating Atlantic-CC Web Curation in Quail SQL
+# Running Atlantic-CC Web Curation in Quail SQL
 
-Stanford and the Marin community released
-[Atlantic-CC](https://arxiv.org/abs/2612.02061) in December 2026 to curate
-pretraining data (text used to train a language model from scratch) from
-[Common Crawl](https://commoncrawl.org) (a public archive of crawled web
-pages). Atlantic-CC replaces brittle rule-based web scrapers with a large
-language model (LLM) following plain-English filtering and Markdown-extraction
-instructions. Atlantic-CC's own LLM pipeline (`GC-LLM`, a fine-tuned Qwen3-8B
-model on Google Cloud TPU v6e) runs at 0.46 pages per second per chip, costing
-roughly **$1,630 per million pages** on demand (`$2.70` per TPU v6e chip-hour)
-after fine-tuning on 84,389 teacher pages. High LLM cost forced the Atlantic-CC
-authors to label 474 million pages and train a three-stage **classifier
-cascade** (fastText, a 26M-parameter transformer, and a 68M-parameter
-ModernBERT model) to curate the full web.
+Building open pretraining data (text used to train a language model from
+scratch) is critical work for the open-source AI community. Stanford and the
+Marin community advanced the field in December 2026 with
+[Atlantic-CC](https://arxiv.org/abs/2612.02061), a 17.1-trillion-token dataset
+curated from [Common Crawl](https://commoncrawl.org) (a public archive of
+crawled web pages) using a large language model (LLM) and plain-English
+filtering and Markdown-extraction instructions. Running Atlantic-CC's LLM
+pipeline (`GC-LLM`, a fine-tuned Qwen3-8B model on Google Cloud TPU v6e)
+reaches 0.46 pages per second per chip, so the authors trained a three-stage
+**classifier cascade** (fastText, a 26M-parameter transformer, and a
+68M-parameter ModernBERT model) to scale across the full web. The Atlantic-CC
+paper reports compute in FLOPs and TPU days rather than dollars; multiplying
+the authors' published throughput (`603.5` TPU v6e chip-hours per million pages
+in [`planner_series.json`](https://github.com/marin-community/generative-curation/blob/main/sections/sec4_gc_cascade/cache/planner/planner_series.json))
+by Google Cloud's published on-demand TPU v6e rate (`$2.70` per chip-hour)
+gives roughly **$1,630 per million pages** (and roughly **$1,289 per million
+pages** for LLM filtering alone).
 
-The demo in `atlantic-cc-curation/` tests whether
-[Quail](https://github.com/fsdatalab/quail) (a SQL engine running open-weight
-LLMs on GPUs) can run Atlantic-CC's LLM curation directly as one SQL query for
-much less. Quail runs the Atlantic-CC instructions out of the box with
-`qwen4-35b-a3b-fp8` on one NVIDIA H100 GPU (`$3.95` per hour on
-[Modal](https://modal.com)) for **$443.40 per million pages** — **3.7x
-cheaper** and **5.4x faster per chip** than Atlantic-CC's LLM pipeline, with
-zero fine-tuning. Quail filters pages alone for **$58.70 per million pages**
-(**22x cheaper** than Atlantic-CC's ~$1,289 per million-page LLM filter) and
+Here we ask a practical question: can expressing Atlantic-CC's curation
+workflow directly in [Quail](https://github.com/fsdatalab/quail) (a SQL engine
+running open-weight LLMs on GPUs) dramatically reduce the cost of running the
+LLM instructions? Quail executes the Atlantic-CC filtering and
+Markdown-extraction instructions as one SQL query using `qwen4-35b-a3b-fp8` on
+one NVIDIA H100 GPU (`$3.95` per hour on [Modal](https://modal.com)) for
+**$443.40 per million pages** — **3.7x cheaper** and **5.4x faster per chip**
+than `GC-LLM`, with zero fine-tuning. Quail runs the LLM filter alone for
+**$58.70 per million pages** (**22x cheaper** than `GC-LLM`'s LLM filter) and
 reaches **85.0% agreement** with Atlantic-CC's classifier cascade, where
 agreement is the share of pages receiving the same accept-or-reject decision
-from both systems. ML engineers can point the same SQL query at any Parquet
-table of web pages or internal documents and edit the plain-English
-instructions without training a classifier.
+from both systems. Adding an optional deterministic SQL prefilter stage
+(`queries/filter_prefiltered.sql`) rejects 48.9% of pages on CPU at zero GPU
+cost and cuts LLM filtering further to **$39.45 per million pages** (**33x
+cheaper** than `GC-LLM`'s LLM filter) while raising precision from 95.5% to
+97.3%. ML engineers can point the same SQL queries at any Parquet table of web
+pages or internal documents and edit the plain-English instructions without
+training a classifier.
 
 ## Example input and Quail output
 
@@ -111,9 +119,11 @@ uv pip install modal
 modal setup
 
 cd atlantic-cc-curation
-modal run run.py --limit 25                        # 25-page smoke test
-modal run run.py                                   # 2,000-page filter + extraction
-modal run run.py --query filter --limit 0          # 13,183-page filter + score
+modal run run.py --limit 25                              # 25-page smoke test
+modal run run.py                                         # 2,000-page filter + extraction
+modal run run.py --query filter --limit 0                # 13,183-page filter + score
+modal run run.py --query filter-prefiltered --limit 0    # 13,183-page SQL prefilter + LLM filter
+modal run run.py --query curate-prefiltered              # 2,000-page SQL prefilter + filter + extract
 ```
 
 Run `python download_data.py` followed by
@@ -122,22 +132,26 @@ without a GPU.
 
 ## Cost per million pages: Quail vs Atlantic-CC
 
-Quail measurements run on one Modal H100 SXM GPU (`$3.95` per hour) with
+Quail runs execute on one Modal H100 SXM GPU (`$3.95` per hour) with
 `qwen4-35b-a3b-fp8` over real Common Crawl pages from archive `CC-MAIN-2014-23`
 (2,000 pages in 808.4 seconds for `$0.89` on `curate_pages.sql`; all 13,183
-pages in 705.5 seconds for `$0.77` on `filter_and_score.sql`). Atlantic-CC
-baseline figures come from the authors' published throughput planner
-(`planner_series.json` in `marin-community/generative-curation`) priced at
-Google Cloud's on-demand TPU v6e rate (`$2.70` per chip-hour). Aggregate
-summary files with zero raw web text live under [`results/`](./results).
+pages in 705.5 seconds for `$0.77` on `filter_and_score.sql` and in 474.2
+seconds for `$0.52` on `filter_prefiltered.sql`). Atlantic-CC dollar figures
+are not printed in the paper; the table derives them from the authors'
+published throughput (`planner_series.json` in
+[`marin-community/generative-curation`](https://github.com/marin-community/generative-curation))
+multiplied by Google Cloud's published on-demand TPU v6e price (`$2.70` per
+chip-hour). Aggregate summary files with zero raw web text live under
+[`results/`](./results).
 
-| System | Hardware and rate | Pages/s per chip | Chip-hours per 1M pages | Cost per 1M pages | Agreement | Upfront training |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| **Quail filter + extract (`curate_pages.sql`)** | 1x H100 SXM ($3.95/hr) | 2.47 | 112.3 | **$443.40** | 85.0% (vs cascade) | None |
-| **Quail filter + score (`filter_and_score.sql`)** | 1x H100 SXM ($3.95/hr) | 18.7 | 14.9 | **$58.70** | 84.9% (vs cascade) | None |
-| Atlantic-CC `GC-LLM` filter + extract (Qwen3-8B) | TPU v6e ($2.70/chip-hr) | 0.46 | 603.5 | ~$1,630 | Reference teacher | Fine-tune on 84k pages |
-| Atlantic-CC `GC-LLM` filter only (Qwen3-8B) | TPU v6e ($2.70/chip-hr) | 0.58 | 477.3 | ~$1,289 | Reference teacher | Fine-tune on 84k pages |
-| Atlantic-CC `GC-Cascade` (3 classifiers + Rust) | TPU v6e ($2.70/chip-hr) + CPU | 612.6 | 0.45 | ~$1.22 + CPU | 94.6% (vs `GC-LLM`) | Label 90M–474M pages + train 3 models |
+| System | Hardware and rate | Pages/s per chip | Chip-hours per 1M pages | Cost per 1M pages | Agreement | Precision | Upfront training |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **Quail filter + extract (`curate_pages.sql`)** | 1x H100 SXM ($3.95/hr) | 2.47 | 112.3 | **$443.40** | 85.0% | 95.4% | None |
+| **Quail filter + score (`filter_and_score.sql`)** | 1x H100 SXM ($3.95/hr) | 18.7 | 14.9 | **$58.70** | 84.9% | 95.5% | None |
+| **Quail SQL prefilter + filter + score (`filter_prefiltered.sql`)** | 1x H100 SXM ($3.95/hr) | 27.8 | 10.0 | **$39.45** | 84.4% | 97.3% | None |
+| Atlantic-CC `GC-LLM` filter + extract (Qwen3-8B) | TPU v6e ($2.70/chip-hr) | 0.46 | 603.5 | ~$1,630 | Reference | — | Fine-tune on 84k pages |
+| Atlantic-CC `GC-LLM` filter only (Qwen3-8B) | TPU v6e ($2.70/chip-hr) | 0.58 | 477.3 | ~$1,289 | Reference | — | Fine-tune on 84k pages |
+| Atlantic-CC `GC-Cascade` (3 classifiers + Rust) | TPU v6e ($2.70/chip-hr) + CPU | 612.6 | 0.45 | ~$1.22 + CPU | 94.6% (vs `GC-LLM`) | 87.0% | Label 90M–474M pages + train 3 models |
 
 Column definitions:
 - **System**: the curation pipeline being compared.
@@ -150,17 +164,50 @@ Column definitions:
 - **Cost per 1M pages**: estimated on-demand accelerator cost for 1,000,000
   pages (`Chip-hours per 1M pages` multiplied by the hourly rate).
 - **Agreement**: share of pages receiving the same accept-or-reject decision
-  (Quail's `qwen4-35b-a3b-fp8` reaches `0.722` F1 on 2,000 pages and `0.719` F1
-  / `0.9179` ROC-AUC on 13,183 pages against Atlantic-CC's classifier cascade).
+  against Atlantic-CC's classifier cascade (or against `GC-LLM` for the
+  `GC-Cascade` row).
+- **Precision**: share of accepted pages also accepted by the reference system.
 - **Upfront training**: labeling and training work required before running a
   new set of curation instructions.
 
 Quail cuts LLM curation cost by 3.7x for full filtering and extraction and by
-22x for filtering alone, without fine-tuning a model. Distilling a three-model
+22x to 33x for filtering alone, with zero fine-tuning. Distilling a three-model
 classifier cascade like `GC-Cascade` remains cheaper when curating hundreds of
 billions of pages under fixed rules, while Quail makes curating up to tens of
 millions of pages, iterating on custom instructions, or generating distillation
 labels practical in one SQL query.
+
+## Optional Stage-0 deterministic SQL prefilter
+
+Nearly half of raw Common Crawl pages in `CC-MAIN-2014-23` (13,183 pages) fail
+obvious, deterministic checks already stated in the Atlantic-CC filtering
+instructions. `queries/filter_prefiltered.sql` and
+`queries/curate_prefiltered.sql` encode four pure-SQL rules using DataFusion's
+`LENGTH`, `LEFT`, and `regexp_count` functions so CPU filtering runs before any
+GPU inference:
+
+1. **Length floor**: rejects pages shorter than 250 characters of plain text.
+2. **English language gate**: rejects pages with more than 15% non-ASCII
+   characters, fewer than 5 common English words (or under 6% English-word
+   density) in the first 3,000 characters, or more common non-English stopwords
+   than English words.
+3. **Prose sentence gate**: rejects pages containing fewer than 3
+   sentence-ending punctuation marks (removing link lists, menus, and tag
+   clouds).
+4. **Commerce and site-machinery regexes**: rejects login, password-reset,
+   shopping-cart, checkout, gallery, and calendar URLs, plus short pages
+   matching shopping-cart or 404/login phrases.
+
+The Stage-0 SQL prefilter eliminates **6,449 of 13,183 pages (48.9%) on CPU at
+zero GPU cost** with **97.7% agreement with Quail's full LLM filter** and
+**100.0% rejection accuracy on `fasttext_drop` pages**. Sending only the
+remaining 6,734 pages to `AI.IF` + `AI.SCORE` cuts fresh GPU tokens by 42%
+(from 25.36M to 14.64M), speeds up wall time by 1.49x (705.5 s to 474.2 s),
+lowers filtering cost from **$58.70 to $39.45 per million pages**, and raises
+precision from **95.5% to 97.3%**. `AI.MAP` Markdown decoding accounts for 84%
+of wall time on `curate_pages.sql` (681 s of 808 s), so deterministic SQL
+prefiltering saves the largest share of cost on filtering-only workloads or
+when paired with a rule-based extractor such as Resiliparse.
 
 ## How the query works
 

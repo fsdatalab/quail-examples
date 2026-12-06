@@ -1,0 +1,173 @@
+{
+  "query_mode": "filter-prefiltered",
+  "query_file": "filter_prefiltered.sql",
+  "quail_model": "qwen4-35b-a3b-fp8",
+  "device": "h100-sxm",
+  "gpus": 1,
+  "input_rows": 13183,
+  "output_rows": 13183,
+  "total_wall_s": 561.306,
+  "quail_totals": {
+    "regions": 1,
+    "wall_s": 474.16,
+    "boot_s": 75.09,
+    "fresh_tokens": 14644944,
+    "cached_tokens": 6734092,
+    "gpu_usd_per_hour": 3.95,
+    "est_query_usd": 0.5201
+  },
+  "quail_report": {
+    "backend": "quail",
+    "backend_metrics": {
+      "inferences": [
+        {
+          "aliases": [
+            "f"
+          ],
+          "borrowed_prefix_tokens": 0,
+          "input_rows": 6610,
+          "output": "quail_score"
+        }
+      ]
+    },
+    "boot": {
+      "arena_s": 0.22,
+      "boot_s": 75.09,
+      "kind": "cold",
+      "load_model_s": 62.59,
+      "pipeline_s": 0.01,
+      "warm_kernels_s": 7.88,
+      "warm_tier": "touch"
+    },
+    "boot_kind": "cold",
+    "boot_s": 75.09,
+    "cached_tokens": 6734092,
+    "coordinator_wall_s": 474.16,
+    "documents_per_second": 14.202089873196256,
+    "estimated_seconds": 71.01015256226586,
+    "evaluated_document_pairs": 0,
+    "evaluated_documents": 13220,
+    "executed_join_plan": [],
+    "fresh_tokens": 14644944,
+    "kv_manager": {
+      "evicted_keys": 0,
+      "evicted_pages": 0,
+      "evicted_prefix_tokens": 0,
+      "join_anchor_hits": 0,
+      "join_anchor_misses": 0,
+      "retained_after_filters": 0,
+      "retained_pages_after_filters": 0,
+      "retained_prefix_tokens_after_filters": 0
+    },
+    "memory_bytes": {
+      "kv": 5664604160,
+      "other": 8073218560,
+      "peak": 66608899584,
+      "state": 13520240640,
+      "weights": 39350836224
+    },
+    "memory_capacity": {
+      "pages": 17287,
+      "slots": 209
+    },
+    "memory_events": [],
+    "memory_trace_started": 93.30805483,
+    "node_metrics": {
+      "ai-score:0": {
+        "borrowed_prefix_tokens": 0,
+        "cached_tokens": 6734092,
+        "chunks": 0,
+        "evaluated_document_pairs": 0,
+        "evaluated_documents": 6610,
+        "fresh_tokens": 4078370,
+        "gpu_s": 0.0,
+        "input_rows": 6610,
+        "kv_hits": 0,
+        "kv_misses": 0,
+        "kv_recomputations": 0,
+        "kv_removals": 0,
+        "output_rows": 6734,
+        "peak_gpu_bytes": 0,
+        "wall_s": 0.0
+      },
+      "ai_filter:f": {
+        "borrowed_prefix_tokens": 245888,
+        "cached_tokens": 0,
+        "chunks": 0,
+        "evaluated_document_pairs": 0,
+        "evaluated_documents": 6610,
+        "fresh_tokens": 10566574,
+        "gpu_s": 0.0,
+        "input_rows": 6734,
+        "kv_hits": 0,
+        "kv_misses": 0,
+        "kv_recomputations": 0,
+        "kv_removals": 0,
+        "output_rows": 6734,
+        "pack_s": 2.189,
+        "peak_gpu_bytes": 0,
+        "wall_s": 474.076007829
+      },
+      "scan:f": {
+        "cached_tokens": 0,
+        "chunks": 0,
+        "evaluated_document_pairs": 0,
+        "evaluated_documents": 0,
+        "fresh_tokens": 0,
+        "gpu_s": 0.0,
+        "input_rows": 0,
+        "kv_hits": 0,
+        "kv_misses": 0,
+        "kv_recomputations": 0,
+        "kv_removals": 0,
+        "output_rows": 6734,
+        "peak_gpu_bytes": 0,
+        "wall_s": 0.0023417849999987084
+      }
+    },
+    "order_rule": "by_cost",
+    "peak_gib": 62.034371852874756,
+    "stages": [
+      {
+        "alias": "f",
+        "evaluated": 6734,
+        "observed_selectivity": 0.3726,
+        "op": "filter",
+        "provided_selectivity": null,
+        "stage": 0,
+        "written_position": 0
+      }
+    ],
+    "usd_per_query": 0.520148658821117,
+    "wall_s": 474.16,
+    "region_id": 0,
+    "planning_s": 0.4881,
+    "input_ready_s": 0.4881,
+    "physical_prepare_s": 0.0,
+    "model_wall_s": 474.16,
+    "finish_s": 0.0,
+    "worker_total_s": 549.5446,
+    "datafusion_s": 2.1303
+  },
+  "overall_agreement": {
+    "n": 13183,
+    "tp": 2440,
+    "fp": 69,
+    "tn": 8692,
+    "fn": 1982,
+    "agreement": 0.8444,
+    "precision": 0.9725,
+    "recall": 0.5518,
+    "f1": 0.7041,
+    "cohen_kappa": 0.6092,
+    "cascade_keep_rate": 0.3354,
+    "quail_keep_rate": 0.1903
+  },
+  "cost_per_million": {
+    "input_rows": 13183,
+    "docs_per_sec": 27.803,
+    "sec_per_1k_docs": 35.97,
+    "gpu_hours_per_1m_docs": 9.99,
+    "usd_per_1m_docs": 39.45
+  }
+}

@@ -218,12 +218,18 @@ def run_pipeline(
         )
 
     pages = load_pages_table(parquet_path, limit=limit)
-    if query_mode == "curate":
-        sql_file = QUERIES_DIR / "curate_pages.sql"
-    elif query_mode == "filter":
-        sql_file = QUERIES_DIR / "filter_and_score.sql"
-    else:
-        raise ValueError(f"Unknown query_mode: {query_mode!r}; choose 'curate' or 'filter'")
+    query_files = {
+        "curate": "curate_pages.sql",
+        "filter": "filter_and_score.sql",
+        "curate-prefiltered": "curate_prefiltered.sql",
+        "filter-prefiltered": "filter_prefiltered.sql",
+    }
+    if query_mode not in query_files:
+        raise ValueError(
+            f"Unknown query_mode: {query_mode!r}; choose from {sorted(query_files)}"
+        )
+    sql_file = QUERIES_DIR / query_files[query_mode]
+    is_filter_query = query_mode in ("filter", "filter-prefiltered")
 
     sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8"))
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -282,11 +288,11 @@ def run_pipeline(
     analysis = analyze_curation_run(
         input_rows,
         output_rows,
-        query_mode=query_mode,
+        query_mode="filter" if is_filter_query else "curate",
         quail_totals=quail_totals,
     )
 
-    if query_mode == "curate":
+    if not is_filter_query:
         pq.write_table(primary_table, output_dir / "curated_pages.parquet", compression="zstd")
     else:
         score_cols = [
@@ -560,7 +566,9 @@ if modal is not None:
             DEFAULT_FIXTURES
         )
         if limit == -1:
-            effective_limit: int | None = DEFAULT_CURATE_LIMIT if query == "curate" else None
+            effective_limit: int | None = (
+                DEFAULT_CURATE_LIMIT if query in ("curate", "curate-prefiltered") else None
+            )
         elif limit == 0:
             effective_limit = None
         elif limit > 0:
@@ -631,7 +639,11 @@ def _cli() -> None:
     parser.add_argument("--device", default=DEFAULT_DEVICE)
     parser.add_argument("--gpus", type=int, default=1, choices=[1, 2, 4, 8])
     parser.add_argument("--limit", type=int, default=None)
-    parser.add_argument("--query", choices=["curate", "filter"], default="curate")
+    parser.add_argument(
+        "--query",
+        choices=["curate", "filter", "curate-prefiltered", "filter-prefiltered"],
+        default="curate",
+    )
     parser.add_argument("--explain-only", action="store_true")
     args = parser.parse_args()
 
