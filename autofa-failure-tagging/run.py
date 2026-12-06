@@ -10,6 +10,9 @@ Usage:
     # Run with NVFP4 weights on B200
     modal run run.py --model qwen3.8-27b-nvfp4 --device b200
 
+    # Run Qwen4-35B-A3B FP8 on H100 (faster, lower agreement with AutoFA)
+    modal run run.py --model qwen4-35b-a3b-fp8
+
     # CPU-only plan validation (requires local data via `python download_data.py`)
     python run.py --explain-only --limit 15
 
@@ -571,11 +574,12 @@ if modal is not None:
     data_cache = modal.Volume.from_name("quail-examples-autofa-data", create_if_missing=True)
 
     # Overlay fsdatalab/quail main (with its matching prebuilt _quail_native wheel)
-    # on top of quail-engine>=0.2.0 so Modal gets the latest Qwen3.8 prefill/decode
-    # kernels (#324, #332), SM90 GDN fix (#325), guard ordering (#337), and KV
-    # concurrency fixes (#351) without compiling Rust from scratch.
-    _QUAIL_MAIN_REV = "d3171d3c"
-    _QUAIL_NATIVE_KEY = "1e064be867caa246"
+    # on top of quail-engine>=0.2.0 so Modal gets Qwen4 support (#356, #361) and
+    # the latest pipelining fixes without compiling Rust from scratch.
+    _QUAIL_MAIN_REV = "d2e33619"
+    _QUAIL_NATIVE_KEY = "4b66ba396a107a80"
+    # Qwen4 needs the same dependency overrides as quail main's pyproject.toml.
+    _OVERRIDES = ("flashinfer-python==0.7.6.post1", "nvidia-cutlass-dsl[cu13]==4.8.1")
     _INSTALL_QUAIL_MAIN = (
         "python -c '"
         "import io, shutil, sysconfig, tarfile, urllib.request, zipfile; "
@@ -601,7 +605,14 @@ if modal is not None:
         .entrypoint([])
         .apt_install("git")
         .env(CACHE_ENV)
-        .uv_pip_install("quail-engine>=0.2.0", "zstandard>=0.23.0", uv_version=UV_VERSION)
+        .run_commands("printf '%s\\n' " + " ".join(f"'{o}'" for o in _OVERRIDES) + " > /tmp/overrides.txt")
+        .uv_pip_install(
+            "quail-engine>=0.2.0",
+            "zstandard>=0.23.0",
+            *_OVERRIDES,
+            uv_version=UV_VERSION,
+            extra_options="--override /tmp/overrides.txt",
+        )
         .run_commands(_INSTALL_QUAIL_MAIN)
         .add_local_dir(
             EXAMPLE_DIR,
@@ -714,7 +725,7 @@ if modal is not None:
 
         Args:
             model: Quail model spec (default: qwen3.8-27b-fp8 on h100-sxm;
-                or qwen3.8-27b-nvfp4 on b200).
+                or qwen3.8-27b-nvfp4 on b200, or qwen4-35b-a3b-fp8).
             device: Quail device spec (h100-sxm, b200, or l40s).
             gpus: Number of GPUs (1, 2, 4, or 8).
             models: Optional comma-separated subset of AutoFA models (e.g. "super,inkling").
@@ -815,7 +826,7 @@ def _cli() -> None:
     parser.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        help="Quail model spec (default: qwen3.8-27b-fp8 on h100-sxm; or qwen3.8-27b-nvfp4 on b200).",
+        help="Quail model spec (default: qwen3.8-27b-fp8 on h100-sxm; or qwen3.8-27b-nvfp4 on b200, or qwen4-35b-a3b-fp8).",
     )
     parser.add_argument(
         "--device",
