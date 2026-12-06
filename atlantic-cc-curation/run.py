@@ -7,12 +7,8 @@ Usage:
     # Default measured curation run (Phase 1 AI.IF filter + Phase 2 AI.MAP extraction)
     modal run run.py
 
-    # Phase 1 filter + AI.SCORE calibration run across kept and dropped pages
+    # Phase 1 filter + AI.SCORE calibration run across accepted and rejected pages
     modal run run.py --query filter --limit 5000
-
-    # Run with Qwen3.8-27B FP8 on H100 SXM or NVFP4 on B200
-    modal run run.py --model qwen3.8-27b-fp8 --device h100-sxm
-    modal run run.py --model qwen3.8-27b-nvfp4 --device b200
 
     # CPU-only plan validation (requires local data via `python download_data.py`)
     python run.py --explain-only --limit 25
@@ -548,8 +544,7 @@ if modal is not None:
         """Run Atlantic-CC Generative Curation in Quail SQL on Modal.
 
         Args:
-            model: Quail model spec (default: qwen4-35b-a3b-fp8 on h100-sxm;
-                alternatives: qwen3.8-27b-fp8 on h100-sxm, qwen3.8-27b-nvfp4 on b200).
+            model: Quail model spec (default: qwen4-35b-a3b-fp8 on h100-sxm).
             device: Quail GPU device spec (h100-sxm or b200).
             gpus: Number of GPUs (1, 2, 4, or 8).
             fixtures: Comma-separated Common Crawl WARC fixtures ('f1', 'f3', or 'f1,f3').

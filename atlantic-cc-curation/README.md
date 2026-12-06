@@ -1,29 +1,33 @@
-# Curating Web Pages for Pretraining Data with Quail SQL
+# Replicating Atlantic-CC Web Curation in Quail SQL
 
-Building pretraining data (text used to train a language model from scratch)
-requires two steps for every crawled web page: deciding which pages to accept
-and turning raw HTML into clean text. A strong large language model (LLM)
-performs both steps accurately from plain-English instructions, yet running an
-LLM over billions of pages costs too much compute for most teams. Researchers
-from Stanford and the Marin community wrote plain-English filtering and
-extraction instructions for [Common Crawl](https://commoncrawl.org) (a public
-archive of crawled web pages), then trained three small models (a classifier
-cascade) to imitate the LLM and build the
-[Atlantic-CC dataset](https://arxiv.org/abs/2612.02061).
+Stanford and the Marin community released
+[Atlantic-CC](https://arxiv.org/abs/2612.02061) in December 2026 to curate
+pretraining data (text used to train a language model from scratch) from
+[Common Crawl](https://commoncrawl.org) (a public archive of crawled web
+pages). Atlantic-CC replaces brittle rule-based web scrapers with a large
+language model (LLM) following plain-English filtering and Markdown-extraction
+instructions. Atlantic-CC's own LLM pipeline (`GC-LLM`, a fine-tuned Qwen3-8B
+model on Google Cloud TPU v6e) runs at 0.46 pages per second per chip, costing
+roughly **$1,630 per million pages** on demand (`$2.70` per TPU v6e chip-hour)
+after fine-tuning on 84,389 teacher pages. High LLM cost forced the Atlantic-CC
+authors to label 474 million pages and train a three-stage **classifier
+cascade** (fastText, a 26M-parameter transformer, and a 68M-parameter
+ModernBERT model) to curate the full web.
 
-[Quail](https://github.com/fsdatalab/quail) runs open-weight LLMs directly
-inside SQL queries on a GPU, making the original LLM instructions practical
-without training a classifier. The demo in `atlantic-cc-curation/` executes
-the Atlantic-CC filtering and extraction instructions as one Quail SQL query
-over real Common Crawl pages. Quail filters and extracts 2,000 pages in 808.4
-seconds (2.47 pages per second) on one NVIDIA H100 GPU with
-`qwen4-35b-a3b-fp8`. Full filtering and extraction costs **$443.40 per million
-pages**, and filtering alone costs **$58.70 per million pages** across 13,183
-pages. Quail reaches **85.0% agreement** with the classifier cascade, where
+The demo in `atlantic-cc-curation/` tests whether
+[Quail](https://github.com/fsdatalab/quail) (a SQL engine running open-weight
+LLMs on GPUs) can run Atlantic-CC's LLM curation directly as one SQL query for
+much less. Quail runs the Atlantic-CC instructions out of the box with
+`qwen4-35b-a3b-fp8` on one NVIDIA H100 GPU (`$3.95` per hour on
+[Modal](https://modal.com)) for **$443.40 per million pages** — **3.7x
+cheaper** and **5.4x faster per chip** than Atlantic-CC's LLM pipeline, with
+zero fine-tuning. Quail filters pages alone for **$58.70 per million pages**
+(**22x cheaper** than Atlantic-CC's ~$1,289 per million-page LLM filter) and
+reaches **85.0% agreement** with Atlantic-CC's classifier cascade, where
 agreement is the share of pages receiving the same accept-or-reject decision
 from both systems. ML engineers can point the same SQL query at any Parquet
 table of web pages or internal documents and edit the plain-English
-instructions for a new domain.
+instructions without training a classifier.
 
 ## Example input and Quail output
 
@@ -99,7 +103,8 @@ extraction.
 ## Quick start
 
 Install and authenticate [Modal](https://modal.com) (a cloud service running
-Python functions on GPUs), then run a 25-page smoke test or a measured run:
+Python functions on GPUs), then run a 25-page smoke test or a measured run with
+`qwen4-35b-a3b-fp8` on one NVIDIA H100 SXM GPU:
 
 ```bash
 uv pip install modal
@@ -111,47 +116,51 @@ modal run run.py                                   # 2,000-page filter + extract
 modal run run.py --query filter --limit 0          # 13,183-page filter + score
 ```
 
-`run.py` defaults to `qwen4-35b-a3b-fp8` on one NVIDIA H100 SXM GPU
-(`h100-sxm`). Set `--model qwen3.8-27b-fp8 --device h100-sxm` or
-`--model qwen3.8-27b-nvfp4 --device b200` to run Qwen3.8-27B instead. Run
-`python download_data.py` followed by `python run.py --explain-only --limit 25`
-to validate the SQL plan on CPU without a GPU.
+Run `python download_data.py` followed by
+`python run.py --explain-only --limit 25` to validate the SQL plan on CPU
+without a GPU.
 
-## Measured results
+## Cost per million pages: Quail vs Atlantic-CC
 
-Every run below uses one Modal H100 SXM GPU (`$3.95/hr`, matching Quail's
-built-in cost estimate) over pages from Common Crawl archive `CC-MAIN-2014-23`
-(13,183 HTML pages with pre-deduplication classifier cascade labels). Aggregate
+Quail measurements run on one Modal H100 SXM GPU (`$3.95` per hour) with
+`qwen4-35b-a3b-fp8` over real Common Crawl pages from archive `CC-MAIN-2014-23`
+(2,000 pages in 808.4 seconds for `$0.89` on `curate_pages.sql`; all 13,183
+pages in 705.5 seconds for `$0.77` on `filter_and_score.sql`). Atlantic-CC
+baseline figures come from the authors' published throughput planner
+(`planner_series.json` in `marin-community/generative-curation`) priced at
+Google Cloud's on-demand TPU v6e rate (`$2.70` per chip-hour). Aggregate
 summary files with zero raw web text live under [`results/`](./results).
 
-| Query | Model | Pages | Wall time | GPU cost | Cost per 1M pages | Agreement | F1 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Filter + extract (`curate_pages.sql`) | `qwen4-35b-a3b-fp8` | 2,000 | 808.4 s | $0.89 | $443.40 | 85.0% | 0.722 |
-| Filter + extract (`curate_pages.sql`) | `qwen3.8-27b-fp8` | 2,000 | 1,041.6 s | $1.14 | $571.35 | 82.2% | 0.640 |
-| Filter + score (`filter_and_score.sql`) | `qwen4-35b-a3b-fp8` | 13,183 | 705.5 s | $0.77 | $58.70 | 84.9% | 0.719 |
-| Filter + score (`filter_and_score.sql`) | `qwen3.8-27b-fp8` | 13,183 | 1,355.6 s | $1.49 | $112.80 | 81.8% | 0.630 |
+| System | Hardware and rate | Pages/s per chip | Chip-hours per 1M pages | Cost per 1M pages | Agreement | Upfront training |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| **Quail filter + extract (`curate_pages.sql`)** | 1x H100 SXM ($3.95/hr) | 2.47 | 112.3 | **$443.40** | 85.0% (vs cascade) | None |
+| **Quail filter + score (`filter_and_score.sql`)** | 1x H100 SXM ($3.95/hr) | 18.7 | 14.9 | **$58.70** | 84.9% (vs cascade) | None |
+| Atlantic-CC `GC-LLM` filter + extract (Qwen3-8B) | TPU v6e ($2.70/chip-hr) | 0.46 | 603.5 | ~$1,630 | Reference teacher | Fine-tune on 84k pages |
+| Atlantic-CC `GC-LLM` filter only (Qwen3-8B) | TPU v6e ($2.70/chip-hr) | 0.58 | 477.3 | ~$1,289 | Reference teacher | Fine-tune on 84k pages |
+| Atlantic-CC `GC-Cascade` (3 classifiers + Rust) | TPU v6e ($2.70/chip-hr) + CPU | 612.6 | 0.45 | ~$1.22 + CPU | 94.6% (vs `GC-LLM`) | Label 90M–474M pages + train 3 models |
 
 Column definitions:
-- **Query**: the SQL file executed on the GPU.
-- **Model**: the open-weight LLM checkpoint loaded by Quail.
-- **Pages**: the count of Common Crawl HTML pages evaluated in the run.
-- **Wall time**: GPU query time in seconds, excluding container boot and model
-  loading.
-- **GPU cost**: estimated on-demand Modal H100 SXM cost (`$3.95/hr`) for the
-  query's wall time.
-- **Cost per 1M pages**: GPU cost scaled linearly to 1,000,000 pages at the
-  measured throughput.
-- **Agreement**: the share of pages where Quail's `AI.IF` decision matches the
-  classifier cascade's accept-or-reject decision.
-- **F1**: the harmonic mean of precision and recall for Quail's accepted pages
-  against the classifier cascade's accepted pages.
+- **System**: the curation pipeline being compared.
+- **Hardware and rate**: accelerator type and on-demand hourly cloud price used
+  for the cost calculation.
+- **Pages/s per chip**: sustained throughput in input pages processed per
+  second on one GPU or TPU chip.
+- **Chip-hours per 1M pages**: accelerator hours required to process 1,000,000
+  pages at the measured throughput.
+- **Cost per 1M pages**: estimated on-demand accelerator cost for 1,000,000
+  pages (`Chip-hours per 1M pages` multiplied by the hourly rate).
+- **Agreement**: share of pages receiving the same accept-or-reject decision
+  (Quail's `qwen4-35b-a3b-fp8` reaches `0.722` F1 on 2,000 pages and `0.719` F1
+  / `0.9179` ROC-AUC on 13,183 pages against Atlantic-CC's classifier cascade).
+- **Upfront training**: labeling and training work required before running a
+  new set of curation instructions.
 
-`qwen4-35b-a3b-fp8` serves as the default model because Qwen4 runs faster and
-matches the classifier cascade more closely than `qwen3.8-27b-fp8` on H100 SXM.
-Qwen4 finishes the 2,000-page curation query 1.29x faster than Qwen3.8 (808.4 s
-vs 1,041.6 s while extracting 409 accepted pages vs 320), finishes the
-13,183-page filter query 1.92x faster (705.5 s vs 1,355.6 s), and raises F1 on
-both queries (`0.722` vs `0.640` and `0.719` vs `0.630`).
+Quail cuts LLM curation cost by 3.7x for full filtering and extraction and by
+22x for filtering alone, without fine-tuning a model. Distilling a three-model
+classifier cascade like `GC-Cascade` remains cheaper when curating hundreds of
+billions of pages under fixed rules, while Quail makes curating up to tens of
+millions of pages, iterating on custom instructions, or generating distillation
+labels practical in one SQL query.
 
 ## How the query works
 
@@ -176,10 +185,10 @@ returning a score from `0` to `1` for a yes-or-no question) on the same
 filtering instructions, computing each page's key-value (KV) cache once and
 reusing the cached state for `AI.SCORE` in under 1 millisecond.
 
-See [`DETAILS.md`](./DETAILS.md) for the five-stage classifier cascade
-breakdown, `AI.SCORE` correlation against the classifier cascade's
-probabilities, extraction quality metrics, dataset construction notes, and
-repository file layout.
+See [`DETAILS.md`](./DETAILS.md) for the Atlantic-CC baseline cost derivation,
+five-stage classifier cascade breakdown, `AI.SCORE` correlation against the
+classifier cascade's probabilities, extraction quality metrics, dataset
+construction notes, and repository file layout.
 
 ## Licensing and attribution
 

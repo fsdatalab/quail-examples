@@ -1,8 +1,32 @@
 # Detailed Analysis and Dataset Notes
 
-`DETAILS.md` expands on the summary in [`README.md`](./README.md) with
-five-stage cascade agreement tables, continuous score calibration, extraction
-metrics, dataset construction, and repository layout.
+`DETAILS.md` expands on the summary in [`README.md`](./README.md) with the
+Atlantic-CC baseline cost derivation, five-stage cascade agreement tables,
+continuous score calibration, extraction metrics, dataset construction, and
+repository layout.
+
+## Atlantic-CC baseline cost derivation
+
+Baseline throughput figures for Atlantic-CC's `GC-LLM` and `GC-Cascade` come
+from `sections/sec4_gc_cascade/cache/planner/planner_series.json` in
+[`marin-community/generative-curation`](https://github.com/marin-community/generative-curation),
+which projects 317,015,920,000 Common Crawl pages onto a 1,000-chip TPU v6e
+cluster:
+
+- **`GC-LLM` filter + extract** (`anchors.lpv11`, fine-tuned Qwen3-8B):
+  `7,971.15` cluster-days (`191,307,633` TPU v6e chip-hours) for `317,015.92M`
+  pages = **`603.5` TPU v6e chip-hours per 1M pages** (`0.46` pages/s/chip). At
+  Google Cloud's published on-demand TPU v6e rate (`$2.70` per chip-hour in
+  `us-east1`/`us-east5`), `GC-LLM` costs **`~$1,630` per 1M pages**.
+- **`GC-LLM` filter only** (`anchors.lpv11` minus `anchors.oracle_then_lpv11`):
+  `7,971.15 - 1,666.28 = 6,304.87` cluster-days = **`477.3` TPU v6e chip-hours
+  per 1M pages** (`0.58` pages/s/chip), or **`~$1,289` per 1M pages** on
+  demand.
+- **`GC-Cascade`** (`anchors.v2`, fastText + 26M pooled transformer + 68M
+  ModernBERT + Rust Resiliparse): `5.99` TPU cluster-days (`0.45` TPU v6e
+  chip-hours per 1M pages, **`~$1.22` per 1M pages** on demand) plus `2.66`
+  CPU cluster-days (on 5,000 CPU cores), after labeling 90M–474M pages and
+  training the three classifiers.
 
 ## Agreement across all five cascade stages
 
