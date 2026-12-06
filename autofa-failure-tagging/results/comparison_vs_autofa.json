@@ -2,44 +2,44 @@
   "matched_rollouts": 581,
   "overall": {
     "rollouts": 581,
-    "exact_code_matches": 350,
-    "exact_code_agreement": 0.6024,
-    "fault_bucket_matches": 466,
-    "fault_bucket_agreement": 0.8021,
+    "exact_code_matches": 287,
+    "exact_code_agreement": 0.494,
+    "fault_bucket_matches": 423,
+    "fault_bucket_agreement": 0.7281,
     "autofa_non_abstain_rollouts": 418,
-    "exact_agreement_on_autofa_localized": 0.6148,
+    "exact_agreement_on_autofa_localized": 0.4545,
     "quail_top_modes": [
       [
         "RSN-INF",
-        172
+        245
+      ],
+      [
+        "no_supported_failure",
+        158
       ],
       [
         "CTX-ST",
         145
       ],
       [
-        "no_supported_failure",
-        134
-      ],
-      [
         "GRD-EQV",
-        57
-      ],
-      [
-        "OWN-SAT",
-        31
-      ],
-      [
-        "RSN-OTH",
-        19
+        22
       ],
       [
         "RSN-UAI",
-        10
+        6
       ],
       [
-        "GRD-REF",
-        8
+        "OWN-SAT",
+        3
+      ],
+      [
+        "RSN-SOB",
+        1
+      ],
+      [
+        "RSN-OTH",
+        1
       ]
     ],
     "autofa_top_modes": [
@@ -79,44 +79,40 @@
   },
   "held_out": {
     "rollouts": 481,
-    "exact_code_matches": 280,
-    "exact_code_agreement": 0.5821,
-    "fault_bucket_matches": 384,
-    "fault_bucket_agreement": 0.7983,
+    "exact_code_matches": 229,
+    "exact_code_agreement": 0.4761,
+    "fault_bucket_matches": 346,
+    "fault_bucket_agreement": 0.7193,
     "autofa_non_abstain_rollouts": 346,
-    "exact_agreement_on_autofa_localized": 0.5925,
+    "exact_agreement_on_autofa_localized": 0.4335,
     "quail_top_modes": [
       [
         "RSN-INF",
-        147
-      ],
-      [
-        "CTX-ST",
-        121
+        209
       ],
       [
         "no_supported_failure",
-        108
+        130
+      ],
+      [
+        "CTX-ST",
+        120
       ],
       [
         "GRD-EQV",
-        47
-      ],
-      [
-        "OWN-SAT",
-        26
-      ],
-      [
-        "RSN-OTH",
-        16
+        15
       ],
       [
         "RSN-UAI",
-        7
+        4
       ],
       [
-        "GRD-REF",
-        6
+        "OWN-SAT",
+        2
+      ],
+      [
+        "RSN-SOB",
+        1
       ]
     ],
     "autofa_top_modes": [
@@ -157,12 +153,12 @@
   "by_model": {
     "glm": {
       "rollouts": 264,
-      "exact_code_matches": 168,
-      "exact_code_agreement": 0.6364,
-      "fault_bucket_matches": 197,
-      "fault_bucket_agreement": 0.7462,
+      "exact_code_matches": 159,
+      "exact_code_agreement": 0.6023,
+      "fault_bucket_matches": 191,
+      "fault_bucket_agreement": 0.7235,
       "autofa_non_abstain_rollouts": 160,
-      "exact_agreement_on_autofa_localized": 0.7312,
+      "exact_agreement_on_autofa_localized": 0.6562,
       "quail_top_modes": [
         [
           "CTX-ST",
@@ -170,27 +166,23 @@
         ],
         [
           "no_supported_failure",
-          64
+          67
         ],
         [
           "RSN-INF",
-          26
+          44
         ],
         [
           "GRD-EQV",
-          18
-        ],
-        [
-          "RSN-OTH",
           7
         ],
         [
-          "GRD-REF",
-          3
+          "RSN-SOB",
+          1
         ],
         [
-          "RSN-STM",
-          2
+          "RSN-OTH",
+          1
         ]
       ],
       "autofa_top_modes": [
@@ -230,43 +222,31 @@
     },
     "inkling": {
       "rollouts": 160,
-      "exact_code_matches": 90,
-      "exact_code_agreement": 0.5625,
-      "fault_bucket_matches": 132,
-      "fault_bucket_agreement": 0.825,
+      "exact_code_matches": 71,
+      "exact_code_agreement": 0.4437,
+      "fault_bucket_matches": 115,
+      "fault_bucket_agreement": 0.7188,
       "autofa_non_abstain_rollouts": 124,
-      "exact_agreement_on_autofa_localized": 0.5,
+      "exact_agreement_on_autofa_localized": 0.3387,
       "quail_top_modes": [
         [
           "RSN-INF",
-          72
+          93
         ],
         [
           "no_supported_failure",
-          45
+          56
         ],
         [
           "GRD-EQV",
-          20
+          9
         ],
         [
-          "RSN-OTH",
-          7
-        ],
-        [
-          "OWN-SAT",
-          6
+          "CTX-ST",
+          1
         ],
         [
           "RSN-UAI",
-          6
-        ],
-        [
-          "GRD-REF",
-          2
-        ],
-        [
-          "RSN-STM",
           1
         ]
       ],
@@ -307,44 +287,32 @@
     },
     "super": {
       "rollouts": 157,
-      "exact_code_matches": 92,
-      "exact_code_agreement": 0.586,
-      "fault_bucket_matches": 137,
-      "fault_bucket_agreement": 0.8726,
+      "exact_code_matches": 57,
+      "exact_code_agreement": 0.3631,
+      "fault_bucket_matches": 117,
+      "fault_bucket_agreement": 0.7452,
       "autofa_non_abstain_rollouts": 134,
-      "exact_agreement_on_autofa_localized": 0.5821,
+      "exact_agreement_on_autofa_localized": 0.3209,
       "quail_top_modes": [
         [
           "RSN-INF",
-          74
+          108
         ],
         [
           "no_supported_failure",
-          25
-        ],
-        [
-          "OWN-SAT",
-          25
+          35
         ],
         [
           "GRD-EQV",
-          19
-        ],
-        [
-          "RSN-OTH",
-          5
+          6
         ],
         [
           "RSN-UAI",
-          4
+          5
         ],
         [
-          "GRD-REF",
+          "OWN-SAT",
           3
-        ],
-        [
-          "RSN-SOB",
-          1
         ]
       ],
       "autofa_top_modes": [
@@ -387,50 +355,65 @@
     {
       "autofa_code": "no_supported_failure",
       "quail_code": "CTX-ST",
-      "count": 48
+      "count": 46
     },
     {
       "autofa_code": "RSN-OTH",
       "quail_code": "RSN-INF",
-      "count": 37
+      "count": 39
     },
     {
-      "autofa_code": "no_supported_failure",
+      "autofa_code": "GRD-EQV",
       "quail_code": "RSN-INF",
-      "count": 18
-    },
-    {
-      "autofa_code": "RSN-SOB",
-      "quail_code": "RSN-INF",
-      "count": 16
-    },
-    {
-      "autofa_code": "CTX-ST",
-      "quail_code": "no_supported_failure",
-      "count": 11
-    },
-    {
-      "autofa_code": "RSN-INF",
-      "quail_code": "no_supported_failure",
-      "count": 11
+      "count": 30
     },
     {
       "autofa_code": "OWN-SAT",
       "quail_code": "RSN-INF",
-      "count": 11
+      "count": 30
+    },
+    {
+      "autofa_code": "no_supported_failure",
+      "quail_code": "RSN-INF",
+      "count": 20
+    },
+    {
+      "autofa_code": "RSN-SOB",
+      "quail_code": "RSN-INF",
+      "count": 19
+    },
+    {
+      "autofa_code": "RSN-INF",
+      "quail_code": "no_supported_failure",
+      "count": 17
     },
     {
       "autofa_code": "RSN-UAI",
       "quail_code": "RSN-INF",
-      "count": 9
+      "count": 15
     },
     {
       "autofa_code": "OWN-IF",
-      "quail_code": "RSN-OTH",
-      "count": 7
+      "quail_code": "RSN-INF",
+      "count": 11
     },
     {
       "autofa_code": "GRD-EQV",
+      "quail_code": "no_supported_failure",
+      "count": 10
+    },
+    {
+      "autofa_code": "GRD-REF",
+      "quail_code": "no_supported_failure",
+      "count": 9
+    },
+    {
+      "autofa_code": "CTX-ST",
+      "quail_code": "no_supported_failure",
+      "count": 8
+    },
+    {
+      "autofa_code": "OWN-IF",
       "quail_code": "no_supported_failure",
       "count": 6
     },
@@ -441,22 +424,7 @@
     },
     {
       "autofa_code": "OWN-IF",
-      "quail_code": "no_supported_failure",
-      "count": 5
-    },
-    {
-      "autofa_code": "OWN-IF",
-      "quail_code": "RSN-INF",
-      "count": 4
-    },
-    {
-      "autofa_code": "OWN-IF",
       "quail_code": "CTX-ST",
-      "count": 4
-    },
-    {
-      "autofa_code": "RSN-INF",
-      "quail_code": "RSN-OTH",
       "count": 4
     }
   ]
