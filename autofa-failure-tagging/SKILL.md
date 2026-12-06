@@ -30,7 +30,7 @@ NVIDIA AutoFA:
   final response, and grader outcome for sampled failures or false positives.
 - **Check query plans before GPU execution (CPU, 0 GPU cost):**
   `python run.py --explain-only --query <tag|induce|discover-panel|discover>`
-- **Run Quail SQL on Modal H100 (`qwen3.8-27b-fp8`):**
+- **Run Quail SQL on Modal H100 (`qwen4-35b-a3b-fp8`):**
   - Top-down + preflight: `modal run run.py` (`--limit 15` for smoke test)
   - Bottom-up Round 1 induction: `modal run run.py --query induce`
   - Bottom-up Round 2/3 panel scoring: `modal run run.py --query discover-panel`

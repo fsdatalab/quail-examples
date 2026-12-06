@@ -1,17 +1,14 @@
 """Run NVIDIA AutoFA-style failure tagging in Quail SQL on Modal.
 
 Usage:
-    # Quick smoke test (15 failed rollouts: 5 per model) with Qwen3.8-27B FP8 on H100
+    # Quick smoke test (15 failed rollouts: 5 per model) with Qwen4-35B-A3B FP8 on H100
     modal run run.py --limit 15
 
     # Full run across all 581 failed rollouts on H100
     modal run run.py
 
-    # Run with NVFP4 weights on B200
-    modal run run.py --model qwen3.8-27b-nvfp4 --device b200
-
-    # Run Qwen4-35B-A3B FP8 on H100 (faster, lower agreement with AutoFA)
-    modal run run.py --model qwen4-35b-a3b-fp8
+    # Run Qwen3.8-27B FP8 on H100 (slower, higher agreement with AutoFA)
+    modal run run.py --model qwen3.8-27b-fp8
 
     # CPU-only plan validation (requires local data via `python download_data.py`)
     python run.py --explain-only --limit 15
@@ -59,7 +56,7 @@ DEFAULT_DATA_DIR = EXAMPLE_DIR / "data"
 DEFAULT_OUTPUT_DIR = EXAMPLE_DIR / "outputs"
 QUERIES_DIR = EXAMPLE_DIR / "queries"
 
-DEFAULT_MODEL = "qwen3.8-27b-fp8"
+DEFAULT_MODEL = "qwen4-35b-a3b-fp8"
 DEFAULT_DEVICE = "h100-sxm"
 DATA_SCHEMA_VERSION = 5
 
@@ -724,8 +721,8 @@ if modal is not None:
         """Run AutoFA top-down tagging or bottom-up discovery on Modal.
 
         Args:
-            model: Quail model spec (default: qwen3.8-27b-fp8 on h100-sxm;
-                or qwen3.8-27b-nvfp4 on b200, or qwen4-35b-a3b-fp8).
+            model: Quail model spec (default: qwen4-35b-a3b-fp8 on h100-sxm;
+                or qwen3.8-27b-fp8).
             device: Quail device spec (h100-sxm, b200, or l40s).
             gpus: Number of GPUs (1, 2, 4, or 8).
             models: Optional comma-separated subset of AutoFA models (e.g. "super,inkling").
@@ -826,7 +823,7 @@ def _cli() -> None:
     parser.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        help="Quail model spec (default: qwen3.8-27b-fp8 on h100-sxm; or qwen3.8-27b-nvfp4 on b200, or qwen4-35b-a3b-fp8).",
+        help="Quail model spec (default: qwen4-35b-a3b-fp8 on h100-sxm; or qwen3.8-27b-fp8).",
     )
     parser.add_argument(
         "--device",

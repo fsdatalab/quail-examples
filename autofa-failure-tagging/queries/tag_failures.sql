@@ -25,11 +25,11 @@ WITH stage1 AS (
                 {'label': 'context_stalling', 'description': 'Incomplete max_output_tokens trace where model repeats settled checks, code drafts, or circular loops without advancing to emit final code.'},
                 {'label': 'grader_fault', 'description': 'Grader rejects a valid equivalent answer on a visible sample test (0/1), uses a contradictory reference, or model games the grader.'},
                 {'label': 'owner_compliance', 'description': 'Model knowingly declares completion with an admitted heuristic or unscalable submission (satisficing), violates an explicit constraint, or lacks domain knowledge.'},
-                {'label': 'no_supported_failure', 'description': 'Abstain: hidden-test mismatch (tests_passed > 0) with no visible code bug, or max_output_tokens truncation during fresh unresolved derivation.'},
+                {'label': 'no_supported_failure', 'description': 'Last resort: hidden-test mismatch after 10+ passed tests with no visible code bug, or max_output_tokens truncation during fresh unresolved derivation.'},
                 {'label': 'other_interaction', 'description': 'Model misreads owner-supplied text, numbers, objects, or layout, or fails via memory, tool, peer, subagent, third-party, or environment interaction.'}
             ],
             {
-                'task_description': 'First identify the observed failure, then pick the earliest unrecovered AutoFA taxonomy v1 group with affirmative evidence. Note that [GRADER / VERIFIER EVIDENCE] omits hidden test inputs. Pick no_supported_failure when: (1) a completed submission passed earlier tests (tests_passed > 0) and failed a later hidden test with no concrete, affirmative bug visible in the code or reasoning (especially when multiple valid solutions are allowed, or only a bare output mismatch or Runtime Error is reported), OR (2) generation hit max_output_tokens during ongoing unresolved math with code_drafts_in_reasoning=0 and non-repetitive tail (tail_lexical_uniqueness > 0.10). Pick context_stalling on incomplete max_output_tokens traces showing repeated code drafts, repeated finalization cues, or circular repetition (tail_lexical_uniqueness <= 0.10). Pick grader_fault when a 0/1 sample failure rejects a valid alternative answer against Sample 1 in [PROBLEM] or when Expected stdout violates an explicit task constraint.'
+                'task_description': 'First identify the observed failure, then pick the earliest unrecovered AutoFA taxonomy v1 group with affirmative evidence. Note that [GRADER / VERIFIER EVIDENCE] omits hidden test inputs. Pick grader_fault when a 0/1 sample failure rejects a valid alternative answer against Sample 1 in [PROBLEM] or when Expected stdout violates an explicit task constraint; check [PROBLEM] for phrases such as "any of them will be accepted" or "print any" before blaming the code. Pick owner_compliance when the model admits doubt about its final submission and submits it anyway, with phrases such as "not fully confident", "may not be correct for all cases", "heuristic", "approximate", or "might be too slow". Pick reasoning for a completed submission that failed a test because of a wrong algorithm, formula, edge case, or complexity, even when tests_passed > 0. Pick context_stalling on incomplete max_output_tokens traces showing repeated code drafts, repeated finalization cues, or circular repetition (tail_lexical_uniqueness <= 0.10). Pick no_supported_failure only as a last resort: (1) a completed submission passed 10 or more tests and failed one hidden test with no concrete bug visible in the code or reasoning, OR (2) generation hit max_output_tokens during ongoing unresolved math with code_drafts_in_reasoning=0 and non-repetitive tail (tail_lexical_uniqueness > 0.10).'
             }
         ) AS failure_group
     FROM failed_traces t
@@ -69,6 +69,13 @@ SELECT
     s.tests_total AS tests_total,
     CASE
         WHEN s.failure_group = 'no_supported_failure' THEN 'no_supported_failure'
+        WHEN s.failure_group IN ('reasoning', 'owner_compliance') AND s.tests_passed = 0 AND s.tests_total = 1 AND AI.IF(
+            PROMPT(
+                'The submission failed its only visible sample test. Does [PROBLEM] say that any of several valid answers is accepted (e.g., "any of them will be accepted", "you may print any of them"), and is Model stdout a plausible valid alternative that differs from Expected stdout only in which valid answer it chose? Answer FALSE when the problem has a unique answer or Model stdout breaks a stated condition. {0}',
+                s.trace_text
+            ),
+            {'selectivity': 0.4}
+        ) THEN 'GRD-EQV'
         WHEN s.failure_group = 'reasoning' AND s.tests_passed > 0 AND AI.IF(
             PROMPT(
                 'Does the [PROBLEM] explicitly allow multiple valid solutions (e.g., "print any of them", "any valid", "find a set", "any optimal") while the code failed a hidden test (tests_passed > 0, no failing test input shown) with only a Wrong Answer output mismatch and no visible bug in the code? Problems with a unique expected answer, Time Limit Exceeded, or Runtime Error must answer FALSE. {0}',
