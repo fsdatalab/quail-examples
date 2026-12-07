@@ -70,3 +70,49 @@ license.
   repository. `autofa-failure-tagging/download_data.py` downloads AutoFA's
   bundled LiveCodeBench rollout archives (`eval_data/{super,inkling,glm}.tar.zst`)
   directly on demand for local or Modal execution.
+
+---
+
+## Atlantic-CC / Generative Curation (`atlantic-cc-curation`)
+
+- **Paper:** Michael J. Ryan, William Held, Suhas Kotha, Yejin Choi, Diyi Yang,
+  and Percy Liang (Stanford University & Open Athena),
+  [*Generative Curation Yields Bigger and Better Data for Pretraining LLMs*](https://arxiv.org/abs/2612.02061),
+  arXiv:2612.02061 (2026).
+- **Code Repository:** <https://github.com/marin-community/atlantic-cc>
+  (Apache-2.0 License, pinned at commit `5df9bcc48e7b5e968565725546580efc0350ac30`).
+- **Classifier Weights & Release Card:**
+  <https://huggingface.co/datasets/commoncrawl/atlantic-cc-v1.0> and
+  <https://huggingface.co/collections/marin-community/atlantic-cc>.
+- **What is adapted in `atlantic-cc-curation`:**
+  - `atlantic-cc-curation/queries/curate_pages.sql` copies the Phase 2
+    Extraction Spec verbatim from Appendix D of arXiv:2612.02061 and preserves
+    every rule of the Phase 1 Filter Spec verbatim while mapping the final
+    `KEEP` / `[NO_USEFUL_CONTENT]` output directive onto Quail's boolean
+    `TRUE` / `FALSE` answer format (`AI.IF` and `AI.SCORE`).
+  - `atlantic-cc-curation/queries/filter_and_score.sql` uses the same Appendix D
+    Phase 1 Filter Spec for `AI.IF` and `AI.SCORE`.
+  - `atlantic-cc-curation/download_data.py` adapts the HTML charset decoding
+    cascade and `<body>` prefilter logic from `marin-community/atlantic-cc`
+    (Apache-2.0) and downloads the pinned per-WARC `survivors.parquet` score
+    tables (document IDs and classifier floats only, no web text) at runtime.
+
+---
+
+## Common Crawl (`atlantic-cc-curation`)
+
+- **Source:** Common Crawl Foundation — <https://commoncrawl.org>
+  (`https://data.commoncrawl.org/crawl-data/...` and
+  <https://huggingface.co/datasets/commoncrawl/atlantic-cc-v1.0>).
+- **Terms of Use (NOT an open-source license):** Common Crawl distributes raw
+  WARC archives and Atlantic-CC v1.0 under the
+  [Common Crawl Terms of Use](https://commoncrawl.org/terms-of-use), which
+  grant a limited, non-assignable, non-transferable, non-sublicensable license
+  to access and use the crawled content. Third-party web pages in Common Crawl
+  remain subject to their respective owners' copyrights and terms of service.
+- **Usage:** No Common Crawl WARC records or Atlantic-CC dataset rows are
+  vendored, redistributed, or sublicensed in this repository.
+  `atlantic-cc-curation/download_data.py` fetches Common Crawl WARC files
+  directly from `https://data.commoncrawl.org` at runtime into the gitignored
+  `data/` directory (or a user's private Modal volume), and committed files
+  under `atlantic-cc-curation/results/` contain aggregate statistics only.
