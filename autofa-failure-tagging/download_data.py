@@ -58,12 +58,33 @@ PROBLEM_STORAGE_CHARS = 8_000
 REASONING_HEAD_CHARS = 12_000
 REASONING_MID_CHARS = 4_000
 REASONING_TAIL_CHARS = 6_000
+REASONING_COMPACT_CHARS = 6_500
+REASONING_LONG_CHARS = 28_000
 RESPONSE_STORAGE_CHARS = 8_000
 GRADER_FIELD_CHARS = 1_200
 
 READY_CUE_RE = re.compile(
     r"(?i)\b(final answer|final solution|let me finalize|write the final|ready to write|DONE\.)"
 )
+FILLER_RE = re.compile(
+    r"(?i)^(wait|hmm+|okay|ok|yes|no|right|correct|good|great|done|so|well|uh+|oh|aha|"
+    r"interesting|alright|actually|hold on|let'?s see|let me think|let'?s think|"
+    r"now|next|then|sure|indeed|exactly|perfect|nice|awesome|oops|whoa)[\s.,!?:;\-—…]*$"
+)
+RECHECK_RE = re.compile(
+    r"(?i)^(let me (double[- ]?check|re-?check|re-?verify|check again|re-?derive|start over)|"
+    r"let'?s (double[- ]?check|re-?check|check again|re-?verify|start over|re-?derive|test again|trace again)|"
+    r"double[- ]?check|check again|re-?verify|start over|let me check (this|that|it) again)"
+)
+SIGNAL_RE = re.compile(
+    r"(?i)\b(therefore|thus|conclude|conclusion|final|approach|algorithm|complexity|O\(|"
+    r"time limit|TLE|too slow|edge case|corner case|bug|wrong|incorrect|fails|crash|error|"
+    r"index|bound|overflow|modulo|base case|dp\[|heuristic|guess|unsure|hope|approximate|"
+    r"assume|suppose|probably|might be|let'?s implement|write the code|ready to write)\b"
+)
+FENCE_RE = re.compile(r"(```[\s\S]*?(?:```|$))")
+PARA_SPLIT_RE = re.compile(r"\n\s*\n+")
+NON_WORD_RE = re.compile(r"\W+")
 
 ROLLOUTS_SCHEMA = pa.schema([
     ("id", pa.string()),
@@ -91,6 +112,8 @@ ROLLOUTS_SCHEMA = pa.schema([
     ("reasoning_head", pa.string()),
     ("reasoning_mid", pa.string()),
     ("reasoning_tail", pa.string()),
+    ("reasoning_compact", pa.string()),
+    ("reasoning_long", pa.string()),
     ("final_response", pa.string()),
     ("grader_evidence", pa.string()),
 ])
@@ -121,6 +144,267 @@ def _cut_middle(text: str, limit: int) -> str:
     tail = limit - head
     omitted = len(text) - limit
     return f"{text[:head]}\n[... {omitted} characters omitted ...]\n{text[-tail:]}"
+
+
+def _clip_block(text: str, limit: int, label: str = "trimmed") -> str:
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    if limit <= 80:
+        return text[:limit]
+    head = (limit * 3) // 5
+    tail = limit - head - 30
+    return f"{text[:head].rstrip()}\n[... {label} ...]\n{text[-tail:].lstrip()}"
+
+
+def _pick_key_lines(text: str, limit: int) -> str:
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return text[:limit]
+    chosen = [(0, lines[0])]
+    used = {0}
+    for i, ln in enumerate(lines):
+        if i not in used and SIGNAL_RE.search(ln):
+            chosen.append((i, ln))
+            used.add(i)
+            if len(chosen) >= 12:
+                break
+    if len(lines) - 1 not in used:
+        chosen.append((len(lines) - 1, lines[-1]))
+    chosen.sort(key=lambda x: x[0])
+    out: list[str] = []
+    total = 0
+    for _, ln in chosen:
+        ln_short = ln[:220] + ("..." if len(ln) > 220 else "")
+        if total + len(ln_short) + 1 > limit:
+            if not out:
+                out.append(ln_short[:limit])
+            break
+        out.append(ln_short)
+        total += len(ln_short) + 1
+    return "\n".join(out)
+
+
+def compact_reasoning(reasoning: str, target_chars: int = REASONING_COMPACT_CHARS) -> str:
+    """Shorten a full reasoning trace in order while reporting what was collapsed."""
+    raw_len = len(reasoning)
+    if raw_len == 0:
+        return "(no reasoning trace recorded)"
+    if raw_len <= target_chars:
+        return f"[Full reasoning shown: {raw_len:,} characters; nothing collapsed]\n{reasoning}"
+
+    units: list[tuple[str, str]] = []
+    for part in FENCE_RE.split(reasoning):
+        if not part or not part.strip():
+            continue
+        if part.startswith("```"):
+            units.append(("code", part.strip()))
+        else:
+            for para in PARA_SPLIT_RE.split(part):
+                para = para.strip()
+                if para:
+                    units.append(("text", para))
+
+    draft_indices = [i for i, (kind, txt) in enumerate(units) if kind == "code" and len(txt) >= 80]
+    collapsed_drafts = 0
+    retained_drafts = set(draft_indices)
+    if len(draft_indices) > 2:
+        retained_drafts = {draft_indices[0], draft_indices[-1]}
+        collapsed_drafts = len(draft_indices) - 2
+
+    first_draft_idx = draft_indices[0] if draft_indices else -1
+    last_draft_idx = draft_indices[-1] if draft_indices else -1
+    draft_cap_first = min(1_500, max(500, target_chars // 10))
+    draft_cap_last = min(2_400, max(800, target_chars // 6))
+
+    cleaned: list[tuple[str, str]] = []
+    filler_dropped = 0
+    rechecks_collapsed = 0
+    dup_collapsed = 0
+    seen_keys: set[str] = set()
+    recent_recheck_run = 0
+    pending_draft_drops = 0
+    pending_recheck_drops = 0
+
+    def flush_markers() -> None:
+        nonlocal pending_draft_drops, pending_recheck_drops
+        parts: list[str] = []
+        if pending_draft_drops:
+            label = "code drafts" if pending_draft_drops != 1 else "code draft"
+            parts.append(f"{pending_draft_drops} {label} collapsed")
+            pending_draft_drops = 0
+        if pending_recheck_drops:
+            label = "repeated re-checks/restarts" if pending_recheck_drops != 1 else "repeated re-check/restart"
+            parts.append(f"{pending_recheck_drops} {label} collapsed")
+            pending_recheck_drops = 0
+        if parts:
+            cleaned.append(("marker", f"[... {'; '.join(parts)} ...]"))
+
+    for i, (kind, txt) in enumerate(units):
+        if kind == "code":
+            if len(txt) >= 80 and i not in retained_drafts:
+                pending_draft_drops += 1
+                continue
+            flush_markers()
+            recent_recheck_run = 0
+            if i == first_draft_idx and collapsed_drafts > 0:
+                cleaned.append(("draft_first", "[first code draft]\n" + _clip_block(txt, draft_cap_first, "first draft shortened")))
+            elif i == last_draft_idx and collapsed_drafts > 0:
+                cleaned.append(("draft_last", "[last code draft]\n" + _clip_block(txt, draft_cap_last, "last draft shortened")))
+            else:
+                cleaned.append(("code", _clip_block(txt, draft_cap_first, "code snippet shortened")))
+            continue
+
+        if len(txt) >= 120:
+            words = txt[:1000].split()
+            if len(words) >= 25 and len(set(w.lower() for w in words)) / len(words) < 0.25:
+                pending_recheck_drops += 1
+                rechecks_collapsed += 1
+                continue
+
+        if len(txt) <= 70 and (FILLER_RE.match(txt) or not any(ch.isalnum() for ch in txt)):
+            filler_dropped += 1
+            continue
+
+        if "\n" in txt:
+            lines = txt.splitlines()
+            if len(lines) >= 5:
+                out_l: list[str] = []
+                prev_l: str | None = None
+                run_l = 0
+                removed_l = 0
+                for ln in lines:
+                    k_l = ln.strip().lower()[:80]
+                    if k_l and k_l == prev_l:
+                        run_l += 1
+                        removed_l += 1
+                    else:
+                        if run_l >= 2:
+                            out_l.append(f"[... line repeated {run_l + 1}x ...]")
+                        out_l.append(ln)
+                        prev_l = k_l
+                        run_l = 0
+                if run_l >= 2:
+                    out_l.append(f"[... line repeated {run_l + 1}x ...]")
+                if removed_l >= 3:
+                    txt = "\n".join(out_l)
+                    dup_collapsed += 1
+
+        key = NON_WORD_RE.sub(" ", txt[:160].lower()).strip()[:100]
+        if len(key) >= 25:
+            if key in seen_keys:
+                pending_recheck_drops += 1
+                dup_collapsed += 1
+                continue
+            seen_keys.add(key)
+
+        if RECHECK_RE.match(txt):
+            recent_recheck_run += 1
+            if recent_recheck_run > 1:
+                pending_recheck_drops += 1
+                rechecks_collapsed += 1
+                continue
+        else:
+            recent_recheck_run = 0
+
+        flush_markers()
+        cleaned.append(("text", txt))
+
+    flush_markers()
+
+    joined_all = "\n\n".join(txt for _, txt in cleaned)
+    steps_shortened = 0
+    if len(joined_all) <= target_chars:
+        body = joined_all
+    else:
+        n = len(cleaned)
+        open_budget = int(target_chars * 0.14)
+        end_budget = int(target_chars * 0.46)
+        mid_budget = target_chars - open_budget - end_budget
+
+        open_parts: list[str] = []
+        open_len = 0
+        open_end_idx = 0
+        for idx, (kind, txt) in enumerate(cleaned):
+            rem = open_budget - open_len
+            if rem <= 80 and open_parts:
+                break
+            piece = txt if kind != "text" else _pick_key_lines(txt, min(len(txt), rem))
+            open_parts.append(piece[: max(120, rem)])
+            open_len += len(open_parts[-1]) + 2
+            open_end_idx = idx + 1
+            if open_len >= open_budget:
+                break
+
+        end_parts: list[str] = []
+        end_len = 0
+        end_start_idx = n
+        for idx in range(n - 1, open_end_idx - 1, -1):
+            kind, txt = cleaned[idx]
+            rem = end_budget - end_len
+            if rem <= 100 and end_parts:
+                break
+            if len(txt) <= rem:
+                end_parts.append(txt)
+                end_len += len(txt) + 2
+                end_start_idx = idx
+            else:
+                piece = _clip_block(txt, rem, "code shortened") if kind != "text" else txt[-rem:].lstrip()
+                end_parts.append(piece)
+                end_len += len(piece) + 2
+                end_start_idx = idx
+                break
+        end_parts.reverse()
+
+        mid_units = cleaned[open_end_idx:end_start_idx]
+        mid_parts: list[str] = []
+        if mid_units:
+            n_slices = min(12, max(1, len(mid_units)))
+            per_slice = max(140, mid_budget // n_slices)
+            slice_size = max(1, (len(mid_units) + n_slices - 1) // n_slices)
+            for s in range(0, len(mid_units), slice_size):
+                chunk = mid_units[s : s + slice_size]
+                drafts = [t for k, t in chunk if k in ("draft_first", "draft_last")]
+                markers = [t for k, t in chunk if k == "marker"]
+                texts = [t for k, t in chunk if k in ("text", "code")]
+                pieces: list[str] = []
+                if drafts:
+                    pieces.append(drafts[0][: min(draft_cap_last, max(per_slice, 500))])
+                chunk_text = "\n".join(texts)
+                if chunk_text:
+                    rem = max(120, per_slice - sum(len(p) for p in pieces))
+                    if len(chunk_text) > rem:
+                        steps_shortened += 1
+                    pieces.append(_pick_key_lines(chunk_text, rem))
+                if markers and not any("collapsed" in p for p in pieces):
+                    pieces.append(markers[0])
+                if pieces:
+                    mid_parts.append("\n".join(pieces))
+
+        sections: list[str] = []
+        if open_parts:
+            sections.append("[start]\n" + "\n\n".join(open_parts))
+        if mid_parts:
+            sections.append("[shortened steps in order]\n" + "\n\n".join(mid_parts))
+        if end_parts:
+            sections.append("[end]\n" + "\n\n".join(end_parts))
+        body = "\n\n".join(sections)
+
+    removed = max(0, raw_len - len(body))
+    notes: list[str] = []
+    if collapsed_drafts > 0:
+        notes.append(f"{collapsed_drafts} earlier code drafts collapsed (first and last shown)")
+    total_rechecks = rechecks_collapsed + dup_collapsed
+    if total_rechecks > 0:
+        notes.append(f"{total_rechecks} repeated re-checks/restarts collapsed")
+    if filler_dropped > 0:
+        notes.append(f"{filler_dropped} filler lines dropped")
+    notes.append(f"{removed:,} of {raw_len:,} reasoning characters removed")
+    header = "[Display shortened: " + "; ".join(notes) + "]"
+    return f"{header}\n{body}"
 
 
 def _download_file(url: str, dest: Path, *, force: bool = False) -> Path:
@@ -317,6 +601,16 @@ def load_rollouts_from_archive(
             if reasoning_chars > REASONING_HEAD_CHARS
             else ""
         )
+        reasoning_compact = (
+            compact_reasoning(reasoning, REASONING_COMPACT_CHARS)
+            if reward <= 0.0
+            else ""
+        )
+        reasoning_long = (
+            compact_reasoning(reasoning, REASONING_LONG_CHARS)
+            if reward <= 0.0
+            else ""
+        )
         final_response_bounded = _cut_middle(final_response, RESPONSE_STORAGE_CHARS)
         grader_evidence = _format_grader_evidence(tests_passed, tests_total, metadata)
 
@@ -346,6 +640,8 @@ def load_rollouts_from_archive(
             "reasoning_head": reasoning_head,
             "reasoning_mid": reasoning_mid,
             "reasoning_tail": reasoning_tail,
+            "reasoning_compact": reasoning_compact,
+            "reasoning_long": reasoning_long,
             "final_response": final_response_bounded,
             "grader_evidence": grader_evidence,
         })
@@ -491,7 +787,7 @@ def download_and_prepare(
         pq.write_table(ref_table, reference_path)
 
     summary = {
-        "schema_version": 5,
+        "schema_version": 7,
         "source_repo": AUTOFA_REPO,
         "source_revision": AUTOFA_REVISION,
         "include_passed": include_passed,

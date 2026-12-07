@@ -55,7 +55,7 @@ QUERIES_DIR = EXAMPLE_DIR / "queries"
 
 DEFAULT_MODEL = "qwen4-35b-a3b-fp8"
 DEFAULT_DEVICE = "h100-sxm"
-DATA_SCHEMA_VERSION = 5
+DATA_SCHEMA_VERSION = 7
 
 # Matches Quail's documented Modal image base and kernel/HF cache conventions
 # (see fsdatalab/quail: quail/deploy/images.py).
@@ -87,6 +87,8 @@ DEVICE_TO_MODAL_GPU = {
 
 ARTIFACT_FILES = (
     "labels.csv",
+    "pass1_labels.csv",
+    "pass2_labels.csv",
     "breakdown_by_model.csv",
     "comparison_vs_autofa.json",
     "induced_hypotheses.csv",
@@ -284,6 +286,56 @@ def inspect_rollouts(data_dir: Path, ids: list[str]) -> None:
             print(f"[FINAL RESPONSE] {r['final_response'][:600].replace(chr(10), ' ')}")
 
 
+def _clean_report(raw_report: dict | None) -> dict:
+    raw = dict(raw_report) if raw_report else {}
+    drop_keys = ("executed_plan", "memory_trace", "memory_workers")
+    report: dict = {}
+    for k, v in raw.items():
+        if k in drop_keys:
+            continue
+        if k == "regions" and isinstance(v, list):
+            report[k] = [
+                {rk: rv for rk, rv in reg.items() if rk not in drop_keys}
+                if isinstance(reg, dict)
+                else reg
+                for reg in v
+            ]
+        else:
+            report[k] = v
+    return report
+
+
+def _report_totals(report: dict) -> dict:
+    regions = report.get("regions") if isinstance(report, dict) else None
+    if isinstance(regions, list) and regions:
+        wall_s = sum(float(r.get("wall_s") or 0.0) for r in regions if isinstance(r, dict))
+        boot_s = sum(float(r.get("boot_s") or 0.0) for r in regions if isinstance(r, dict))
+        fresh_tokens = sum(int(r.get("fresh_tokens") or 0) for r in regions if isinstance(r, dict))
+        usd = sum(float(r.get("usd_per_query") or 0.0) for r in regions if isinstance(r, dict))
+        return {
+            "wall_s": round(wall_s, 3),
+            "boot_s": round(boot_s, 3),
+            "fresh_tokens": fresh_tokens,
+            "usd_per_query": round(usd, 6),
+        }
+    return {
+        "wall_s": round(float(report.get("wall_s") or 0.0), 3),
+        "boot_s": round(float(report.get("boot_s") or 0.0), 3),
+        "fresh_tokens": int(report.get("fresh_tokens") or 0),
+        "usd_per_query": round(float(report.get("usd_per_query") or 0.0), 6),
+    }
+
+
+ESCALATION_AI_IF_SQL = """    ,
+    AI.IF(
+        PROMPT(
+            'Was [MODEL REASONING] shortened or collapsed too much to name the failure cause with verbatim evidence? Answer TRUE only when collapsed drafts or shortened middle steps hide the actual mistake or stall and reading more of the reasoning or code is needed; answer FALSE when the visible text already proves the cause or when only hidden test inputs are missing. {0}',
+            s.trace_text
+        ),
+        {'selectivity': 0.2}
+    ) AS needs_escalation"""
+
+
 def run_pipeline(
     *,
     data_dir: Path = DEFAULT_DATA_DIR,
@@ -295,6 +347,7 @@ def run_pipeline(
     limit: int | None = None,
     rollout_ids: list[str] | None = None,
     query_mode: str = "tag",
+    escalation_trigger: str = "either",
     custom_sql: str | None = None,
     custom_sql_name: str = "custom.sql",
     explain_only: bool = False,
@@ -328,9 +381,14 @@ def run_pipeline(
     rollouts = load_rollouts_table(
         parquet_path, models=models, limit=limit, rollout_ids=effective_ids
     )
-    failed_view_sql = _strip_sql_comments(
-        (QUERIES_DIR / "failed_traces_view.sql").read_text(encoding="utf-8")
-    )
+    if query_mode in ("tag-compact", "tag-escalate"):
+        failed_view_sql = _strip_sql_comments(
+            (QUERIES_DIR / "failed_traces_compact_view.sql").read_text(encoding="utf-8")
+        ).replace("CREATE VIEW failed_traces_compact AS", "CREATE VIEW failed_traces AS", 1)
+    else:
+        failed_view_sql = _strip_sql_comments(
+            (QUERIES_DIR / "failed_traces_view.sql").read_text(encoding="utf-8")
+        )
     behavior_view_path = QUERIES_DIR / "behavior_traces_view.sql"
     behavior_view_sql = (
         _strip_sql_comments(behavior_view_path.read_text(encoding="utf-8"))
@@ -345,6 +403,33 @@ def run_pipeline(
         sql_file = QUERIES_DIR / "tag_failures.sql"
         sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8"))
         sql_name = sql_file.name
+    elif query_mode == "tag-compact":
+        sql_file = QUERIES_DIR / "tag_failures.sql"
+        sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8")).replace(
+            "Compare [SUBMITTED CODE] with what [MODEL REASONING] concluded. Does the code fail to implement the conclusion of the reasoning?",
+            "Compare [SUBMITTED CODE] with the final conclusion at the end of [MODEL REASONING] (ignore earlier discarded drafts or shortened middle steps). Does the code fail to implement the final conclusion?",
+            1,
+        )
+        sql_name = f"{sql_file.name} (compact)"
+    elif query_mode == "tag-escalate":
+        sql_file = QUERIES_DIR / "tag_failures.sql"
+        base_sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8")).replace(
+            "Compare [SUBMITTED CODE] with what [MODEL REASONING] concluded. Does the code fail to implement the conclusion of the reasoning?",
+            "Compare [SUBMITTED CODE] with the final conclusion at the end of [MODEL REASONING] (ignore earlier discarded drafts or shortened middle steps). Does the code fail to implement the final conclusion?",
+            1,
+        )
+        if escalation_trigger in ("ai_if", "either"):
+            anchor = ") AS suspected_gaming\nFROM stage2 s"
+            if anchor not in base_sql:
+                raise RuntimeError("Could not find suspected_gaming anchor in tag_failures.sql")
+            sql = base_sql.replace(
+                anchor,
+                f") AS suspected_gaming{ESCALATION_AI_IF_SQL}\nFROM stage2 s",
+                1,
+            )
+        else:
+            sql = base_sql
+        sql_name = f"{sql_file.name} (two-pass:{escalation_trigger})"
     elif query_mode == "breakdown":
         sql_file = QUERIES_DIR / "breakdown_by_model.sql"
         sql = _strip_sql_comments(sql_file.read_text(encoding="utf-8"))
@@ -406,27 +491,100 @@ def run_pipeline(
             measured_plan + "\n", encoding="utf-8"
         )
         primary_table = _strip_table_qualifiers(result.collect())
+        report = _clean_report(result.report)
+        pass1_report = None
+        pass2_report = None
+        escalated_count = 0
+
+        if query_mode == "tag-escalate":
+            import pyarrow as pa
+
+            pass1_report = report
+            _write_csv(primary_table, output_dir / "pass1_labels.csv")
+            pass1_rows = primary_table.to_pylist()
+            esc_ids: set[str] = set()
+            for r in pass1_rows:
+                need_ai = bool(r.get("needs_escalation"))
+                is_abstain = r.get("failure_mode") == "no_supported_failure"
+                if escalation_trigger == "ai_if" and need_ai:
+                    esc_ids.add(r["id"])
+                elif escalation_trigger == "abstain" and is_abstain:
+                    esc_ids.add(r["id"])
+                elif escalation_trigger == "either" and (need_ai or is_abstain):
+                    esc_ids.add(r["id"])
+            escalated_count = len(esc_ids)
+            print(
+                f"Pass 1 done ({len(pass1_rows)} rows); escalating {escalated_count} rows "
+                f"(trigger={escalation_trigger})",
+                flush=True,
+            )
+
+            pass2_by_id: dict[str, dict] = {}
+            if esc_ids:
+                esc_rollouts = [r for r in rollouts.to_pylist() if r["id"] in esc_ids]
+                esc_table = pa.Table.from_pylist(esc_rollouts, schema=rollouts.schema)
+                session.register(
+                    "rollouts_escalated",
+                    quail.DocumentProvider.from_table(esc_table, id_col="id"),
+                )
+                long_view_sql = _strip_sql_comments(
+                    (QUERIES_DIR / "failed_traces_long_view.sql").read_text(encoding="utf-8")
+                )
+                session.sql(long_view_sql).run()
+                pass2_sql = (
+                    _strip_sql_comments(
+                        (QUERIES_DIR / "tag_failures.sql").read_text(encoding="utf-8")
+                    )
+                    .replace("FROM failed_traces t", "FROM failed_traces_long t", 1)
+                    .replace(
+                        "Compare [SUBMITTED CODE] with what [MODEL REASONING] concluded. Does the code fail to implement the conclusion of the reasoning?",
+                        "Compare [SUBMITTED CODE] with the final conclusion at the end of [MODEL REASONING] (ignore earlier discarded drafts or shortened middle steps). Does the code fail to implement the final conclusion?",
+                        1,
+                    )
+                )
+                res2 = session.sql(pass2_sql).run()
+                pass2_table = _strip_table_qualifiers(res2.collect())
+                pass2_report = _clean_report(res2.report)
+                _write_csv(pass2_table, output_dir / "pass2_labels.csv")
+                pass2_by_id = {r["id"]: r for r in pass2_table.to_pylist()}
+
+            merged_rows: list[dict] = []
+            for r1 in pass1_rows:
+                rid = r1["id"]
+                if rid in pass2_by_id:
+                    row_out = dict(pass2_by_id[rid])
+                    row_out["escalated"] = True
+                    row_out["pass1_failure_mode"] = r1["failure_mode"]
+                    if "needs_escalation" in r1:
+                        row_out["needs_escalation"] = bool(r1["needs_escalation"])
+                else:
+                    row_out = dict(r1)
+                    row_out["escalated"] = False
+                    row_out["pass1_failure_mode"] = r1["failure_mode"]
+                merged_rows.append(row_out)
+
+            primary_table = pa.Table.from_pylist(merged_rows)
+            p1_tot = _report_totals(pass1_report)
+            p2_tot = _report_totals(pass2_report) if pass2_report else {"wall_s": 0.0, "boot_s": 0.0, "fresh_tokens": 0, "usd_per_query": 0.0}
+            report = {
+                "wall_s": round(p1_tot["wall_s"] + p2_tot["wall_s"], 3),
+                "boot_s": round(p1_tot["boot_s"] + p2_tot["boot_s"], 3),
+                "fresh_tokens": p1_tot["fresh_tokens"] + p2_tot["fresh_tokens"],
+                "usd_per_query": round(p1_tot["usd_per_query"] + p2_tot["usd_per_query"], 6),
+                "pass1": p1_tot,
+                "pass2": p2_tot,
+                "escalated_count": escalated_count,
+                "escalation_trigger": escalation_trigger,
+                "pass1_report": pass1_report,
+                "pass2_report": pass2_report,
+            }
+
         elapsed_s = time.perf_counter() - started
-        raw_report = dict(result.report) if result.report else {}
-        drop_keys = ("executed_plan", "memory_trace", "memory_workers")
-        report = {}
-        for k, v in raw_report.items():
-            if k in drop_keys:
-                continue
-            if k == "regions" and isinstance(v, list):
-                report[k] = [
-                    {rk: rv for rk, rv in reg.items() if rk not in drop_keys}
-                    if isinstance(reg, dict)
-                    else reg
-                    for reg in v
-                ]
-            else:
-                report[k] = v
 
         breakdown_table = None
         detector_summary: list[dict] = []
         detector_by_model: list[dict] = []
-        if query_mode == "tag":
+        if query_mode in ("tag", "tag-compact", "tag-escalate"):
             _write_csv(primary_table, output_dir / "labels.csv")
             session.register(
                 "tagged_rollouts",
@@ -472,7 +630,7 @@ def run_pipeline(
 
     comparison = None
     ref_path = data_dir / "autofa_reference.parquet"
-    if query_mode == "tag" and ref_path.exists():
+    if query_mode in ("tag", "tag-compact", "tag-escalate") and ref_path.exists():
         ref_rows = pq.read_table(ref_path).to_pylist()
         comparison = compare_labels(primary_table.to_pylist(), ref_rows)
         (output_dir / "comparison_vs_autofa.json").write_text(
@@ -635,6 +793,7 @@ if modal is not None:
         limit: int | None = None,
         rollout_ids: list[str] | None = None,
         query_mode: str = "tag",
+        escalation_trigger: str = "either",
         custom_sql: str | None = None,
         custom_sql_name: str = "custom.sql",
         force_download: bool = False,
@@ -685,6 +844,7 @@ if modal is not None:
             limit=limit,
             rollout_ids=rollout_ids,
             query_mode=query_mode,
+            escalation_trigger=escalation_trigger,
             custom_sql=custom_sql,
             custom_sql_name=custom_sql_name,
         )
@@ -709,6 +869,7 @@ if modal is not None:
         limit: int = 0,
         ids_file: str = "",
         query: str = "tag",
+        escalation_trigger: str = "either",
         sql_file: str = "",
         output_dir: str = "outputs",
         force_download: bool = False,
@@ -724,11 +885,15 @@ if modal is not None:
             models: Optional comma-separated subset of AutoFA models (e.g. "super,inkling").
             limit: Max rollouts to evaluate (0 = full table or split).
             ids_file: Optional JSON file containing a list of rollout IDs to evaluate.
-            query: "tag" (top-down taxonomy), "breakdown" (top-down GROUP BY),
+            query: "tag" (top-down taxonomy, 8k budget),
+                "tag-compact" (in-order compact reasoning),
+                "tag-escalate" (two-pass compact -> 30k escalation),
+                "breakdown" (top-down GROUP BY),
                 "induce" (bottom-up Round 1 AI.MAP over 45 failures),
                 "discover-panel" (bottom-up detector scoring on 240-rollout panel),
                 "discover" (bottom-up detector validation on all 4,086 rollouts),
                 or "sql" (run custom --sql-file).
+            escalation_trigger: Escalation trigger for "tag-escalate" ("abstain", "ai_if", or "either").
             sql_file: Optional path to a custom Quail SQL file (used with --query sql or to override).
             output_dir: Local directory where CSV/JSON/plan outputs are written.
             force_download: Re-download AutoFA archives on Modal even if cached.
@@ -769,6 +934,7 @@ if modal is not None:
                 limit=effective_limit,
                 rollout_ids=rollout_ids,
                 query_mode=query,
+                escalation_trigger=escalation_trigger,
                 custom_sql=custom_sql,
                 custom_sql_name=custom_sql_name,
                 explain_only=True,
@@ -796,6 +962,7 @@ if modal is not None:
             limit=effective_limit,
             rollout_ids=rollout_ids,
             query_mode=query,
+            escalation_trigger=escalation_trigger,
             custom_sql=custom_sql,
             custom_sql_name=custom_sql_name,
             force_download=force_download,
