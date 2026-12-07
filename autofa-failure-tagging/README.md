@@ -168,8 +168,8 @@ reads every token of a run, which matters for long multi-turn agent runs. Quail
 reaches 330x lower cost by reading an 8,000-character budget per single-turn
 (one prompt, one response) run.
 [`DETAILS.md`](./DETAILS.md#character-budgets-on-the-tuning-split) compares
-budgets of 8,000, 15,000, and 30,000 characters and reports the reasoning-code
-mismatch results.
+budgets of 8,000, 15,000, and 30,000 characters, compact in-order reasoning,
+two-pass escalation, and the reasoning-code mismatch check.
 
 ## How the query works
 

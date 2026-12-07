@@ -86,47 +86,92 @@ reads about 5,300 characters of reasoning.
 ## Character budgets on the tuning split
 
 Experiments on the 100-run tuning split ([`tuning_ids.json`](./tuning_ids.json))
-compared three priority-ordered character budgets against the previous setup and
-an earlier compact setup. The previous setup included model name, status, token
-counts, four reasoning statistics, up to 12,000 characters of reasoning, 5,000
-characters of submitted code, and 5,000 characters of problem statement.
-`download_data.py` stores at most 22,000 characters of reasoning per run, so the
-30,000-character budget averages 25,944 characters.
+compared priority-ordered character budgets against the previous setup, a short
+slice setup, and two trace-compaction setups inspired by `@wjayesh`'s guide
+[*A Practical Guide to Evaluating Agent Traces*](https://x.com/wjayesh/status/2127801451254845826).
+The previous setup included model name, status, token counts, four reasoning
+statistics, up to 12,000 characters of reasoning, 5,000 characters of submitted
+code, and 5,000 characters of problem statement. `download_data.py` stores up to
+22,000 excerpt characters per run for the budget views, so the 30,000-character
+budget averages 25,944 characters.
 
-| Setup | Characters per run (mean / max) | Fresh tokens | Query time | Cost | Same cause | Same fault category |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Previous setup | 16,552 / 21,618 | 1,201,346 | 48.1 s | $0.053 | 57% | 76% |
-| 8,000 characters, priority display order | 8,153 / 8,287 | 705,003 | 39.8 s | $0.044 | 53% | 72% |
-| 15,000 characters, priority display order | 15,091 / 15,298 | 1,117,055 | 53.0 s | $0.058 | 52% | 68% |
-| 30,000 characters, priority display order | 25,944 / 30,318 | 1,795,687 | 115.6 s | $0.127 | 58% | 76% |
-| **8,000 characters, reading order** | **8,153 / 8,287** | **675,837** | **19.9 s** | **$0.022** | **61%** | **78%** |
-| 15,000 characters, reading order | 15,091 / 15,298 | 1,089,317 | 66.4 s | $0.073 | 61% | 76% |
-| 30,000 characters, reading order | 25,944 / 30,318 | 1,764,742 | 81.1 s | $0.089 | 58% | 75% |
-| Last 2,000 reasoning + up to 5,000 code | 6,211 / 11,192 | 497,321 | 24.1 s | $0.026 | 62% | 81% |
+Two additional setups test full-trace compaction in chronological order (built
+in `download_data.py` from the full raw reasoning, which averages 378,292
+characters):
+
+- **A. Compact reasoning** (`--query tag-compact`,
+  `queries/failed_traces_compact_view.sql`): `compact_reasoning()` retains every
+  phase of the raw reasoning in chronological order, collapses intermediate code
+  drafts to the first and last draft, collapses repeated re-checks and restarts,
+  drops filler lines, and prepends an explicit note stating what was collapsed
+  and how many reasoning characters were removed. Grader evidence, trimmed
+  problem statement, and submitted code stay as before, averaging 10,101
+  characters per run on the tuning split (10,243 across all 581 failed runs).
+- **B. Two-pass with escalation** (`--query tag-escalate`,
+  `queries/failed_traces_long_view.sql`): Pass 1 runs on the compact input (A).
+  Escalated runs rerun in the same Quail session on a longer view averaging
+  29,937 characters on the tuning split (full raw reasoning verbatim up to
+  28,000 characters, otherwise 28,000 characters of detailed in-order compact
+  reasoning, plus full submitted code and full problem statement). Experiments
+  tested two escalation triggers: `no_supported_failure` from Pass 1 (`abstain`)
+  and an `AI.IF` asking whether the shortened reasoning hid details needed to
+  name a cause with evidence (`ai_if`).
+
+| Setup | Characters per run (mean / max) | Fresh tokens | Query time | Cost | Same cause | Same fault category | Same cause where AutoFA finds one |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous setup | 16,552 / 21,618 | 1,201,346 | 48.0 s | $0.053 | 57% | 76% | 54.2% |
+| 8,000 characters, priority display order | 8,153 / 8,287 | 705,003 | 39.8 s | $0.044 | 53% | 72% | 45.8% |
+| 15,000 characters, priority display order | 15,091 / 15,298 | 1,117,055 | 53.0 s | $0.058 | 52% | 68% | 44.4% |
+| 30,000 characters, priority display order | 25,944 / 30,318 | 1,795,687 | 115.6 s | $0.127 | 58% | 76% | 50.0% |
+| 8,000 characters, reading order | 8,153 / 8,287 | 675,837 | 19.9 s | $0.022 | 61% | 78% | 55.6% |
+| **8,000 characters, reading order + mismatch check** | **8,153 / 8,287** | **849,149** | **32.1 s** | **$0.035** | **60%** | **79%** | **54.2%** |
+| 15,000 characters, reading order | 15,091 / 15,298 | 1,089,317 | 66.4 s | $0.073 | 61% | 76% | 55.6% |
+| 30,000 characters, reading order | 25,944 / 30,318 | 1,764,742 | 81.1 s | $0.089 | 58% | 75% | 51.4% |
+| Last 2,000 reasoning + up to 5,000 code | 6,211 / 11,192 | 497,321 | 24.1 s | $0.026 | 62% | 81% | 54.2% |
+| A. Compact reasoning (in order) | 10,101 / 14,235 | 988,997 | 45.2 s | $0.050 | 59% | 77% | 58.3% |
+| B. Two-pass (`no_supported_failure` -> 30k; 27 escalated) | 10,101 -> 29,937 | 1,710,213 | 76.5 s | $0.084 | 57% | 76% | 59.7% |
+| B. Two-pass (`AI.IF` -> 30k; 95 escalated) | 10,101 -> 29,937 | 3,598,989 | 191.2 s | $0.210 | 58% | 78% | 58.3% |
 
 Displaying sections in priority order (grader evidence first, problem statement
 last) dropped `GRD-EQV` matches from 9 of 11 to 3 of 11 because the LLM sees the
 problem statement's "any valid answer" cue after the grader output. Displaying
-the exact same budgeted sections in reading order (problem statement, reasoning,
-submitted code, grader evidence) recovered the matches. Larger character budgets
-did not raise agreement: 30,000 characters agreed less often than 8,000
-characters while costing 4x as much. Query times on 100 runs vary by 10 s or
-more across runs, so fresh tokens measure GPU work more reliably. The default
-query uses the 8,000-character budget in reading order.
+the budgeted sections in reading order (problem statement, reasoning, submitted
+code, grader evidence) recovered the matches. Larger single-pass budgets did not
+raise agreement: 30,000 characters agreed less often than 8,000 characters while
+costing 4x as much.
 
-Full 581-run results (with 481-run held-out split in parentheses):
+Two-pass escalation (B) did not beat single-pass classification on overall
+agreement-for-cost. The `AI.IF` trigger escalated 95 of 100 runs because the
+explicit shortening header reports hundreds of thousands of removed characters,
+quadrupling cost ($0.210 vs $0.050). Escalating on `no_supported_failure`
+triggered 27 of 100 runs ($0.084 total: 22.2 s Pass 1 plus 54.3 s Pass 2) and
+changed 5 of 27 labels (2 exact gains on `RSN-OTH` and `RSN-INF`, 3 false
+`CTX-ST` labels). Across all 95 escalated runs, 74 labels stayed unchanged on
+the 30,000-character view and 21 changed (8 gains, 9 losses, 4 wrong-to-wrong).
+Most `no_supported_failure` runs lack hidden test inputs in the grader evidence,
+so longer reasoning cannot supply the missing input.
 
-| Setup | Fresh tokens | Query time | Cost | Same cause (held out) | Same fault category (held out) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Previous setup | 7,055,539 | 267.4 s | $0.29 | 49.4% (47.6%) | 72.8% (71.9%) |
-| Last 2,000 reasoning + up to 5,000 code | 2,528,503 | 77.8 s | $0.085 | 52.3% (50.7%) | 74.9% (74.2%) |
-| 8,000 characters, reading order | 3,557,569 | 119.0 s | $0.13 | 50.9% (49.1%) | 71.6% (70.5%) |
-| **8,000 characters, reading order + mismatch check** | **4,470,044** | **100.8 s** | **$0.11** | **50.9% (49.1%)** | **73.5% (72.6%)** |
+Full 581-run results (with the 481-run held-out split in parentheses):
 
-The 8,000-character budget beats the previous setup on agreement at 38% of the
-cost. The setup with the last 2,000 characters of reasoning and up to 5,000
+| Setup | Characters per run (mean / max) | Fresh tokens | Query time | Cost | Same cause (held out) | Same fault category (held out) | Same cause where AutoFA finds one (held out) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous setup | 16,552 / 21,618 | 7,055,539 | 267.4 s | $0.29 | 49.4% (47.6%) | 72.8% (71.9%) | 45.5% (43.4%) |
+| Last 2,000 reasoning + up to 5,000 code | 6,211 / 11,192 | 2,528,503 | 77.8 s | $0.085 | 52.3% (50.7%) | 74.9% (74.2%) | 44.3% (42.5%) |
+| 8,000 characters, reading order | 8,153 / 8,287 | 3,557,569 | 119.0 s | $0.13 | 50.9% (49.1%) | 71.6% (70.5%) | 43.1% (40.8%) |
+| **8,000 characters, reading order + mismatch check** | **8,153 / 8,287** | **4,470,044** | **100.8 s** | **$0.11** | **50.9% (49.1%)** | **73.5% (72.6%)** | **44.5% (42.2%)** |
+| A. Compact reasoning (in order) | 10,243 / 14,235 | 5,390,955 | 138.1 s | $0.15 | 49.2% (47.8%) | 71.9% (71.1%) | 49.0% (48.0%) |
+
+The 8,000-character budget with the mismatch check beats the previous setup, A,
+and B on overall agreement-for-cost ($0.11 vs $0.15 for A and $0.29 for the
+previous setup). Compact reasoning (A) excels on localized causes, raising
+held-out localized agreement from 42.2% to 48.0% (+5.8 points) and lifting
+`CTX-ST` matches across all 581 runs from 56 of 99 to 89 of 99 because the
+collapse note exposes repeated code drafts across 600,000-character traces. The
+collapse note also nudges 55 AutoFA `no_supported_failure` runs into `CTX-ST`
+(against 29 for the 8,000-character budget), lowering overall exact agreement to
+49.2%. The setup with the last 2,000 characters of reasoning and up to 5,000
 characters of submitted code agrees with AutoFA more often on the held-out split
-by 1.6 points on both metrics at 77% of the cost, because AutoFA often cites a
+by 1.6 points on both overall metrics at $0.085, because AutoFA often cites a
 slip in the submitted code.
 
 ## Reasoning-code mismatch check
