@@ -21,6 +21,7 @@ anyone can run it on a GPU out of the box.
 | Example | What it shows | Quail functions | Dataset | Inspired by |
 | --- | --- | --- | --- | --- |
 | [`autofa-failure-tagging`](./autofa-failure-tagging) | Full NVIDIA AutoFA workflow in SQL: preflight gaming screen, top-down 53-leaf taxonomy classification + evidence spans, and bottom-up failure discovery + leak-free detector validation across all passing & failing rollouts (plus agent [`SKILL.md`](./autofa-failure-tagging/SKILL.md)) | `AI.CLASSIFY`, `AI.MAP`, `AI.EXTRACT`, `AI.EXTRACT_SPAN`, `AI.IF` | LiveCodeBench v6 rollouts for 3 models (4,086 total: 3,505 pass + 581 fail, fetched at runtime from AutoFA) | [NVIDIA AutoFA](https://github.com/NVIDIA/AutoFA) ([blog](https://huggingface.co/blog/nvidia/autofa)) |
+| [`omni-extract`](./omni-extract) | Schema-driven PDF field extraction with character-span citations in Quail SQL, scored on OmniExtractBench (620 PDFs, 20,001 pages) at $0.74 per 1,000 pages | `AI.PARSE_DOCUMENT`, `AI.PDF_PAGES`, `AI.EXTRACT`, `AI.EXTRACT_SPAN`, `AI.CLASSIFY`, `AI.IF`, `AI.MAP` | OmniExtractBench v1.1 (620 PDFs, 20,001 pages, 4 suites, fetched at runtime from Hugging Face) | [Datalab Lumen Extract](https://www.datalab.to/blog/introducing-lumen-extract) & [OmniExtractBench](https://github.com/datalab-to/omni_extract_bench) |
 
 ## Quick start
 

@@ -70,3 +70,27 @@ license.
   repository. `autofa-failure-tagging/download_data.py` downloads AutoFA's
   bundled LiveCodeBench rollout archives (`eval_data/{super,inkling,glm}.tar.zst`)
   directly on demand for local or Modal execution.
+
+---
+
+## OmniExtractBench Dataset and Scorer (`omni-extract`)
+
+- **Dataset source:** <https://huggingface.co/datasets/datalab-to/omni_extract_bench>
+  (Datalab, dataset v1.1, pinned revision `4459377858f750128a446d65c701e08d4250ec32`)
+- **Dataset license:** Creative Commons Attribution 4.0 International
+  ([CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)).
+- **Per-suite upstream licenses and attributions** (full license texts live in
+  `licenses/` inside the Hugging Face dataset):
+  - `extractbench` (329 documents): Apache License 2.0 (upstream authors).
+  - `internal` (202 synthetic documents): Apache License 2.0 (Datalab).
+  - `longarray` (42 documents): CC-BY-4.0 (Extend AI and the LongArray-Extract
+    contributors, <https://huggingface.co/datasets/Extend-AI/LongArray-Extract>,
+    revision `f2ae302`).
+  - `micro1` (47 documents): MIT License (Copyright (c) 2026 Micro1).
+- **Official scorer source:** <https://github.com/datalab-to/omni_extract_bench>
+  (`omni-extract-bench` Python package by Datalab)
+- **Scorer license:** Apache License 2.0.
+- **Usage:** No OmniExtractBench PDFs, schemas, or ground-truth files are
+  vendored in this repository. `omni-extract/download_data.py` downloads them
+  from Hugging Face at runtime, and `omni-extract/results/` stores aggregate
+  scores, metrics, and short demonstration excerpts only.

@@ -1,0 +1,39 @@
+DataFusion:
+ProjectionExec: expr=[doc_id@0 as doc_id, extracted@1 as extracted, extracted_span@2 as citations]
+  CooperativeExec
+    ModelRegionExec: calls=[ai_extract], tables=[documents_plan@d]
+      ProjectionExec: expr=[doc_id@0 as doc_id, pdf@1 as pdf, ai_parse_document(pdf@1) as __quail_expr_0]
+        DataSourceExec: partitions=1, partition_sizes=[1]
+
+model region:
+logical:
+  Projection: d.doc_id, extracted, extracted_span
+    AiNode: extracted = ai_extract(d.__quail_expr_0 AS AI.PARSE_DOCUMENT(d.pdf), named_struct(Utf8("account_number"), Utf8("Bank account number printed on the statement."), Utf8("iban"), Utf8("Account IBAN printed in the identifier block."), Utf8("invoice_number"), Utf8("Invoice or statement number printed in the closing table."), Utf8("settlement_date"), Utf8("Closing-statement settlement date."), Utf8("billing_period_start"), Utf8("Start date of the billing period."), Utf8("billing_period_end"), Utf8("End date of the billing period."), Utf8("balance_at_settlement"), Utf8("Account balance at the settlement date. Copy only the numeric value as printed.")))
+      SubqueryAlias: d
+        TableScan: documents_plan@d
+
+physical: backend=quail, model=qwen4-35b-a3b-fp8, gpus=1
+  KV=bf16, chunk budget=32,768 tokens, admission budget=766,032 tokens
+  architecture=qwen4 (30 gated_delta_net, 10 full_attention), weights=fp8
+  kernels: linear layers: fp8 GEMM (DeepGEMM); attention: FlashAttention over paged KV; gated_delta_net: Triton convolution, recurrence=auto (QUAIL_GDN_PREFILL)
+
+                                                                                                                         est. rows   est. time
+  AiExtract: extracted.balance_at_settlement over d                                                                                      <1 ms
+    question='Account balance at the settlement date. Copy only the numeric value as printed.', up to 64 answer tokens
+    AiExtract: extracted.billing_period_end over d                                                                                       <1 ms
+      question='End date of the billing period.', up to 64 answer tokens
+      AiExtract: extracted.billing_period_start over d                                                                                   <1 ms
+        question='Start date of the billing period.', up to 64 answer tokens
+        AiExtract: extracted.settlement_date over d                                                                                      <1 ms
+          question='Closing-statement settlement date.', up to 64 answer tokens
+          AiExtract: extracted.invoice_number over d                                                                                     <1 ms
+            question='Invoice or statement number printed in the closing table.', up to 64 answer tokens
+            AiExtract: extracted.iban over d                                                                                             <1 ms
+              question='Account IBAN printed in the identifier block.', up to 64 answer tokens
+              AiExtract: extracted.account_number over d                                                                                117 ms
+                question='Bank account number printed on the statement.', up to 64 answer tokens
+                Scan documents_plan as d                                                                                         1
+                  tokens=22,981, mean_document_tokens=22,981
+  Pipeline on d: ai-extract:0 -> ai-extract:1 -> ai-extract:2 -> ai-extract:3 -> ai-extract:4 -> ai-extract:5 -> ai-extract:6 (each document runs every operator with its KV resident)
+  est. time is each node's work alone; node times do not add up to the plan estimate
+  because chunk packing shares forward passes across nodes

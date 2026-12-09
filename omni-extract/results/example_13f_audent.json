@@ -1,0 +1,127 @@
+{
+  "doc_id": "short__13f__audent_global_2025q4",
+  "suite": "extractbench",
+  "pages": 2,
+  "scanned": false,
+  "accuracy": 0.9943,
+  "matched": 525,
+  "total": 528,
+  "prediction": {
+    "filing_manager_name": "Audent Global Asset Management, LLC",
+    "report_calendar_quarter_end": "12-31-2025",
+    "is_amendment": false,
+    "amendment_type": "Amendment: false",
+    "report_type": "13F HOLDINGS REPORT",
+    "is_confidential_omitted": true,
+    "table_entry_total": 52,
+    "table_value_total_usd": 158022229,
+    "holdings_count": 52,
+    "holdings_sample": [
+      {
+        "issuer_name": "ACCENTURE PLC IRELAND",
+        "title_of_class": "SHS CLASS A",
+        "cusip": "G115548100",
+        "value_usd": 1609800,
+        "shares_or_principal_amount": 6000,
+        "shares_or_principal_type": "SH",
+        "investment_discretion": "SOLE",
+        "voting_authority_sole": 6000,
+        "voting_authority_shared": 0,
+        "voting_authority_none": 0
+      },
+      {
+        "issuer_name": "ADOBE INC",
+        "title_of_class": "COM",
+        "cusip": "00724F101",
+        "value_usd": 231693,
+        "shares_or_principal_amount": 662,
+        "shares_or_principal_type": "SH",
+        "investment_discretion": "SOLE",
+        "voting_authority_sole": 662,
+        "voting_authority_shared": 0,
+        "voting_authority_none": 0
+      },
+      {
+        "issuer_name": "ADVANCED MICRO DEVICES INC",
+        "title_of_class": "COM",
+        "cusip": "007903107",
+        "value_usd": 1164174,
+        "shares_or_principal_amount": 5436,
+        "shares_or_principal_type": "SH",
+        "investment_discretion": "SOLE",
+        "voting_authority_sole": 5436,
+        "voting_authority_shared": 0,
+        "voting_authority_none": 0
+      },
+      {
+        "issuer_name": "ALPHABET INC",
+        "title_of_class": "CAP STK CL A",
+        "cusip": "02079K305",
+        "value_usd": 14699343,
+        "shares_or_principal_amount": 46963,
+        "shares_or_principal_type": "SH",
+        "investment_discretion": "SOLE",
+        "voting_authority_sole": 46963,
+        "voting_authority_shared": 0,
+        "voting_authority_none": 0
+      },
+      {
+        "issuer_name": "AMAZON COM INC",
+        "title_of_class": "COM",
+        "cusip": "023135106",
+        "value_usd": 5595349,
+        "shares_or_principal_amount": 24241,
+        "shares_or_principal_type": "SH",
+        "investment_discretion": "SOLE",
+        "voting_authority_sole": 24241,
+        "voting_authority_shared": 0,
+        "voting_authority_none": 0
+      }
+    ]
+  },
+  "citations": {
+    "filing_manager_name": {
+      "method": "AI.EXTRACT_SPAN",
+      "page": 1,
+      "start": 109,
+      "end": 144,
+      "quote": "Audent Global Asset Management, LLC"
+    },
+    "report_calendar_quarter_end": {
+      "method": "AI.EXTRACT_SPAN",
+      "page": 1,
+      "start": 153,
+      "end": 163,
+      "quote": "12-31-2025"
+    },
+    "amendment_type": {
+      "method": "AI.EXTRACT_SPAN",
+      "page": 1,
+      "start": 197,
+      "end": 213,
+      "quote": "Amendment: false"
+    },
+    "table_entry_total": {
+      "method": "AI.EXTRACT_SPAN",
+      "page": 2,
+      "start": 4407,
+      "end": 4426,
+      "quote": "Total positions: 52"
+    },
+    "table_value_total_usd": {
+      "method": "AI.EXTRACT_SPAN",
+      "page": 1,
+      "start": 274,
+      "end": 286,
+      "quote": "$158,022,229"
+    },
+    "holdings": {
+      "method": "page_chunk",
+      "pages": [
+        1,
+        2
+      ]
+    }
+  },
+  "text_preview": "FORM 13F-HR \u2014 Information Table\n\nQuarterly Report Filed by Institutional Investment Manager\n\nFiling Manager: Audent Global Asset Management, LLC Period: 12-31-2025\nReport Type: 13F HOLDINGS REPORT Amendment: false\nConfidential Omitted: Total Holdings: 52\nTotal Value (USD): $158,022,229\n\n# Name of Issuer Title of Class CUSIP Value ($) Shares/Prin SH/PRN Put/Call Discretion Voting Sole Voting Shared Voting None\n\n1 ACCENTURE PLC IRELAND SHS CLASS A G1151C101 1,609,800 6,000 SH SOLE 6,000 0 0\n\n2 ADOBE INC COM 00724F101 231,693 662 SH SOLE 662 0 0\n\n3 ADVANCED MICRO DEVICES INC COM 007903107 1,164,174 5,436 SH SOLE 5,436 0 0\n\n4 ALPHABET INC CAP STK CL A 02079K305 14,699,343 46,963 SH SOLE 46,963 0"
+}
