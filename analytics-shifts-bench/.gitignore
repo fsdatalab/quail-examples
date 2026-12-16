@@ -1,0 +1,4 @@
+*.egg-info/
+__pycache__/
+results/*.jsonl
+results/shift2a_curation.json

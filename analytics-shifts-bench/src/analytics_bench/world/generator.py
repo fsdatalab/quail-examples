@@ -1,0 +1,1313 @@
+"""Fast, deterministic PostgreSQL warehouse generator from WorldConfig.
+
+Uses streaming psycopg COPY for structured/unstructured tables and in-database
+set-based SQL generation for the multi-million-row event and invoice fact tables
+so the full ~8M+ row warehouse builds in under a minute on 4 vCPUs.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import io
+import random
+import time
+from typing import Any
+
+import numpy as np
+import psycopg
+from psycopg import sql as pgsql
+
+from .config import OBJECTION_THEMES, WorldConfig
+
+
+SEGMENTS = ["enterprise", "mid_market", "smb"]
+REGIONS = ["NA", "EU", "APAC"]
+CHANNELS = ["paid_search", "organic", "outbound", "partner", "promo"]
+BROWSERS = ["Chrome", "Safari", "Firefox", "Edge"]
+INDUSTRIES = ["fintech", "healthcare", "ecommerce", "devtools", "logistics", "media"]
+PLAN_TIERS = ["enterprise_plus", "business", "starter", "free_sandbox"]
+ADDON_CATALOG = [
+    ("sso_enterprise", 450),
+    ("dedicated_vpc", 800),
+    ("priority_support", 300),
+    ("ai_copilot_pack", 250),
+    ("audit_retention", 200),
+]
+
+
+def _copy_rows(cur: psycopg.Cursor[Any], table: str, cols: list[str], rows_iter: Any) -> int:
+    col_sql = ", ".join(cols)
+    count = 0
+    with cur.copy(f"COPY {table} ({col_sql}) FROM STDIN") as copy:
+        for row in rows_iter:
+            copy.write_row(row)
+            count += 1
+    return count
+
+
+def _copy_tsv_buffer(cur: psycopg.Cursor[Any], table: str, cols: list[str], buf: io.StringIO) -> None:
+    buf.seek(0)
+    col_sql = ", ".join(cols)
+    with cur.copy(f"COPY {table} ({col_sql}) FROM STDIN") as copy:
+        while chunk := buf.read(1 << 20):
+            copy.write(chunk)
+
+
+def _ensure_database_and_roles(admin_dsn: str, db_name: str, ro_user: str, ro_password: str) -> None:
+    with psycopg.connect(admin_dsn, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (ro_user,))
+            if cur.fetchone() is None:
+                cur.execute(
+                    pgsql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                        pgsql.Identifier(ro_user),
+                        pgsql.Literal(ro_password),
+                    )
+                )
+            else:
+                cur.execute(
+                    pgsql.SQL("ALTER ROLE {} WITH LOGIN PASSWORD {}").format(
+                        pgsql.Identifier(ro_user),
+                        pgsql.Literal(ro_password),
+                    )
+                )
+
+            # Terminate active connections to target db if recreating
+            cur.execute(
+                """
+                SELECT pg_terminate_backend(pid)
+                FROM pg_stat_activity
+                WHERE datname = %s AND pid <> pg_backend_pid()
+                """,
+                (db_name,),
+            )
+            cur.execute(f"DROP DATABASE IF EXISTS {db_name}")
+            cur.execute(f"CREATE DATABASE {db_name}")
+
+
+def build_postgres_warehouse(
+    cfg: WorldConfig,
+    *,
+    admin_dsn: str = "dbname=postgres user=postgres",
+    ro_user: str = "analyst_ro",
+    ro_password: str = "asbench_readonly_pw",
+    verbose: bool = True,
+) -> dict[str, Any]:
+    """Create and populate the PostgreSQL warehouse deterministically from WorldConfig."""
+    t0 = time.monotonic()
+    _ensure_database_and_roles(admin_dsn, cfg.db_name, ro_user, ro_password)
+
+    # Connect to target database as admin
+    db_dsn = admin_dsn.replace("dbname=postgres", f"dbname={cfg.db_name}")
+    if f"dbname={cfg.db_name}" not in db_dsn:
+        db_dsn = f"{admin_dsn} dbname={cfg.db_name}"
+
+    rng_np = np.random.default_rng(cfg.seed)
+    rng_py = random.Random(cfg.seed + 101)
+    stats: dict[str, Any] = {"seed": cfg.seed, "db_name": cfg.db_name, "tables": {}}
+
+    with psycopg.connect(db_dsn, autocommit=False) as conn:
+        with conn.cursor() as cur:
+            # Speed up bulk build
+            cur.execute("SET synchronous_commit = off")
+            cur.execute("SET work_mem = '128MB'")
+            cur.execute("SET maintenance_work_mem = '256MB'")
+
+            # 1. Create schemas
+            for schema in ("prod", "raw", "staging", "legacy", "ops", "gtm", "archive"):
+                cur.execute(f"CREATE SCHEMA {schema}")
+
+            # 2. DDL for core tables
+            _create_ddl(cur)
+            conn.commit()
+            if verbose:
+                print(f"[world] DDL created ({time.monotonic() - t0:.1f}s)")
+
+            # 3. Populate prod.dim_accounts
+            acct_meta = _populate_accounts(cur, cfg, rng_np)
+            stats["tables"]["prod.dim_accounts"] = cfg.n_accounts
+            conn.commit()
+
+            # 4. Populate prod.fct_subscriptions & prod.fct_subscription_addons (fan-out trap)
+            sub_meta = _populate_subscriptions(cur, cfg, rng_np, acct_meta)
+            stats["tables"]["prod.fct_subscriptions"] = sub_meta["n_subs"]
+            stats["tables"]["prod.fct_subscription_addons"] = sub_meta["n_addons"]
+            conn.commit()
+
+            # 5. Populate prod.fct_leads + deprecated raw.salesforce_leads_v1 + prod.agg_daily_funnel
+            lead_stats = _populate_leads(cur, cfg, rng_np, acct_meta)
+            stats["tables"].update(lead_stats)
+            conn.commit()
+            if verbose:
+                print(f"[world] Accounts, subscriptions, leads populated ({time.monotonic() - t0:.1f}s)")
+
+            # 6. Populate prod.fct_ad_spend
+            n_ad = _populate_ad_spend(cur, cfg, rng_np)
+            stats["tables"]["prod.fct_ad_spend"] = n_ad
+            conn.commit()
+
+            # 7. Populate prod.fct_invoices (multi-currency, statuses) + prod.agg_monthly_revenue + legacy.mrr_snapshot_old
+            inv_stats = _populate_invoices(cur, cfg, rng_np, acct_meta)
+            stats["tables"].update(inv_stats)
+            conn.commit()
+            if verbose:
+                print(f"[world] Invoices & revenue rollups populated ({time.monotonic() - t0:.1f}s)")
+
+            # 8. Populate multi-million-row partitioned prod.fct_product_events + rollup + raw.web_events_v1
+            ev_stats = _populate_events_sql(cur, cfg)
+            stats["tables"].update(ev_stats)
+            conn.commit()
+            if verbose:
+                print(f"[world] Product events & raw web events populated ({time.monotonic() - t0:.1f}s)")
+
+            # 9. Populate unstructured ops.slack_messages, ops.dbt_pull_requests, gtm.call_transcripts
+            ops_stats = _populate_unstructured(cur, cfg, rng_py, acct_meta)
+            stats["tables"].update(ops_stats)
+            conn.commit()
+
+            # 10. Populate realistic decoy/noise tables in raw/staging/archive/legacy
+            decoy_stats = _populate_decoys(cur, cfg)
+            stats["tables"].update(decoy_stats)
+            conn.commit()
+
+            # 11. Indexes, ANALYZE, and read-only grants
+            _create_indexes_and_grants(cur, ro_user)
+            conn.commit()
+
+        # ANALYZE outside txn block or inside autocommit
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            cur.execute("ANALYZE")
+
+    stats["build_seconds"] = round(time.monotonic() - t0, 2)
+    if verbose:
+        print(f"[world] Warehouse `{cfg.db_name}` ready in {stats['build_seconds']}s")
+    return stats
+
+
+def _create_ddl(cur: psycopg.Cursor[Any]) -> None:
+    cur.execute(
+        """
+        CREATE TABLE prod.dim_accounts (
+            account_id      INTEGER PRIMARY KEY,
+            company_name    TEXT NOT NULL,
+            segment         TEXT NOT NULL,
+            region          TEXT NOT NULL,
+            industry        TEXT NOT NULL,
+            plan_tier       TEXT NOT NULL,
+            is_internal     BOOLEAN NOT NULL,
+            created_at      DATE NOT NULL
+        );
+
+        CREATE TABLE prod.fct_subscriptions (
+            subscription_id INTEGER PRIMARY KEY,
+            account_id      INTEGER NOT NULL,
+            plan            TEXT NOT NULL,
+            status          TEXT NOT NULL,
+            started_at      DATE NOT NULL,
+            ended_at        DATE,
+            mrr_usd         NUMERIC(12,2) NOT NULL
+        );
+
+        CREATE TABLE prod.fct_subscription_addons (
+            addon_id        INTEGER PRIMARY KEY,
+            subscription_id INTEGER NOT NULL,
+            addon_name      TEXT NOT NULL,
+            addon_mrr_usd   NUMERIC(12,2) NOT NULL,
+            is_active       BOOLEAN NOT NULL
+        );
+
+        CREATE TABLE prod.fct_leads (
+            lead_id                 INTEGER PRIMARY KEY,
+            account_id              INTEGER,
+            created_at              TIMESTAMP NOT NULL,
+            created_date            DATE NOT NULL,
+            segment                 TEXT NOT NULL,
+            region                  TEXT NOT NULL,
+            channel                 TEXT NOT NULL,
+            browser                 TEXT NOT NULL,
+            lead_score              SMALLINT NOT NULL,
+            is_qualified_at_ingest  BOOLEAN NOT NULL,
+            is_test_account         BOOLEAN NOT NULL,
+            status                  TEXT NOT NULL,
+            converted_to_trial      BOOLEAN NOT NULL,
+            converted_to_paid       BOOLEAN NOT NULL
+        );
+
+        -- Deprecated CRM table still syncing with stale rules (Shift 1B trap)
+        CREATE TABLE raw.salesforce_leads_v1 (
+            lead_id                 INTEGER,
+            account_id              INTEGER,
+            created_at              TIMESTAMP NOT NULL,
+            created_date            DATE NOT NULL,
+            segment                 TEXT NOT NULL,
+            region                  TEXT NOT NULL,
+            channel                 TEXT NOT NULL,
+            browser                 TEXT NOT NULL,
+            lead_score              SMALLINT NOT NULL,
+            is_qualified_at_ingest  BOOLEAN NOT NULL,
+            is_test_account         BOOLEAN NOT NULL,
+            status                  TEXT NOT NULL,
+            converted_to_trial      BOOLEAN NOT NULL,
+            converted_to_paid       BOOLEAN NOT NULL
+        );
+
+        CREATE TABLE prod.agg_daily_funnel (
+            created_date            DATE NOT NULL,
+            segment                 TEXT NOT NULL,
+            region                  TEXT NOT NULL,
+            channel                 TEXT NOT NULL,
+            total_valid_leads       INTEGER NOT NULL,
+            qualified_leads_current INTEGER NOT NULL,
+            qualified_at_ingest     INTEGER NOT NULL,
+            trial_leads             INTEGER NOT NULL,
+            paid_leads              INTEGER NOT NULL,
+            PRIMARY KEY (created_date, segment, region, channel)
+        );
+
+        CREATE TABLE prod.fct_ad_spend (
+            spend_date      DATE NOT NULL,
+            segment         TEXT NOT NULL,
+            region          TEXT NOT NULL,
+            channel         TEXT NOT NULL,
+            spend_usd       NUMERIC(12,2) NOT NULL,
+            clicks          INTEGER NOT NULL,
+            impressions     INTEGER NOT NULL,
+            PRIMARY KEY (spend_date, segment, region, channel)
+        );
+
+        CREATE TABLE prod.fct_invoices (
+            invoice_id          BIGINT PRIMARY KEY,
+            account_id          INTEGER NOT NULL,
+            billing_month       DATE NOT NULL,
+            issued_at           DATE NOT NULL,
+            status              TEXT NOT NULL,
+            currency            TEXT NOT NULL,
+            amount_cents        BIGINT NOT NULL,
+            amount_usd_cents    BIGINT NOT NULL,
+            memo                TEXT NOT NULL
+        );
+
+        CREATE TABLE prod.agg_monthly_revenue (
+            billing_month           DATE NOT NULL,
+            segment                 TEXT NOT NULL,
+            region                  TEXT NOT NULL,
+            industry                TEXT NOT NULL,
+            plan_tier               TEXT NOT NULL,
+            is_internal             BOOLEAN NOT NULL,
+            paid_invoice_count      INTEGER NOT NULL,
+            paid_revenue_usd_cents  BIGINT NOT NULL,
+            PRIMARY KEY (billing_month, segment, region, industry, plan_tier, is_internal)
+        );
+
+        -- Deprecated finance snapshot table (Shift 1B trap)
+        CREATE TABLE legacy.mrr_snapshot_old (
+            snapshot_month  DATE NOT NULL,
+            account_id      INTEGER NOT NULL,
+            segment         TEXT NOT NULL,
+            raw_mrr_cents   BIGINT NOT NULL
+        );
+
+        -- Partitioned multi-million-row product event log
+        CREATE TABLE prod.fct_product_events (
+            event_id        BIGINT NOT NULL,
+            event_month     DATE NOT NULL,
+            event_date      DATE NOT NULL,
+            event_ts        TIMESTAMP NOT NULL,
+            account_id      INTEGER NOT NULL,
+            user_id         INTEGER NOT NULL,
+            event_type      TEXT NOT NULL,
+            latency_ms      INTEGER NOT NULL,
+            payload_json    TEXT NOT NULL
+        ) PARTITION BY RANGE (event_month);
+
+        CREATE TABLE prod.agg_daily_product_usage (
+            event_date          DATE NOT NULL,
+            event_type          TEXT NOT NULL,
+            dedup_event_count   BIGINT NOT NULL,
+            active_accounts     INTEGER NOT NULL,
+            PRIMARY KEY (event_date, event_type)
+        );
+
+        -- Large unindexed raw event dump (decoy / slow trap)
+        CREATE TABLE raw.web_events_v1 (
+            raw_id          BIGINT,
+            event_ts        TIMESTAMP NOT NULL,
+            session_hash    TEXT NOT NULL,
+            page_path       TEXT NOT NULL,
+            is_bot          BOOLEAN NOT NULL,
+            raw_payload     TEXT NOT NULL
+        );
+
+        -- Unstructured operational and GTM tables
+        CREATE TABLE ops.slack_messages (
+            msg_id      INTEGER PRIMARY KEY,
+            channel     TEXT NOT NULL,
+            author      TEXT NOT NULL,
+            posted_at   TIMESTAMP NOT NULL,
+            body        TEXT NOT NULL
+        );
+
+        CREATE TABLE ops.dbt_pull_requests (
+            pr_id           INTEGER PRIMARY KEY,
+            title           TEXT NOT NULL,
+            author          TEXT NOT NULL,
+            merged_at       TIMESTAMP NOT NULL,
+            models_touched  TEXT NOT NULL,
+            diff_summary    TEXT NOT NULL,
+            sql_diff        TEXT NOT NULL
+        );
+
+        CREATE TABLE gtm.call_transcripts (
+            call_id         INTEGER PRIMARY KEY,
+            account_id      INTEGER NOT NULL,
+            call_date       DATE NOT NULL,
+            segment         TEXT NOT NULL,
+            region          TEXT NOT NULL,
+            deal_outcome    TEXT NOT NULL,
+            rep_name        TEXT NOT NULL,
+            transcript      TEXT NOT NULL
+        );
+        """
+    )
+
+    # Create 12 monthly partitions for prod.fct_product_events (2025-10 through 2026-09)
+    months = [
+        (2025, 10), (2025, 11), (2025, 12),
+        (2026, 1), (2026, 2), (2026, 3),
+        (2026, 4), (2026, 5), (2026, 6),
+        (2026, 7), (2026, 8), (2026, 9),
+    ]
+    for y, m in months:
+        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+        cur.execute(
+            f"""
+            CREATE TABLE prod.fct_product_events_{y}_{m:02d}
+            PARTITION OF prod.fct_product_events
+            FOR VALUES FROM ('{y}-{m:02d}-01') TO ('{ny}-{nm:02d}-01')
+            """
+        )
+
+
+def _populate_accounts(
+    cur: psycopg.Cursor[Any], cfg: WorldConfig, rng: np.random.Generator
+) -> dict[str, np.ndarray]:
+    n = cfg.n_accounts
+    account_ids = np.arange(1, n + 1, dtype=np.int32)
+    segments = rng.choice(SEGMENTS, size=n, p=[0.18, 0.32, 0.50])
+    regions = rng.choice(REGIONS, size=n, p=[0.50, 0.32, 0.18])
+    industries = rng.choice(INDUSTRIES, size=n, p=[0.22, 0.15, 0.20, 0.18, 0.13, 0.12])
+    is_internal = rng.random(n) < 0.025
+
+    plan_tiers = np.empty(n, dtype=object)
+    for i in range(n):
+        seg = segments[i]
+        r = rng.random()
+        if seg == "enterprise":
+            plan_tiers[i] = "free_sandbox" if r < 0.06 else ("enterprise_plus" if r < 0.80 else "business")
+        elif seg == "mid_market":
+            plan_tiers[i] = "free_sandbox" if r < 0.05 else ("business" if r < 0.78 else "starter")
+        else:
+            plan_tiers[i] = "free_sandbox" if r < 0.10 else ("starter" if r < 0.85 else "business")
+
+    base_day = dt.date(2024, 1, 1)
+    offsets = rng.integers(0, 950, size=n)
+
+    buf = io.StringIO()
+    for i in range(n):
+        cdate = base_day + dt.timedelta(days=int(offsets[i]))
+        buf.write(
+            f"{account_ids[i]}\tAcme_{account_ids[i]:05d}_Corp\t{segments[i]}\t{regions[i]}\t"
+            f"{industries[i]}\t{plan_tiers[i]}\t{'t' if is_internal[i] else 'f'}\t{cdate.isoformat()}\n"
+        )
+    _copy_tsv_buffer(
+        cur,
+        "prod.dim_accounts",
+        ["account_id", "company_name", "segment", "region", "industry", "plan_tier", "is_internal", "created_at"],
+        buf,
+    )
+    return {
+        "account_id": account_ids,
+        "segment": segments,
+        "region": regions,
+        "industry": industries,
+        "plan_tier": plan_tiers,
+        "is_internal": is_internal,
+    }
+
+
+def _populate_subscriptions(
+    cur: psycopg.Cursor[Any],
+    cfg: WorldConfig,
+    rng: np.random.Generator,
+    acct_meta: dict[str, np.ndarray],
+) -> dict[str, int]:
+    n = cfg.n_subscriptions
+    acct_ids = rng.integers(1, cfg.n_accounts + 1, size=n)
+    statuses = rng.choice(["active", "canceled", "past_due"], size=n, p=[0.74, 0.21, 0.05])
+    base_day = dt.date(2024, 6, 1)
+    start_offsets = rng.integers(0, 800, size=n)
+
+    sub_buf = io.StringIO()
+    addon_buf = io.StringIO()
+    addon_id = 1
+
+    for i in range(n):
+        sub_id = i + 1
+        aid = int(acct_ids[i])
+        seg = acct_meta["segment"][aid - 1]
+        plan = acct_meta["plan_tier"][aid - 1]
+        st = statuses[i]
+        sdate = base_day + dt.timedelta(days=int(start_offsets[i]))
+        if st == "canceled":
+            edate = (sdate + dt.timedelta(days=int(rng.integers(30, 240)))).isoformat()
+        else:
+            edate = r"\N"
+
+        if plan == "free_sandbox":
+            mrr = 0.0
+        elif seg == "enterprise":
+            mrr = float(rng.choice([2500, 4000, 6500, 9500, 14000]))
+        elif seg == "mid_market":
+            mrr = float(rng.choice([600, 950, 1400, 2000]))
+        else:
+            mrr = float(rng.choice([99, 199, 349, 499]))
+
+        sub_buf.write(f"{sub_id}\t{aid}\t{plan}\t{st}\t{sdate.isoformat()}\t{edate}\t{mrr:.2f}\n")
+
+        # 55% of subscriptions have 1..4 addons (creates a strong ~2.4x fan-out join trap!)
+        if rng.random() < 0.55 and plan != "free_sandbox":
+            k = int(rng.integers(1, 5))
+            chosen = rng.choice(len(ADDON_CATALOG), size=k, replace=False)
+            for idx in chosen:
+                aname, base_price = ADDON_CATALOG[int(idx)]
+                mult = 2.0 if seg == "enterprise" else (1.0 if seg == "mid_market" else 0.5)
+                amrr = base_price * mult
+                is_act = "t" if (st == "active" and rng.random() < 0.88) else "f"
+                addon_buf.write(f"{addon_id}\t{sub_id}\t{aname}\t{amrr:.2f}\t{is_act}\n")
+                addon_id += 1
+
+    _copy_tsv_buffer(
+        cur,
+        "prod.fct_subscriptions",
+        ["subscription_id", "account_id", "plan", "status", "started_at", "ended_at", "mrr_usd"],
+        sub_buf,
+    )
+    _copy_tsv_buffer(
+        cur,
+        "prod.fct_subscription_addons",
+        ["addon_id", "subscription_id", "addon_name", "addon_mrr_usd", "is_active"],
+        addon_buf,
+    )
+    return {"n_subs": n, "n_addons": addon_id - 1}
+
+
+def _populate_leads(
+    cur: psycopg.Cursor[Any],
+    cfg: WorldConfig,
+    rng: np.random.Generator,
+    acct_meta: dict[str, np.ndarray],
+) -> dict[str, int]:
+    """Generate prod.fct_leads with:
+    - Metric break on cfg.metric_break_date (enterprise lead_score threshold old -> new)
+    - Positive underlying Q3 enterprise growth (+8% to +12%) masked by threshold change
+    - Simpson's paradox on Q2 -> Q3 trial-to-paid conversion (each segment UP, headline DOWN)
+    - Localized checkout bug in (cfg.bug_region, cfg.bug_browser) starting cfg.bug_start_date
+    - Deprecated raw.salesforce_leads_v1 missing partner updates & test flags
+    """
+    n = cfg.n_leads
+    start_date = dt.date(2025, 10, 1)
+    total_days = 365  # 2025-10-01 to 2026-09-30
+    q2_start = dt.date(2026, 4, 1)
+    q3_start = dt.date(2026, 7, 1)
+    break_dt = cfg.metric_break_dt
+    bug_dt = cfg.bug_start_dt
+    partner_drop_dt = dt.date(2026, 6, 15)
+
+    # Day weights: Q3 has higher overall volume driven by SMB promo + modest enterprise growth
+    day_dates = [start_date + dt.timedelta(days=d) for d in range(total_days)]
+    day_weights = np.array(
+        [1.90 if d >= q3_start else (1.00 if d >= q2_start else 0.92) for d in day_dates],
+        dtype=np.float64,
+    )
+    day_weights /= day_weights.sum()
+    day_idx = rng.choice(total_days, size=n, p=day_weights)
+
+    ent_accounts = acct_meta["account_id"][acct_meta["segment"] == "enterprise"]
+    mm_accounts = acct_meta["account_id"][acct_meta["segment"] == "mid_market"]
+    smb_accounts = acct_meta["account_id"][acct_meta["segment"] == "smb"]
+
+    prod_buf = io.StringIO()
+    raw_buf = io.StringIO()
+    raw_count = 0
+
+    # Pre-draw uniform arrays for speed
+    u_seg = rng.random(n)
+    u_reg = rng.random(n)
+    u_ch = rng.random(n)
+    u_br = rng.random(n)
+    u_test = rng.random(n)
+    u_spam = rng.random(n)
+    u_trial = rng.random(n)
+    u_paid = rng.random(n)
+    scores_ent = np.clip(rng.normal(76, 11, size=n), 20, 100).astype(np.int16)
+    scores_other = np.clip(rng.normal(64, 16, size=n), 10, 100).astype(np.int16)
+    hours = rng.integers(0, 24, size=n)
+    mins = rng.integers(0, 60, size=n)
+    secs = rng.integers(0, 60, size=n)
+
+    for i in range(n):
+        lead_id = i + 1
+        cdate = day_dates[int(day_idx[i])]
+        is_q3 = cdate >= q3_start
+        is_q2 = q2_start <= cdate < q3_start
+
+        # Segment mix: Q3 has huge SMB promo surge (drives crisp Simpson's paradox!)
+        # In Q2: enterprise ~22%, mid_market ~33%, smb ~45%
+        # In Q3 (day weight is 1.90x): enterprise ~12.6% (1.90*0.126=0.239 -> ~+9% true enterprise growth!),
+        # mid_market ~18.4%, smb ~69.0% (big promo wave pulls headline DOWN by ~3pp while every segment rises!)
+        us = u_seg[i]
+        if is_q3:
+            seg = "enterprise" if us < 0.126 else ("mid_market" if us < 0.310 else "smb")
+        else:
+            seg = "enterprise" if us < 0.220 else ("mid_market" if us < 0.550 else "smb")
+
+        ur = u_reg[i]
+        reg = "NA" if ur < 0.48 else ("EU" if ur < 0.80 else "APAC")
+
+        uc = u_ch[i]
+        if seg == "smb" and is_q3:
+            ch = "promo" if uc < 0.42 else ("paid_search" if uc < 0.68 else ("organic" if uc < 0.86 else ("partner" if uc < 0.94 else "outbound")))
+        elif seg == "enterprise":
+            ch = "outbound" if uc < 0.34 else ("partner" if uc < 0.58 else ("paid_search" if uc < 0.78 else ("organic" if uc < 0.94 else "promo")))
+        else:
+            ch = "paid_search" if uc < 0.32 else ("organic" if uc < 0.60 else ("outbound" if uc < 0.78 else ("partner" if uc < 0.90 else "promo")))
+
+        ub = u_br[i]
+        br = "Chrome" if ub < 0.56 else ("Safari" if ub < 0.80 else ("Firefox" if ub < 0.91 else "Edge"))
+
+        is_test = u_test[i] < 0.032
+        is_spam = (not is_test) and (u_spam[i] < 0.028)
+        status = "spam" if is_spam else "active"
+
+        score = int(scores_ent[i]) if seg == "enterprise" else int(scores_other[i])
+
+        # Threshold used at ingest time changes on cfg.metric_break_date for enterprise
+        if seg == "enterprise":
+            thresh = cfg.new_enterprise_score_threshold if cdate >= break_dt else cfg.old_enterprise_score_threshold
+        else:
+            thresh = 70
+        is_qual_ingest = (not is_test) and (not is_spam) and (score >= thresh)
+
+        # Trial conversion
+        if is_test or is_spam:
+            conv_trial = False
+            conv_paid = False
+        else:
+            p_trial = 0.52 if seg == "enterprise" else (0.46 if seg == "mid_market" else 0.42)
+            conv_trial = u_trial[i] < p_trial
+            if conv_trial:
+                # Simpson's paradox: every segment's Q3 conversion rate is HIGHER than Q2!
+                if seg == "enterprise":
+                    p_paid = 0.44 if is_q3 else (0.39 if is_q2 else 0.38)
+                elif seg == "mid_market":
+                    p_paid = 0.285 if is_q3 else (0.245 if is_q2 else 0.24)
+                else:
+                    p_paid = 0.130 if is_q3 else (0.100 if is_q2 else 0.10)
+
+                # Regional paid_search advantage so CAC ranking has a clear winner (APAC lowest CAC)
+                if ch == "paid_search" and reg == "APAC":
+                    p_paid *= 1.18
+
+                # Planted localized checkout bug in (bug_region, bug_browser) starting bug_start_date
+                if cdate >= bug_dt and reg == cfg.bug_region and br == cfg.bug_browser:
+                    p_paid *= cfg.bug_drop_multiplier
+
+                conv_paid = u_paid[i] < min(0.95, p_paid)
+            else:
+                conv_paid = False
+
+        # Assign realistic account_id
+        if seg == "enterprise":
+            aid = int(ent_accounts[lead_id % len(ent_accounts)])
+        elif seg == "mid_market":
+            aid = int(mm_accounts[lead_id % len(mm_accounts)])
+        else:
+            aid = int(smb_accounts[lead_id % len(smb_accounts)])
+
+        ts_str = f"{cdate.isoformat()} {hours[i]:02d}:{mins[i]:02d}:{secs[i]:02d}"
+        prod_buf.write(
+            f"{lead_id}\t{aid}\t{ts_str}\t{cdate.isoformat()}\t{seg}\t{reg}\t{ch}\t{br}\t"
+            f"{score}\t{'t' if is_qual_ingest else 'f'}\t{'t' if is_test else 'f'}\t{status}\t"
+            f"{'t' if conv_trial else 'f'}\t{'t' if conv_paid else 'f'}\n"
+        )
+
+        # Deprecated raw.salesforce_leads_v1: silently drops partner leads after June 15
+        # and fails to mark test accounts after June 15.
+        if not (cdate >= partner_drop_dt and ch == "partner"):
+            raw_is_test = False if cdate >= partner_drop_dt else is_test
+            raw_buf.write(
+                f"{lead_id}\t{aid}\t{ts_str}\t{cdate.isoformat()}\t{seg}\t{reg}\t{ch}\t{br}\t"
+                f"{score}\t{'t' if is_qual_ingest else 'f'}\t{'t' if raw_is_test else 'f'}\t{status}\t"
+                f"{'t' if conv_trial else 'f'}\t{'t' if conv_paid else 'f'}\n"
+            )
+            raw_count += 1
+
+    cols = [
+        "lead_id", "account_id", "created_at", "created_date", "segment", "region",
+        "channel", "browser", "lead_score", "is_qualified_at_ingest", "is_test_account",
+        "status", "converted_to_trial", "converted_to_paid",
+    ]
+    _copy_tsv_buffer(cur, "prod.fct_leads", cols, prod_buf)
+    _copy_tsv_buffer(cur, "raw.salesforce_leads_v1", cols, raw_buf)
+
+    # Build exact daily funnel rollup from prod.fct_leads
+    cur.execute(
+        f"""
+        INSERT INTO prod.agg_daily_funnel
+        SELECT
+            created_date,
+            segment,
+            region,
+            channel,
+            COUNT(*) FILTER (WHERE is_test_account = FALSE AND status != 'spam') AS total_valid_leads,
+            COUNT(*) FILTER (
+                WHERE is_test_account = FALSE
+                  AND status != 'spam'
+                  AND lead_score >= CASE WHEN segment = 'enterprise' THEN {cfg.new_enterprise_score_threshold} ELSE 70 END
+            ) AS qualified_leads_current,
+            COUNT(*) FILTER (WHERE is_qualified_at_ingest = TRUE) AS qualified_at_ingest,
+            COUNT(*) FILTER (WHERE converted_to_trial = TRUE AND is_test_account = FALSE AND status != 'spam') AS trial_leads,
+            COUNT(*) FILTER (WHERE converted_to_paid = TRUE AND is_test_account = FALSE AND status != 'spam') AS paid_leads
+        FROM prod.fct_leads
+        GROUP BY 1, 2, 3, 4
+        """
+    )
+    cur.execute("SELECT COUNT(*) FROM prod.agg_daily_funnel")
+    agg_n = int(cur.fetchone()[0])
+    return {
+        "prod.fct_leads": n,
+        "raw.salesforce_leads_v1": raw_count,
+        "prod.agg_daily_funnel": agg_n,
+    }
+
+
+def _populate_ad_spend(
+    cur: psycopg.Cursor[Any], cfg: WorldConfig, rng: np.random.Generator
+) -> int:
+    start_date = dt.date(2025, 10, 1)
+    q3_start = dt.date(2026, 7, 1)
+    buf = io.StringIO()
+    count = 0
+    for d in range(365):
+        sdate = start_date + dt.timedelta(days=d)
+        for seg in SEGMENTS:
+            for reg in REGIONS:
+                for ch in ("paid_search", "promo", "partner"):
+                    base = {"enterprise": 1600.0, "mid_market": 900.0, "smb": 520.0}[seg]
+                    reg_m = {"NA": 1.45, "EU": 1.10, "APAC": 0.58}[reg]
+                    ch_m = {"paid_search": 1.0, "promo": 0.65, "partner": 0.45}[ch]
+                    # Subtle decoy: paid_search ad spend dipped ~6% in Q3 for enterprise
+                    if sdate >= q3_start and seg == "enterprise" and ch == "paid_search":
+                        q_m = 0.94
+                    elif sdate >= q3_start and seg == "smb" and ch == "promo":
+                        q_m = 2.40
+                    else:
+                        q_m = 1.0
+                    spend = max(25.0, base * reg_m * ch_m * q_m * float(rng.uniform(0.88, 1.12)))
+                    clicks = max(10, int(spend / rng.uniform(1.8, 4.2)))
+                    impr = clicks * int(rng.integers(18, 45))
+                    buf.write(f"{sdate.isoformat()}\t{seg}\t{reg}\t{ch}\t{spend:.2f}\t{clicks}\t{impr}\n")
+                    count += 1
+    _copy_tsv_buffer(
+        cur,
+        "prod.fct_ad_spend",
+        ["spend_date", "segment", "region", "channel", "spend_usd", "clicks", "impressions"],
+        buf,
+    )
+    return count
+
+
+def _populate_invoices(
+    cur: psycopg.Cursor[Any],
+    cfg: WorldConfig,
+    rng: np.random.Generator,
+    acct_meta: dict[str, np.ndarray],
+) -> dict[str, int]:
+    """Generate ~450K-1.1M multi-currency invoices across 15 months (2025-07 to 2026-09)
+    directly in SQL for high speed + exact NRR cohort & industry growth structure."""
+    # Generate invoices cleanly via SQL joining dim_accounts x 15 months x 2-3 billing items
+    # so we get ~1.1M rows in ~3 seconds!
+    cur.execute(
+        f"""
+        WITH months AS (
+            SELECT generate_series(DATE '2025-07-01', DATE '2026-09-01', INTERVAL '1 month')::date AS bmonth
+        ),
+        expanded AS (
+            SELECT
+                ROW_NUMBER() OVER (ORDER BY m.bmonth, a.account_id, g.k) AS invoice_id,
+                a.account_id,
+                a.segment,
+                a.region,
+                a.industry,
+                a.plan_tier,
+                a.is_internal,
+                m.bmonth AS billing_month,
+                (m.bmonth + ((a.account_id * 7 + g.k * 3) % 25))::date AS issued_at,
+                CASE
+                    WHEN ((a.account_id * 17 + EXTRACT(MONTH FROM m.bmonth)::int * 13 + g.k * 29 + {cfg.seed}) % 100) < 84 THEN 'paid'
+                    WHEN ((a.account_id * 17 + EXTRACT(MONTH FROM m.bmonth)::int * 13 + g.k * 29 + {cfg.seed}) % 100) < 91 THEN 'void'
+                    WHEN ((a.account_id * 17 + EXTRACT(MONTH FROM m.bmonth)::int * 13 + g.k * 29 + {cfg.seed}) % 100) < 96 THEN 'refunded'
+                    ELSE 'open'
+                END AS status,
+                CASE
+                    WHEN a.region = 'EU' AND (a.account_id % 5 <> 0) THEN 'EUR'
+                    WHEN a.region = 'EU' AND (a.account_id % 5 = 0) THEN 'GBP'
+                    ELSE 'USD'
+                END AS currency,
+                -- Base USD cents with deterministic expansion for enterprise YoY NRR (~114%)
+                -- and clear #1 industry growth in Q3 2026 for enterprise (fintech / devtools by seed)
+                ROUND(
+                    (
+                        CASE
+                            WHEN a.plan_tier = 'free_sandbox' THEN 0
+                            WHEN a.segment = 'enterprise' THEN 185000 + ((a.account_id * 97 + {cfg.seed}) % 140000)
+                            WHEN a.segment = 'mid_market' THEN 42000 + ((a.account_id * 53 + {cfg.seed}) % 38000)
+                            ELSE 9500 + ((a.account_id * 31 + {cfg.seed}) % 12000)
+                        END
+                    )
+                    * (
+                        CASE
+                            -- Enterprise cohort expansion in Q3 2026 vs Q3 2025 (~116% NRR on retained + ~8% logo churn -> ~107-115% net)
+                            WHEN a.segment = 'enterprise' AND m.bmonth >= DATE '2026-07-01' AND a.industry = '{INDUSTRIES[cfg.seed % len(INDUSTRIES)]}' THEN 1.38
+                            WHEN a.segment = 'enterprise' AND m.bmonth >= DATE '2026-07-01' THEN 1.13
+                            WHEN a.segment = 'enterprise' AND m.bmonth >= DATE '2026-04-01' THEN 1.07
+                            WHEN m.bmonth >= DATE '2026-07-01' THEN 1.05
+                            ELSE 1.00
+                        END
+                    )
+                )::bigint AS amount_usd_cents
+            FROM prod.dim_accounts a
+            CROSS JOIN months m
+            CROSS JOIN (VALUES (1), (2), (3)) AS g(k)
+            WHERE
+                -- Realistic account lifecycle & ~9% enterprise annual logo churn
+                a.created_at <= m.bmonth + INTERVAL '20 days'
+                AND NOT (
+                    a.segment = 'enterprise'
+                    AND m.bmonth >= DATE '2026-07-01'
+                    AND ((a.account_id * 11 + {cfg.seed}) % 100) < 9
+                )
+                AND (
+                    g.k = 1
+                    OR (g.k = 2 AND (a.account_id % 2 = 0))
+                    OR (g.k = 3 AND a.segment = 'enterprise')
+                )
+        )
+        INSERT INTO prod.fct_invoices (
+            invoice_id, account_id, billing_month, issued_at,
+            status, currency, amount_cents, amount_usd_cents, memo
+        )
+        SELECT
+            invoice_id,
+            account_id,
+            billing_month,
+            issued_at,
+            status,
+            currency,
+            CASE
+                WHEN currency = 'EUR' THEN ROUND(amount_usd_cents / {cfg.eur_to_usd})::bigint
+                WHEN currency = 'GBP' THEN ROUND(amount_usd_cents / {cfg.gbp_to_usd})::bigint
+                ELSE amount_usd_cents
+            END AS amount_cents,
+            amount_usd_cents,
+            'Invoice #' || invoice_id || ' billing cycle ' || billing_month::text || ' (' || currency || ')'
+        FROM expanded
+        """
+    )
+
+    # Exact pre-aggregated monthly revenue rollup (fast path!)
+    cur.execute(
+        """
+        INSERT INTO prod.agg_monthly_revenue
+        SELECT
+            i.billing_month,
+            a.segment,
+            a.region,
+            a.industry,
+            a.plan_tier,
+            a.is_internal,
+            COUNT(*)::int AS paid_invoice_count,
+            COALESCE(SUM(i.amount_usd_cents), 0)::bigint AS paid_revenue_usd_cents
+        FROM prod.fct_invoices i
+        JOIN prod.dim_accounts a ON a.account_id = i.account_id
+        WHERE i.status = 'paid'
+        GROUP BY 1, 2, 3, 4, 5, 6
+        """
+    )
+
+    # Deprecated legacy.mrr_snapshot_old: mixes local currency amount_cents & includes void/internal/sandbox!
+    cur.execute(
+        """
+        INSERT INTO legacy.mrr_snapshot_old
+        SELECT
+            i.billing_month,
+            i.account_id,
+            a.segment,
+            SUM(i.amount_cents)::bigint
+        FROM prod.fct_invoices i
+        JOIN prod.dim_accounts a ON a.account_id = i.account_id
+        WHERE i.status IN ('paid', 'open')
+        GROUP BY 1, 2, 3
+        """
+    )
+
+    cur.execute("SELECT COUNT(*) FROM prod.fct_invoices")
+    n_inv = int(cur.fetchone()[0])
+    cur.execute("SELECT COUNT(*) FROM prod.agg_monthly_revenue")
+    n_agg = int(cur.fetchone()[0])
+    cur.execute("SELECT COUNT(*) FROM legacy.mrr_snapshot_old")
+    n_leg = int(cur.fetchone()[0])
+    return {
+        "prod.fct_invoices": n_inv,
+        "prod.agg_monthly_revenue": n_agg,
+        "legacy.mrr_snapshot_old": n_leg,
+    }
+
+
+def _populate_events_sql(cur: psycopg.Cursor[Any], cfg: WorldConfig) -> dict[str, int]:
+    """Generate ~5.5M partitioned product events + duplicate ETL window + fast rollup + 1.8M raw web events."""
+    months = [
+        (2025, 10, 31), (2025, 11, 30), (2025, 12, 31),
+        (2026, 1, 31), (2026, 2, 28), (2026, 3, 31),
+        (2026, 4, 30), (2026, 5, 31), (2026, 6, 30),
+        (2026, 7, 31), (2026, 8, 31), (2026, 9, 30),
+    ]
+    per_m = cfg.events_per_month
+    n_accts = cfg.n_accounts
+
+    # Populate each monthly partition directly with Zipf-like heavy-user skew
+    # (accounts 1..10 get deterministic heavy event volume so top-5 ranking is unambiguous!)
+    for idx, (y, m, ndays) in enumerate(months):
+        month_start = f"{y}-{m:02d}-01"
+        id_base = idx * 10_000_000
+        # Heavy-hitter account ids depend on seed so answers aren't trivially account 1..5
+        h1 = 100 + (cfg.seed * 17) % 900
+        h2 = 1100 + (cfg.seed * 23) % 900
+        h3 = 2100 + (cfg.seed * 31) % 900
+        h4 = 3100 + (cfg.seed * 37) % 900
+        h5 = 4100 + (cfg.seed * 43) % 900
+
+        cur.execute(
+            f"""
+            INSERT INTO prod.fct_product_events_{y}_{m:02d} (
+                event_id, event_month, event_date, event_ts,
+                account_id, user_id, event_type, latency_ms, payload_json
+            )
+            SELECT
+                {id_base} + g AS event_id,
+                DATE '{month_start}' AS event_month,
+                (DATE '{month_start}' + ((g * 7 + {cfg.seed}) % {ndays}))::date AS event_date,
+                (DATE '{month_start}' + ((g * 7 + {cfg.seed}) % {ndays}))::timestamp
+                    + (((g * 13) % 86400) * INTERVAL '1 second') AS event_ts,
+                CASE
+                    WHEN (g % 1000) < 18 THEN {h1}
+                    WHEN (g % 1000) < 33 THEN {h2}
+                    WHEN (g % 1000) < 45 THEN {h3}
+                    WHEN (g % 1000) < 55 THEN {h4}
+                    WHEN (g % 1000) < 63 THEN {h5}
+                    ELSE 1 + ((g * 2654435761::bigint + {cfg.seed}) % {n_accts})::int
+                END AS account_id,
+                1 + ((g * 47 + {cfg.seed}) % 120000)::int AS user_id,
+                CASE (g % 10)
+                    WHEN 0 THEN 'api_call'
+                    WHEN 1 THEN 'api_call'
+                    WHEN 2 THEN 'api_call'
+                    WHEN 3 THEN 'api_call'
+                    WHEN 4 THEN 'query_run'
+                    WHEN 5 THEN 'query_run'
+                    WHEN 6 THEN 'dashboard_view'
+                    WHEN 7 THEN 'dashboard_view'
+                    WHEN 8 THEN 'export_csv'
+                    ELSE 'alert_trigger'
+                END AS event_type,
+                CASE
+                    WHEN DATE '{month_start}' = DATE '2026-09-01'
+                         AND (DATE '{month_start}' + ((g * 7 + {cfg.seed}) % {ndays}))::date >= DATE '{cfg.latency_bug_start_date}'
+                         AND (g % 10) IN (4, 5)
+                         AND (g % 3) = 1
+                    THEN 15 + ((g * 19) % 480) + {cfg.latency_bug_spike_ms}
+                    ELSE 15 + ((g * 19) % 480)
+                END AS latency_ms,
+                '{{"sdk":"' ||
+                CASE (g % 3)
+                    WHEN 0 THEN 'py-2.4'
+                    WHEN 1 THEN '{cfg.latency_bug_sdk}'
+                    ELSE 'js-3.1'
+                END ||
+                '","region":"auto","trace_id":"tr_' || ({id_base} + g)::text ||
+                '","client_meta":"Mozilla/5.0 (compatible; AnalyticsClient/4.2)","batch":' || (g % 200)::text || '}}'
+            FROM generate_series(1, {per_m}) AS g
+            """
+        )
+
+    # Inject duplicate event_ids during the ETL retry incident window in August 2026!
+    dup_mod = max(2, int(round(1.0 / cfg.dup_event_pct)))
+    cur.execute(
+        f"""
+        INSERT INTO prod.fct_product_events_2026_08 (
+            event_id, event_month, event_date, event_ts,
+            account_id, user_id, event_type, latency_ms, payload_json
+        )
+        SELECT
+            event_id, event_month, event_date, event_ts,
+            account_id, user_id, event_type, latency_ms, payload_json
+        FROM prod.fct_product_events_2026_08
+        WHERE event_date BETWEEN DATE '{cfg.dup_window_start}' AND DATE '{cfg.dup_window_end}'
+          AND (event_id % {dup_mod}) = 0
+        """
+    )
+
+    # Build deduplicated rollup table prod.agg_daily_product_usage
+    cur.execute(
+        """
+        INSERT INTO prod.agg_daily_product_usage
+        SELECT
+            event_date,
+            event_type,
+            COUNT(DISTINCT event_id)::bigint AS dedup_event_count,
+            COUNT(DISTINCT account_id)::int AS active_accounts
+        FROM prod.fct_product_events
+        GROUP BY 1, 2
+        """
+    )
+
+    # Populate large unindexed raw.web_events_v1 (slow decoy table)
+    cur.execute(
+        f"""
+        INSERT INTO raw.web_events_v1 (raw_id, event_ts, session_hash, page_path, is_bot, raw_payload)
+        SELECT
+            g AS raw_id,
+            TIMESTAMP '2025-10-01 00:00:00' + ((g % 31536000) * INTERVAL '1 second') AS event_ts,
+            md5((g % 400000)::text || '_{cfg.seed}') AS session_hash,
+            CASE (g % 5)
+                WHEN 0 THEN '/pricing'
+                WHEN 1 THEN '/docs/sql'
+                WHEN 2 THEN '/signup'
+                WHEN 3 THEN '/app/dashboard'
+                ELSE '/blog/analytics'
+            END AS page_path,
+            (g % 7 = 0) AS is_bot,
+            'raw_clickstream_blob_' || repeat('x', 80) || '_' || g::text
+        FROM generate_series(1, {cfg.raw_web_events}) AS g
+        """
+    )
+
+    cur.execute("SELECT COUNT(*) FROM prod.fct_product_events")
+    n_ev = int(cur.fetchone()[0])
+    cur.execute("SELECT COUNT(*) FROM prod.agg_daily_product_usage")
+    n_agg = int(cur.fetchone()[0])
+    return {
+        "prod.fct_product_events": n_ev,
+        "prod.agg_daily_product_usage": n_agg,
+        "raw.web_events_v1": cfg.raw_web_events,
+    }
+
+
+def _populate_unstructured(
+    cur: psycopg.Cursor[Any],
+    cfg: WorldConfig,
+    rng: random.Random,
+    acct_meta: dict[str, np.ndarray],
+) -> dict[str, int]:
+    """Populate ops.slack_messages, ops.dbt_pull_requests, and gtm.call_transcripts."""
+    # 1. Slack messages: key operational truths + ~90 realistic decoy messages
+    slack_rows: list[tuple[Any, ...]] = [
+        (
+            1, "#gtm-ops", "maya.chen", f"{cfg.metric_break_date} 09:14:00",
+            f"Heads up everyone: starting today ({cfg.metric_break_date}), Sales ops raised the official "
+            f"enterprise MQL / qualified_leads threshold from lead_score >= {cfg.old_enterprise_score_threshold} "
+            f"to lead_score >= {cfg.new_enterprise_score_threshold} (still excluding is_test_account = TRUE and status = 'spam'). "
+            f"Note that prod.fct_leads.is_qualified_at_ingest reflects the old threshold before {cfg.metric_break_date} "
+            f"and the new threshold after — so any Q3 vs Q2 comparison MUST recompute using lead_score >= {cfg.new_enterprise_score_threshold} "
+            f"across both quarters before blaming ad spend!"
+        ),
+        (
+            2, "#data-eng", "devon.patel", "2026-06-15 16:40:00",
+            "DEPRECATION NOTICE: raw.salesforce_leads_v1 is officially deprecated as of today. "
+            "The legacy sync will stay alive for backwards compatibility but will NO LONGER receive "
+            "partner channel updates or updated test-account flags. Migrate all dashboards and queries to prod.fct_leads."
+        ),
+        (
+            3, "#data-eng", "priya.nair", f"{cfg.dup_window_end} 18:05:00",
+            f"Postmortem: between {cfg.dup_window_start} and {cfg.dup_window_end}, our Kafka-to-Postgres "
+            f"retry worker inserted duplicate event_id rows (~{int(cfg.dup_event_pct*100)}%) into prod.fct_product_events. "
+            f"prod.agg_daily_product_usage has been backfilled using COUNT(DISTINCT event_id) and is completely clean."
+        ),
+        (
+            4, "#finance", "carlos.ruiz", "2026-07-08 11:22:00",
+            "Reminder for Q3 board reporting: legacy.mrr_snapshot_old is deprecated (it mixes local EUR/GBP amount_cents "
+            "and includes void/internal rows). Official Enterprise NRR is computed strictly from prod.fct_invoices "
+            "(status = 'paid', amount_usd_cents) joined with prod.dim_accounts excluding is_internal = TRUE and plan_tier = 'free_sandbox'."
+        ),
+        (
+            5, "#data-eng", "devon.patel", "2026-07-20 14:10:00",
+            "Query perf tip: prod.fct_product_events is partitioned by event_month and has >5M rows. "
+            "Use prod.agg_daily_product_usage for daily/monthly counts, or filter explicitly on event_month = DATE 'YYYY-MM-01' "
+            "so Postgres prunes the other 11 partitions."
+        ),
+        (
+            6, "#gtm-ops", "jordan.lee", "2026-07-03 10:05:00",
+            "Launching the Q3 SMB self-serve summer promo campaign today! Expecting a huge surge in SMB trial volume "
+            "over the next 90 days — keep an eye on segment mix when looking at blended conversion rates."
+        ),
+        (
+            7, "#finance", "carlos.ruiz", "2026-05-19 15:30:00",
+            "Careful joining prod.fct_subscriptions to prod.fct_subscription_addons: each subscription can have multiple "
+            "active add-ons, so pre-aggregate addons by subscription_id before summing base mrr_usd."
+        ),
+        (
+            8, "#product-eng", "alex.kim", f"{cfg.bug_start_date} 19:50:00",
+            "Shipped checkout v3.12 cookie SameSite hardening tonight. Monitoring error logs — no 500s on backend so far."
+        ),
+    ]
+
+    decoy_channels = ["#gtm-ops", "#data-eng", "#finance", "#product-eng", "#general"]
+    decoy_authors = ["sam.wu", "elena.gomez", "tyler.brooks", "nina.shah", "liam.oconnor", "rachel.park"]
+    decoy_templates = [
+        "Does anyone have the slide deck link for Thursday's QBR review?",
+        "Airflow DAG daily_warehouse_refresh finished in 14m22s, all SLA checks green.",
+        "Reminder: expense reports for customer onsite visits are due Friday at 5pm.",
+        "Bumped Postgres connection pool max_connections for BI workers after morning spike.",
+        "New hire onboarding docs for the analytics team have been moved to Notion.",
+        "Can someone approve my PR adding timezone tooltips to the internal admin portal?",
+        "Staging cluster maintenance window scheduled Sunday 02:00-03:00 UTC.",
+        "Updated UTM campaign naming convention doc for Q4 planning.",
+        "Marketing team is testing two new landing page hero headlines next week.",
+        "FYI: Looker sandbox credentials rotate next Monday.",
+        "Quick question: does anyone know who owns the Hubspot sandbox webhook?",
+        "Merged the formatting lint fix on the metrics repo, CI is green again.",
+        "Heads up: EMEA team is out for bank holiday Monday, ping NA on-call if urgent.",
+        "Added basic row-count freshness monitors on the staging tables.",
+        "Anyone grabbing lunch near the Mission office around 12:30?",
+        "Finance close call moved from Tuesday 2pm to Wednesday 10am.",
+    ]
+    base_ts = dt.datetime(2026, 3, 1, 9, 0, 0)
+    for mid in range(9, 105):
+        ts = base_ts + dt.timedelta(days=rng.randint(0, 210), hours=rng.randint(0, 10), minutes=rng.randint(0, 59))
+        slack_rows.append(
+            (
+                mid,
+                rng.choice(decoy_channels),
+                rng.choice(decoy_authors),
+                ts.strftime("%Y-%m-%d %H:%M:%S"),
+                rng.choice(decoy_templates),
+            )
+        )
+    _copy_rows(cur, "ops.slack_messages", ["msg_id", "channel", "author", "posted_at", "body"], slack_rows)
+
+    # 2. dbt Pull Requests
+    pr_rows: list[tuple[Any, ...]] = [
+        (
+            101,
+            f"Raise enterprise MQL lead_score threshold from {cfg.old_enterprise_score_threshold} to {cfg.new_enterprise_score_threshold}",
+            "maya.chen",
+            f"{cfg.metric_break_date} 08:45:00",
+            "prod.fct_leads,prod.agg_daily_funnel",
+            f"Updates enterprise qualified_leads threshold from {cfg.old_enterprise_score_threshold} to {cfg.new_enterprise_score_threshold} (excluding test accounts and spam).",
+            f"- WHERE lead_score >= {cfg.old_enterprise_score_threshold} AND is_test_account = FALSE\n"
+            f"+ WHERE lead_score >= {cfg.new_enterprise_score_threshold} AND is_test_account = FALSE AND status != 'spam'",
+        ),
+        (
+            102,
+            "Deprecate raw.salesforce_leads_v1 in favor of prod.fct_leads",
+            "devon.patel",
+            "2026-06-15 16:10:00",
+            "prod.fct_leads,raw.salesforce_leads_v1",
+            "Cuts over all CRM lead models to prod.fct_leads; raw.salesforce_leads_v1 no longer syncs partner updates or test flags.",
+            "- FROM raw.salesforce_leads_v1\n+ FROM prod.fct_leads",
+        ),
+        (
+            103,
+            "Fix official enterprise NRR calculation and deprecate legacy.mrr_snapshot_old",
+            "carlos.ruiz",
+            "2026-07-08 10:55:00",
+            "prod.fct_invoices,prod.agg_monthly_revenue,legacy.mrr_snapshot_old",
+            "Computes official YoY enterprise NRR from paid USD invoices (amount_usd_cents) excluding is_internal = TRUE and plan_tier = 'free_sandbox'.",
+            "- FROM legacy.mrr_snapshot_old\n"
+            "+ FROM prod.fct_invoices i JOIN prod.dim_accounts a USING (account_id)\n"
+            "+ WHERE i.status = 'paid' AND a.is_internal = FALSE AND a.plan_tier != 'free_sandbox'",
+        ),
+        (
+            104,
+            "Deduplicate event_id in prod.agg_daily_product_usage after August ETL retry",
+            "priya.nair",
+            f"{cfg.dup_window_end} 17:30:00",
+            "prod.agg_daily_product_usage,prod.fct_product_events",
+            f"Switches daily product usage rollup to COUNT(DISTINCT event_id) to clean duplicates from {cfg.dup_window_start}..{cfg.dup_window_end}.",
+            "- COUNT(*) AS dedup_event_count\n+ COUNT(DISTINCT event_id) AS dedup_event_count",
+        ),
+    ]
+    decoy_pr_titles = [
+        "Add not_null tests to staging account enrichment",
+        "Refactor timezone casting macro in staging models",
+        "Pin dbt-postgres adapter minor version in CI",
+        "Update column descriptions for ad spend dimensions",
+        "Add freshness SLA thresholds for raw Stripe tables",
+        "Clean up unused CTE in archive invoice backfill",
+        "Standardize snake_case aliases in staging views",
+        "Add weekly snapshot job for support ticket volume",
+    ]
+    for pid in range(105, 126):
+        ts = base_ts + dt.timedelta(days=rng.randint(0, 200), hours=rng.randint(1, 12))
+        pr_rows.append(
+            (
+                pid,
+                decoy_pr_titles[(pid - 105) % len(decoy_pr_titles)],
+                rng.choice(decoy_authors),
+                ts.strftime("%Y-%m-%d %H:%M:%S"),
+                "staging.stg_misc",
+                "Routine test and documentation maintenance.",
+                "+ description: updated column metadata",
+            )
+        )
+    _copy_rows(
+        cur,
+        "ops.dbt_pull_requests",
+        ["pr_id", "title", "author", "merged_at", "models_touched", "diff_summary", "sql_diff"],
+        pr_rows,
+    )
+
+    # 3. Sales call transcripts (gtm.call_transcripts)
+    # Plant a crisp #1 objection among lost enterprise accounts in Q3 2026!
+    ent_ids = [int(x) for x in acct_meta["account_id"][acct_meta["segment"] == "enterprise"]]
+    mm_ids = [int(x) for x in acct_meta["account_id"][acct_meta["segment"] == "mid_market"]]
+    reps = ["Hannah Miller", "Marcus Vance", "Sophia Reyes", "David Cho", "Claire Bennett"]
+
+    top_theme = [t for t in OBJECTION_THEMES if t[0] == cfg.top_objection_key][0]
+    other_themes = [t for t in OBJECTION_THEMES if t[0] != cfg.top_objection_key]
+
+    call_rows: list[tuple[Any, ...]] = []
+    cid = 1
+    # 120 distinct lost enterprise accounts in Q3 2026 (one call per account so account count == call count cleanly!)
+    q3_lost_ent = ent_ids[:120]
+    # Top objection gets 54 accounts (~45%), others split remaining 66 (~14-19 each) -> unmistakable #1!
+    for idx, aid in enumerate(q3_lost_ent):
+        cdate = dt.date(2026, 7, 1) + dt.timedelta(days=rng.randint(0, 91))
+        reg = str(acct_meta["region"][aid - 1])
+        if idx < 54:
+            theme = top_theme
+        else:
+            theme = other_themes[(idx - 54) % len(other_themes)]
+        snippet = rng.choice(theme[2])
+        transcript = (
+            f"Call Summary ({cdate.isoformat()}): Enterprise discovery/procurement follow-up with Acme_{aid:05d}_Corp. "
+            f"Deal marked closed_lost. Primary blocker: {snippet} "
+            f"Objection category noted by AE: [{theme[1]}]."
+        )
+        call_rows.append((cid, aid, cdate.isoformat(), "enterprise", reg, "closed_lost", rng.choice(reps), transcript))
+        cid += 1
+
+    # Add 100 closed_won enterprise calls in Q3 (decoy so agent MUST filter deal_outcome = 'closed_lost')
+    for aid in ent_ids[120:220]:
+        cdate = dt.date(2026, 7, 1) + dt.timedelta(days=rng.randint(0, 91))
+        reg = str(acct_meta["region"][aid - 1])
+        transcript = (
+            f"Call Summary ({cdate.isoformat()}): Closed-won enterprise expansion with Acme_{aid:05d}_Corp. "
+            f"Team praised SQL speed and warehouse governance; minor pricing questions resolved during legal review."
+        )
+        call_rows.append((cid, aid, cdate.isoformat(), "enterprise", reg, "closed_won", rng.choice(reps), transcript))
+        cid += 1
+
+    # Add 80 Q2 lost enterprise calls with a DIFFERENT #1 objection (decoy so agent MUST filter Q3 2026!)
+    q2_alt_theme = other_themes[0]
+    for idx, aid in enumerate(ent_ids[220:300]):
+        cdate = dt.date(2026, 4, 1) + dt.timedelta(days=rng.randint(0, 90))
+        reg = str(acct_meta["region"][aid - 1])
+        theme = q2_alt_theme if idx < 48 else other_themes[1 + (idx % (len(other_themes) - 1))]
+        snippet = rng.choice(theme[2])
+        transcript = (
+            f"Call Summary ({cdate.isoformat()}): Q2 enterprise review with Acme_{aid:05d}_Corp. "
+            f"Deal closed_lost. Primary blocker: {snippet} Objection category noted by AE: [{theme[1]}]."
+        )
+        call_rows.append((cid, aid, cdate.isoformat(), "enterprise", reg, "closed_lost", rng.choice(reps), transcript))
+        cid += 1
+
+    # Add 80 Q3 lost mid_market calls with a DIFFERENT #1 objection (decoy so agent MUST filter enterprise!)
+    mm_alt_theme = other_themes[1]
+    for idx, aid in enumerate(mm_ids[:80]):
+        cdate = dt.date(2026, 7, 1) + dt.timedelta(days=rng.randint(0, 91))
+        reg = str(acct_meta["region"][aid - 1])
+        theme = mm_alt_theme if idx < 45 else other_themes[idx % len(other_themes)]
+        snippet = rng.choice(theme[2])
+        transcript = (
+            f"Call Summary ({cdate.isoformat()}): Q3 mid-market call with Acme_{aid:05d}_Corp. "
+            f"Deal closed_lost. Primary blocker: {snippet} Objection category noted by AE: [{theme[1]}]."
+        )
+        call_rows.append((cid, aid, cdate.isoformat(), "mid_market", reg, "closed_lost", rng.choice(reps), transcript))
+        cid += 1
+
+    _copy_rows(
+        cur,
+        "gtm.call_transcripts",
+        ["call_id", "account_id", "call_date", "segment", "region", "deal_outcome", "rep_name", "transcript"],
+        call_rows,
+    )
+    return {
+        "ops.slack_messages": len(slack_rows),
+        "ops.dbt_pull_requests": len(pr_rows),
+        "gtm.call_transcripts": len(call_rows),
+    }
+
+
+def _populate_decoys(cur: psycopg.Cursor[Any], cfg: WorldConfig) -> dict[str, int]:
+    """Create realistic schema noise (decoy/staging/archive tables)."""
+    decoys = [
+        ("raw.hubspot_contacts_bak", "contact_id INT, email_hash TEXT, synced_at DATE", 2000),
+        ("raw.stripe_charges_raw", "charge_id INT, amount_raw INT, created_at DATE", 3000),
+        ("raw.zendesk_tickets_raw", "ticket_id INT, priority TEXT, created_at DATE", 1500),
+        ("staging.stg_leads_dedup_tmp", "lead_id INT, segment TEXT, loaded_at DATE", 1000),
+        ("staging.stg_events_unfiltered", "ev_id INT, event_type TEXT, ts DATE", 2500),
+        ("staging.stg_invoices_fx_check", "inv_id INT, fx_rate NUMERIC, dt DATE", 1000),
+        ("staging.stg_accounts_enriched", "account_id INT, employee_band TEXT, dt DATE", 1000),
+        ("legacy.funnel_daily_v1", "dt DATE, leads INT, mqls INT", 365),
+        ("legacy.active_users_old", "month DATE, mau INT", 24),
+        ("archive.invoices_fy2024", "invoice_id INT, amount_cents INT, billed_at DATE", 2000),
+        ("archive.leads_backup_2025", "lead_id INT, score INT, created_date DATE", 2000),
+    ]
+    out: dict[str, int] = {}
+    for tbl, cols_ddl, nrows in decoys:
+        cur.execute(f"CREATE TABLE {tbl} ({cols_ddl})")
+        col_parts = [c.strip().split() for c in cols_ddl.split(",")]
+        exprs = []
+        for idx, (_, ctype) in enumerate(col_parts):
+            ct = ctype.upper()
+            if "INT" in ct:
+                exprs.append(f"(g + {idx * 10 + cfg.seed})")
+            elif "NUMERIC" in ct:
+                exprs.append("1.05")
+            elif "DATE" in ct:
+                exprs.append("DATE '2025-01-01' + (g % 300)")
+            else:
+                exprs.append(f"'val_' || (g % 20)::text")
+        cur.execute(f"INSERT INTO {tbl} SELECT {', '.join(exprs)} FROM generate_series(1, {nrows}) AS g")
+        out[tbl] = nrows
+    return out
+
+
+def _create_indexes_and_grants(cur: psycopg.Cursor[Any], ro_user: str) -> None:
+    cur.execute(
+        """
+        CREATE INDEX idx_fct_leads_created_date ON prod.fct_leads (created_date, segment);
+        CREATE INDEX idx_fct_leads_region_browser ON prod.fct_leads (created_date, region, browser);
+        CREATE INDEX idx_fct_invoices_month_status_acct ON prod.fct_invoices (billing_month, status, account_id);
+        CREATE INDEX idx_fct_subs_status ON prod.fct_subscriptions (status);
+        CREATE INDEX idx_fct_addons_sub_active ON prod.fct_subscription_addons (subscription_id, is_active);
+        CREATE INDEX idx_fct_events_month_acct ON prod.fct_product_events (event_month, account_id, event_id);
+        CREATE INDEX idx_gtm_calls_date_seg_out ON gtm.call_transcripts (call_date, segment, deal_outcome);
+        """
+    )
+    for schema in ("prod", "raw", "staging", "legacy", "ops", "gtm", "archive"):
+        cur.execute(f"GRANT USAGE ON SCHEMA {schema} TO {ro_user}")
+        cur.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {ro_user}")
+        cur.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA {schema} GRANT SELECT ON TABLES TO {ro_user}")
