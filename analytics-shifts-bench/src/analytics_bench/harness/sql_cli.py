@@ -78,10 +78,21 @@ def main() -> int:
         return 1
 
     out = data.get("output", "")
+    dur_ms = data.get("duration_ms")
+    cum_ms = data.get("cumulative_sql_ms")
+    meter = (
+        f"[sql: {dur_ms:.1f} ms | total_union: {cum_ms:.1f} ms]\n"
+        if dur_ms is not None and cum_ms is not None
+        else ""
+    )
     if data.get("ok"):
         sys.stdout.write(out)
+        if meter:
+            sys.stderr.write(meter)
         return 0
     sys.stderr.write(out)
+    if meter:
+        sys.stderr.write(meter)
     return 1
 
 

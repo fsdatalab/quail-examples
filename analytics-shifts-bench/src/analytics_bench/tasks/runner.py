@@ -282,6 +282,11 @@ def format_summary_table(results: list[dict[str, Any]]) -> str:
         sql_ms_list = [1000.0 * x["sql_metrics"]["sql_seconds"] for x in items]
         mean_sql_ms = sum(sql_ms_list) / n
         med_sql_ms = statistics.median(sql_ms_list)
+        # Failure-penalized mean SQL (failed tasks incur 30,000 ms timeout penalty)
+        pen_sql_ms = sum(
+            (1000.0 * x["sql_metrics"]["sql_seconds"] if x["passed"] else 30000.0)
+            for x in items
+        ) / n
         mean_q = sum(x["sql_metrics"]["num_queries"] for x in items) / n
         mean_turns = sum(x["turns"] for x in items) / n
         mean_overhead = sum(x["sql_overhead_x"] for x in items) / n
@@ -292,9 +297,9 @@ def format_summary_table(results: list[dict[str, Any]]) -> str:
                 track,
                 f"{n_pass}/{n} ({pass_rate:.1f}%)",
                 f"{n_pass_250}/{n} ({pass_250_rate:.1f}%)",
-                f"{mean_score:.1f}%",
                 f"{mean_sql_ms:.1f} ms",
                 f"{med_sql_ms:.1f} ms",
+                f"{pen_sql_ms:.1f} ms",
                 f"{mean_overhead:.1f}x",
                 f"{mean_q:.1f}",
                 f"{mean_turns:.1f}",
@@ -306,9 +311,9 @@ def format_summary_table(results: list[dict[str, Any]]) -> str:
         "Track",
         "Pass Rate",
         "Pass <=250ms",
-        "Field Score",
         "Mean SQL",
         "Median SQL",
+        "Penalized SQL",
         "Avg xOracle",
         "Avg Queries",
         "Avg Turns",

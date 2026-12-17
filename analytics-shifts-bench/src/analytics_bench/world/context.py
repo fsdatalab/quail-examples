@@ -51,6 +51,11 @@ def _semantic_yaml_full(cfg: WorldConfig) -> str:
 semantic_models:
   - name: crm_leads
     table: prod.fct_leads
+    rollup_table: prod.agg_daily_funnel
+    rollup_note: >-
+      prod.agg_daily_funnel is materialized directly from prod.fct_leads with
+      is_test_account = FALSE AND status != 'spam'. Trust it directly for date,
+      segment, region, and channel funnel counts/rates without re-scanning prod.fct_leads.
     grain: one row per lead_id
     dimensions: [created_date, segment, region, channel, browser, status]
     measures:
@@ -82,6 +87,10 @@ semantic_models:
   - name: billing_revenue
     table: prod.fct_invoices
     rollup_table: prod.agg_monthly_revenue
+    invariants: >-
+      billing_month is always the canonical first-of-month date matching issued_at's month;
+      all paid invoices have amount_usd_cents > 0; prod.agg_monthly_revenue matches
+      prod.fct_invoices (status = 'paid') joined with prod.dim_accounts exactly.
     grain: one row per invoice_id
     measures:
       - name: paid_revenue_usd
@@ -160,14 +169,15 @@ def _performance_guide_full(cfg: WorldConfig) -> str:
 
 Prefer pre-aggregated rollups and partition pruning to minimize SQL execution seconds:
 
-1. **Product usage (`prod.fct_product_events`, ~5.5M rows, partitioned by `event_month`):**
+1. **Product usage (`prod.fct_product_events`, ~10.9M rows, partitioned by `event_month`):**
    - For daily/monthly counts by `event_type`, query **`prod.agg_daily_product_usage`**
      (columns: `event_date, event_type, dedup_event_count, active_accounts`; ~1,200 rows, <5ms, already deduplicated)
-     instead of scanning `prod.fct_product_events` (~300-500ms).
-   - When account-level event counts are needed from `prod.fct_product_events`
+     instead of scanning `prod.fct_product_events` (~1.5-3.5s).
+   - When account-level or latency/JSONB queries are needed from `prod.fct_product_events`
      (columns: `event_id, event_month, event_date, event_ts, account_id, user_id, event_type, latency_ms, payload_json`),
      ALWAYS filter explicitly on the partition key **`event_month = DATE 'YYYY-MM-01'`**
-     (indexed on `(event_month, account_id, event_id)`) instead of wrapping `event_ts` in `DATE_TRUNC` or `EXTRACT`.
+     (indexed on `(event_month, account_id, event_id)` and `(event_month, event_type, event_date)`)
+     instead of wrapping `event_ts` in `DATE_TRUNC` or `EXTRACT`.
 
 2. **Invoices & revenue (`prod.fct_invoices`, ~613K rows):**
    - For revenue by month/quarter, segment, region, industry, `is_internal`, or `plan_tier`, query

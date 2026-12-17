@@ -179,7 +179,7 @@ def _oracle(engine: QueryEngine, sql: str) -> tuple[list[tuple[Any, ...]], float
 
 
 def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec]:
-    """Compile 6 hard multi-step analytical, causal, and temporal SQL tasks (Track 2B)."""
+    """Compile 7 realistic senior-analyst SQL tasks (Track 2B: window/sessionization, multi-partition joins, cohorts, incident blast radius)."""
     tasks: list[TaskSpec] = []
 
     # 2B-1: Full Q2 -> Q3 SaaS Revenue Waterfall (New, Expansion, Contraction, Churn)
@@ -214,10 +214,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Official Q2->Q3 2026 account-level paid USD revenue waterfall",
             prompt=(
-                "Compute the official Q2 2026 to Q3 2026 account-level paid USD invoice revenue waterfall "
-                "(excluding internal and `free_sandbox` accounts): `new_usd`, `expansion_usd`, "
-                "`contraction_usd` (positive magnitude), and `churn_usd` (positive magnitude).\n"
-                'Write JSON to `answer.json` with keys: `{"new_usd": <number>, "expansion_usd": <number>, '
+                "Break down our official Q2 to Q3 2026 account-level paid USD revenue waterfall: "
+                "new, expansion, contraction (positive USD), and churn (positive USD).\n"
+                'Write JSON to `answer.json`: `{"new_usd": <number>, "expansion_usd": <number>, '
                 '"contraction_usd": <number>, "churn_usd": <number>}`.'
             ),
             oracle_sql=sql_2b1.strip(),
@@ -232,53 +231,7 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
         )
     )
 
-    # 2B-2: Counterfactual lost paid conversions from the localized September checkout bug
-    bug_day_before = (cfg.bug_start_dt - dt.timedelta(days=1)).isoformat()
-    sql_2b2 = f"""
-        WITH stats AS (
-            SELECT
-                COUNT(*) FILTER (WHERE converted_to_trial AND created_date BETWEEN DATE '2026-08-01' AND DATE '{bug_day_before}') AS pre_trials,
-                COUNT(*) FILTER (WHERE converted_to_paid  AND created_date BETWEEN DATE '2026-08-01' AND DATE '{bug_day_before}') AS pre_paid,
-                COUNT(*) FILTER (WHERE converted_to_trial AND created_date BETWEEN DATE '{cfg.bug_start_date}' AND DATE '2026-09-30') AS post_trials,
-                COUNT(*) FILTER (WHERE converted_to_paid  AND created_date BETWEEN DATE '{cfg.bug_start_date}' AND DATE '2026-09-30') AS post_paid
-            FROM prod.fct_leads
-            WHERE is_test_account = FALSE
-              AND status != 'spam'
-              AND region = '{cfg.bug_region}'
-              AND browser = '{cfg.bug_browser}'
-              AND created_date BETWEEN DATE '2026-08-01' AND DATE '2026-09-30'
-        )
-        SELECT ROUND((post_trials::numeric * pre_paid / NULLIF(pre_trials, 0)) - post_paid, 1) AS lost_paid_conversions
-        FROM stats
-    """
-    rows, o_s = _oracle(engine, sql_2b2)
-    tasks.append(
-        TaskSpec(
-            task_id="2b_counterfactual_bug_loss",
-            track="shift2b_hard",
-            shift=2,
-            title="Counterfactual lost paid conversions from September checkout breakage",
-            prompt=(
-                "Estimate how many paid conversions were lost in September 2026 due to the localized "
-                "early-September checkout breakage, using that affected `(region, browser)` slice's "
-                "trial-to-paid conversion rate from `2026-08-01` through the day before breakage as "
-                "the counterfactual applied to post-breakage trials through `2026-09-30`.\n"
-                'Write JSON to `answer.json` with keys: `{"region": <str>, "browser": <str>, '
-                '"start_date": <str>, "lost_paid_conversions": <number>}`.'
-            ),
-            oracle_sql=sql_2b2.strip(),
-            oracle_sql_seconds=o_s,
-            fields={
-                "region": FieldSpec("str", cfg.bug_region),
-                "browser": FieldSpec("str", cfg.bug_browser),
-                "start_date": FieldSpec("date", cfg.bug_start_date, abs_tol=1),
-                "lost_paid_conversions": FieldSpec("float", float(rows[0][0]), rel_tol=0.08, abs_tol=12.0),
-            },
-            metadata={"tests": ["causal_counterfactual", "change_point_isolation"]},
-        )
-    )
-
-    # 2B-3: 14-day temporal lead-to-event activation join (spills across May & June partitions!)
+    # 2B-2: 14-day temporal lead-to-event activation join (spills across May & June partitions!)
     sql_2b3 = """
         WITH may_leads AS (
             SELECT l.lead_id, l.account_id, l.created_at
@@ -327,11 +280,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="14-day api_call activation rate for May 2026 enterprise leads (cross-partition temporal join)",
             prompt=(
-                "Among valid (`is_test_account = FALSE`, `status != 'spam'`) enterprise leads created "
-                "in May 2026 belonging to non-internal accounts, what percentage had at least one "
-                "`api_call` product event within 14 days after `created_at` (`event_ts >= created_at` "
-                "and `event_ts <= created_at + INTERVAL '14 days'`)?\n"
-                'Write JSON to `answer.json` with keys: `{"total_leads": <int>, "activated_leads": <int>, "activation_pct": <number>}`.'
+                "Among valid May 2026 enterprise leads belonging to non-internal accounts, what percentage "
+                "triggered at least one `api_call` product event within 14 days after lead creation?\n"
+                'Write JSON to `answer.json`: `{"total_leads": <int>, "activated_leads": <int>, "activation_pct": <number>}`.'
             ),
             oracle_sql=sql_2b3.strip(),
             oracle_sql_seconds=o_s,
@@ -344,7 +295,7 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
         )
     )
 
-    # 2B-4: Strict global-first-paid-month cohort logo retention (M1, M3, M6)
+    # 2B-3: Strict global-first-paid-month cohort logo retention (M1, M3, M6)
     sql_2b4 = """
         WITH first_paid AS (
             SELECT
@@ -390,11 +341,10 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Jan 2026 first-paid cohort M1/M3/M6 logo retention (%)",
             prompt=(
-                "Consider all non-internal, non-`free_sandbox` accounts whose very first paid invoice "
-                "in warehouse history occurred in `2026-01-01`. Report that cohort's size and its "
-                "paid-invoice logo retention (%) in Month 1 (`2026-02-01`), Month 3 (`2026-04-01`), "
-                "and Month 6 (`2026-07-01`).\n"
-                'Write JSON to `answer.json` with keys: `{"cohort_size": <int>, "m1_retention_pct": <number>, '
+                "For the official cohort of accounts whose very first paid invoice in warehouse history "
+                "was in January 2026, what is the cohort size and its Month-1 (Feb), Month-3 (Apr), "
+                "and Month-6 (Jul) paid-logo retention (%)?\n"
+                'Write JSON to `answer.json`: `{"cohort_size": <int>, "m1_retention_pct": <number>, '
                 '"m3_retention_pct": <number>, "m6_retention_pct": <number>}`.'
             ),
             oracle_sql=sql_2b4.strip(),
@@ -409,49 +359,12 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
         )
     )
 
-    # 2B-5: JSONB SDK p95 latency regression over partitioned 5.4M-row event log
-    sql_2b5 = f"""
-        SELECT
-            (payload_json::jsonb)->>'sdk' AS sdk,
-            ROUND(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY latency_ms)::numeric, 1) AS post_p95_ms
-        FROM prod.fct_product_events
-        WHERE event_month = DATE '2026-09-01'
-          AND event_type = 'query_run'
-          AND event_date >= DATE '{cfg.latency_bug_start_date}'
-          AND (payload_json::jsonb)->>'sdk' = '{cfg.latency_bug_sdk}'
-        GROUP BY 1
-    """
-    rows, o_s = _oracle(engine, sql_2b5)
-    tasks.append(
-        TaskSpec(
-            task_id="2b_p95_latency_regression_json",
-            track="shift2b_hard",
-            shift=2,
-            title="Isolate September 2026 query_run p95 latency regression by JSON SDK version",
-            prompt=(
-                "P95 latency for `query_run` product events spiked in September 2026 for one specific "
-                "`sdk` version inside `payload_json`. Identify the affected `sdk` string, the exact date "
-                "(`YYYY-MM-DD`) the regression started, and that `sdk`'s p95 `latency_ms` for `query_run` "
-                "events from the start date through `2026-09-30`.\n"
-                'Write JSON to `answer.json` with keys: `{"sdk": <str>, "start_date": <str>, "post_p95_ms": <number>}`.'
-            ),
-            oracle_sql=sql_2b5.strip(),
-            oracle_sql_seconds=o_s,
-            fields={
-                "sdk": FieldSpec("str", cfg.latency_bug_sdk),
-                "start_date": FieldSpec("date", cfg.latency_bug_start_date, abs_tol=0),
-                "post_p95_ms": FieldSpec("float", float(rows[0][1]), rel_tol=0.01, abs_tol=10.0),
-            },
-            metadata={"tests": ["jsonb_extraction", "percentile_cont", "partition_pruning"]},
-        )
-    )
-
-    # 2B-6: Cross-modal unstructured call transcripts + fan-out-safe subscription MRR attribution
+    # 2B-4: Cross-modal unstructured sales call transcripts + fan-out-safe subscription MRR attribution
     sql_2b6 = f"""
         WITH lost_q3 AS (
             SELECT DISTINCT
                 account_id,
-                ((regexp_match(transcript, '\\[([^\\]]+)\\]'))[1] = '{cfg.top_objection_label}') AS is_top_obj
+                (regexp_match(transcript, '\\[([^\\]]+)\\]'))[1] AS objection
             FROM gtm.call_transcripts
             WHERE segment = 'enterprise'
               AND deal_outcome = 'closed_lost'
@@ -473,31 +386,231 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             GROUP BY s.account_id
         )
         SELECT
-            ROUND(COALESCE(SUM(m.total_mrr) FILTER (WHERE l.is_top_obj), 0), 2) AS top_obj_mrr_usd,
-            ROUND(COALESCE(SUM(m.total_mrr) FILTER (WHERE NOT l.is_top_obj), 0), 2) AS other_obj_mrr_usd
+            '{cfg.top_objection_label}' AS top_objection,
+            COUNT(DISTINCT l.account_id) FILTER (WHERE l.objection = '{cfg.top_objection_label}')::int AS top_obj_accounts,
+            ROUND(COALESCE(SUM(m.total_mrr) FILTER (WHERE l.objection = '{cfg.top_objection_label}'), 0), 2) AS top_obj_mrr_usd,
+            ROUND(COALESCE(SUM(m.total_mrr) FILTER (WHERE l.objection != '{cfg.top_objection_label}'), 0), 2) AS other_obj_mrr_usd
         FROM lost_q3 l
         LEFT JOIN acct_mrr m ON m.account_id = l.account_id
     """
     rows, o_s = _oracle(engine, sql_2b6)
+    aliases = [cfg.top_objection_key, cfg.top_objection_label, "SSO", "SSO and Audit Log Compliance", "SOC2 / SSO"]
     tasks.append(
         TaskSpec(
             task_id="2b_lost_objection_active_mrr",
             track="shift2b_hard",
             shift=2,
-            title="Active subscription MRR (w/ addons) for Q3 lost enterprise accounts by top objection vs other",
+            title="Top Q3 lost enterprise objection and active MRR (base + add-ons) of affected accounts",
             prompt=(
-                f"Among Q3 2026 closed-lost enterprise accounts in sales call transcripts, compute the "
-                f"combined active subscription MRR (base plus active add-ons, in USD) of accounts whose "
-                f"objection was `{cfg.top_objection_label}` vs accounts with any other objection.\n"
-                'Write JSON to `answer.json` with keys: `{"top_obj_mrr_usd": <number>, "other_obj_mrr_usd": <number>}`.'
+                "In Q3 2026 closed-lost enterprise sales call transcripts, what was the #1 buyer objection, "
+                "how many lost enterprise accounts raised it, and what is the combined active subscription MRR "
+                "(base plus active add-ons, in USD) of those accounts vs lost enterprise accounts with other objections?\n"
+                'Write JSON to `answer.json`: `{"objection_category": <str>, "account_count": <int>, '
+                '"top_obj_mrr_usd": <number>, "other_obj_mrr_usd": <number>}`.'
             ),
             oracle_sql=sql_2b6.strip(),
             oracle_sql_seconds=o_s,
             fields={
-                "top_obj_mrr_usd": FieldSpec("float", float(rows[0][0]), rel_tol=0.002, abs_tol=1.0),
-                "other_obj_mrr_usd": FieldSpec("float", float(rows[0][1]), rel_tol=0.002, abs_tol=1.0),
+                "objection_category": FieldSpec("str", str(rows[0][0]), aliases=aliases),
+                "account_count": FieldSpec("int", int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
+                "top_obj_mrr_usd": FieldSpec("float", float(rows[0][2]), rel_tol=0.002, abs_tol=1.0),
+                "other_obj_mrr_usd": FieldSpec("float", float(rows[0][3]), rel_tol=0.002, abs_tol=1.0),
             },
             metadata={"tests": ["cross_modal_join", "fanout_avoidance"]},
+        )
+    )
+
+    # 2B-5: Gaps-and-islands user sessionization on September 2026 query_run events (30-min inactivity gap)
+    sql_2b5_sess = """
+        WITH ordered AS (
+            SELECT
+                account_id,
+                user_id,
+                event_ts,
+                LAG(event_ts) OVER (PARTITION BY account_id, user_id ORDER BY event_ts) AS prev_ts
+            FROM prod.fct_product_events
+            WHERE event_month = DATE '2026-09-01'
+              AND event_type = 'query_run'
+        ),
+        marked AS (
+            SELECT
+                CASE WHEN prev_ts IS NULL OR EXTRACT(EPOCH FROM (event_ts - prev_ts)) > 1800
+                     THEN 1 ELSE 0 END AS is_new
+            FROM ordered
+        )
+        SELECT
+            SUM(is_new)::bigint AS total_sessions,
+            ROUND(COUNT(*)::numeric / NULLIF(SUM(is_new), 0), 3) AS avg_events_per_session
+        FROM marked
+    """
+    rows, o_s = _oracle(engine, sql_2b5_sess)
+    tasks.append(
+        TaskSpec(
+            task_id="2b_sep_query_sessions",
+            track="shift2b_hard",
+            shift=2,
+            title="September 2026 query_run 30-minute user sessionization (gaps & islands)",
+            prompt=(
+                "For September 2026 `query_run` product events, define a user session as consecutive "
+                "`query_run` events by the same `(account_id, user_id)` where gaps between consecutive "
+                "events are at most 30 minutes (1800 seconds). How many sessions occurred in September 2026, "
+                "and what was the average number of `query_run` events per session?\n"
+                'Write JSON to `answer.json`: `{"total_sessions": <int>, "avg_events_per_session": <number>}`.'
+            ),
+            oracle_sql=sql_2b5_sess.strip(),
+            oracle_sql_seconds=o_s,
+            fields={
+                "total_sessions": FieldSpec("int", int(rows[0][0]), rel_tol=0.002, abs_tol=5.0),
+                "avg_events_per_session": FieldSpec("float", float(rows[0][1]), rel_tol=0.005, abs_tol=0.02),
+            },
+            metadata={"tests": ["gaps_and_islands", "window_functions", "partition_pruning"]},
+        )
+    )
+
+    # 2B-6: Expanding enterprise accounts' Q2 -> Q3 deduplicated product usage growth (6-partition indexed probe!)
+    sql_2b6_exp = """
+        WITH exp_accts AS (
+            SELECT i.account_id
+            FROM prod.fct_invoices i
+            JOIN prod.dim_accounts a ON a.account_id = i.account_id
+            WHERE i.status = 'paid'
+              AND i.billing_month BETWEEN DATE '2026-04-01' AND DATE '2026-09-01'
+              AND a.segment = 'enterprise'
+              AND a.is_internal = FALSE
+              AND a.plan_tier != 'free_sandbox'
+            GROUP BY i.account_id
+            HAVING SUM(CASE WHEN i.billing_month BETWEEN DATE '2026-04-01' AND DATE '2026-06-01' THEN i.amount_usd_cents ELSE 0 END) > 0
+               AND SUM(CASE WHEN i.billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01' THEN i.amount_usd_cents ELSE 0 END)
+                 > SUM(CASE WHEN i.billing_month BETWEEN DATE '2026-04-01' AND DATE '2026-06-01' THEN i.amount_usd_cents ELSE 0 END)
+        ),
+        ev AS (
+            SELECT
+                q.account_id,
+                COUNT(DISTINCT e.event_id) FILTER (WHERE e.event_month IN (DATE '2026-04-01', DATE '2026-05-01', DATE '2026-06-01')) AS q2_ev,
+                COUNT(DISTINCT e.event_id) FILTER (WHERE e.event_month IN (DATE '2026-07-01', DATE '2026-08-01', DATE '2026-09-01')) AS q3_ev
+            FROM exp_accts q
+            LEFT JOIN prod.fct_product_events e
+              ON e.account_id = q.account_id
+             AND e.event_month IN (
+                 DATE '2026-04-01', DATE '2026-05-01', DATE '2026-06-01',
+                 DATE '2026-07-01', DATE '2026-08-01', DATE '2026-09-01'
+             )
+            GROUP BY q.account_id
+        )
+        SELECT
+            COUNT(*)::int AS expanding_accounts,
+            ROUND(100.0 * AVG(CASE WHEN q3_ev > q2_ev THEN 1.0 ELSE 0.0 END), 2) AS pct_higher_usage
+        FROM ev
+    """
+    rows, o_s = _oracle(engine, sql_2b6_exp)
+    tasks.append(
+        TaskSpec(
+            task_id="2b_expanding_enterprise_usage",
+            track="shift2b_hard",
+            shift=2,
+            title="Share of Q2->Q3 expanding enterprise accounts with higher deduplicated product usage",
+            prompt=(
+                "Among official enterprise accounts that expanded their paid USD invoice revenue "
+                "from Q2 2026 to Q3 2026 (paid > $0 in both quarters and Q3 > Q2), how many accounts "
+                "expanded and what percentage of them had strictly more deduplicated product events "
+                "in Q3 2026 than in Q2 2026?\n"
+                'Write JSON to `answer.json`: `{"expanding_accounts": <int>, "pct_higher_usage": <number>}`.'
+            ),
+            oracle_sql=sql_2b6_exp.strip(),
+            oracle_sql_seconds=o_s,
+            fields={
+                "expanding_accounts": FieldSpec("int", int(rows[0][0]), rel_tol=0.0, abs_tol=0.0),
+                "pct_higher_usage": FieldSpec("float", float(rows[0][1]), rel_tol=0.005, abs_tol=0.25),
+            },
+            metadata={"tests": ["multi_partition_indexed_probe", "august_dedup", "official_exclusions"]},
+        )
+    )
+
+    # 2B-7: Production incident blast radius — JSONB SDK p95 latency regression + impacted enterprise MRR
+    sql_2b7_start = f"""
+        SELECT MIN(event_date)::text
+        FROM prod.fct_product_events
+        WHERE event_month = DATE '2026-09-01'
+          AND event_type = 'query_run'
+          AND (payload_json::jsonb)->>'sdk' = '{cfg.latency_bug_sdk}'
+          AND latency_ms > 1000
+    """
+    start_rows, _ = _oracle(engine, sql_2b7_start)
+    actual_lat_start = str(start_rows[0][0])
+
+    sql_2b7_lat = f"""
+        WITH impacted_events AS (
+            SELECT
+                e.account_id,
+                e.latency_ms
+            FROM prod.fct_product_events e
+            WHERE e.event_month = DATE '2026-09-01'
+              AND e.event_type = 'query_run'
+              AND e.event_date >= DATE '{actual_lat_start}'
+              AND (e.payload_json::jsonb)->>'sdk' = '{cfg.latency_bug_sdk}'
+        ),
+        p95 AS (
+            SELECT ROUND(PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY latency_ms)::numeric, 1) AS post_p95_ms
+            FROM impacted_events
+        ),
+        impacted_ent AS (
+            SELECT DISTINCT ie.account_id
+            FROM impacted_events ie
+            JOIN prod.dim_accounts a ON a.account_id = ie.account_id
+            WHERE ie.latency_ms >= 2000
+              AND a.segment = 'enterprise'
+              AND a.is_internal = FALSE
+              AND a.plan_tier != 'free_sandbox'
+        ),
+        active_addons AS (
+            SELECT subscription_id, SUM(addon_mrr_usd) AS addon_mrr
+            FROM prod.fct_subscription_addons
+            WHERE is_active = TRUE
+            GROUP BY subscription_id
+        ),
+        acct_mrr AS (
+            SELECT
+                s.account_id,
+                SUM(s.mrr_usd + COALESCE(a.addon_mrr, 0)) AS total_mrr
+            FROM prod.fct_subscriptions s
+            LEFT JOIN active_addons a ON a.subscription_id = s.subscription_id
+            WHERE s.status = 'active'
+            GROUP BY s.account_id
+        )
+        SELECT
+            (SELECT post_p95_ms FROM p95) AS post_p95_ms,
+            COUNT(e.account_id)::int AS impacted_enterprise_accounts,
+            ROUND(COALESCE(SUM(m.total_mrr), 0), 2) AS impacted_mrr_usd
+        FROM impacted_ent e
+        LEFT JOIN acct_mrr m ON m.account_id = e.account_id
+    """
+    rows, o_s = _oracle(engine, sql_2b7_lat)
+    tasks.append(
+        TaskSpec(
+            task_id="2b_latency_regression_mrr_impact",
+            track="shift2b_hard",
+            shift=2,
+            title="Isolate Sep query_run SDK latency regression and quantify impacted enterprise MRR",
+            prompt=(
+                "P95 latency for `query_run` product events spiked in September 2026 for one specific "
+                "SDK version in `payload_json`. Identify the affected `sdk`, the exact regression start "
+                "date (`YYYY-MM-DD`), its post-regression p95 `latency_ms` through September 30, how many "
+                "distinct official enterprise accounts hit at least one `query_run` event on that SDK "
+                "with `latency_ms >= 2000` during the regression window, and their combined active "
+                "subscription MRR (base plus active add-ons) in USD.\n"
+                'Write JSON to `answer.json`: `{"sdk": <str>, "start_date": <str>, "post_p95_ms": <number>, '
+                '"impacted_enterprise_accounts": <int>, "impacted_mrr_usd": <number>}`.'
+            ),
+            oracle_sql=sql_2b7_lat.strip(),
+            oracle_sql_seconds=o_s,
+            fields={
+                "sdk": FieldSpec("str", cfg.latency_bug_sdk),
+                "start_date": FieldSpec("date", actual_lat_start, abs_tol=0),
+                "post_p95_ms": FieldSpec("float", float(rows[0][0]), rel_tol=0.01, abs_tol=10.0),
+                "impacted_enterprise_accounts": FieldSpec("int", int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
+                "impacted_mrr_usd": FieldSpec("float", float(rows[0][2]), rel_tol=0.002, abs_tol=1.0),
+            },
+            metadata={"tests": ["jsonb_extraction", "percentile_cont", "partition_pruning", "fanout_mrr_blast_radius"]},
         )
     )
 

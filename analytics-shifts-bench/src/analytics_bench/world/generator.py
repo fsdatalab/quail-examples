@@ -174,10 +174,10 @@ def build_postgres_warehouse(
             _create_indexes_and_grants(cur, ro_user)
             conn.commit()
 
-        # ANALYZE outside txn block or inside autocommit
+        # VACUUM ANALYZE outside txn block so visibility maps enable Index Only Scans
         conn.autocommit = True
         with conn.cursor() as cur:
-            cur.execute("ANALYZE")
+            cur.execute("VACUUM ANALYZE")
 
     stats["build_seconds"] = round(time.monotonic() - t0, 2)
     if verbose:
@@ -907,18 +907,18 @@ def _populate_events_sql(cur: psycopg.Cursor[Any], cfg: WorldConfig) -> dict[str
             SELECT
                 {id_base} + g AS event_id,
                 DATE '{month_start}' AS event_month,
-                (DATE '{month_start}' + ((g * 7 + {cfg.seed}) % {ndays}))::date AS event_date,
-                (DATE '{month_start}' + ((g * 7 + {cfg.seed}) % {ndays}))::timestamp
-                    + (((g * 13) % 86400) * INTERVAL '1 second') AS event_ts,
+                (DATE '{month_start}' + (((g / 3) * 7 + {cfg.seed} + {idx} * 13) % {ndays}))::date AS event_date,
+                (DATE '{month_start}' + (((g / 3) * 7 + {cfg.seed} + {idx} * 13) % {ndays}))::timestamp
+                    + (((((g / 3) * 197 + {idx} * 31) % 82000) + ((g % 3) * 420)) * INTERVAL '1 second') AS event_ts,
                 CASE
                     WHEN (g % 1000) < 18 THEN {h1}
                     WHEN (g % 1000) < 33 THEN {h2}
                     WHEN (g % 1000) < 45 THEN {h3}
                     WHEN (g % 1000) < 55 THEN {h4}
                     WHEN (g % 1000) < 63 THEN {h5}
-                    ELSE 1 + ((g * 2654435761::bigint + {cfg.seed}) % {n_accts})::int
+                    ELSE 1 + (((g / 3) * 2654435761::bigint + {idx} * 9973 + {cfg.seed}) % {n_accts})::int
                 END AS account_id,
-                1 + ((g * 47 + {cfg.seed}) % 120000)::int AS user_id,
+                1 + (((g / 3) * 11 + {cfg.seed}) % 4)::int AS user_id,
                 CASE (g % 10)
                     WHEN 0 THEN 'api_call'
                     WHEN 1 THEN 'api_call'
@@ -933,7 +933,7 @@ def _populate_events_sql(cur: psycopg.Cursor[Any], cfg: WorldConfig) -> dict[str
                 END AS event_type,
                 CASE
                     WHEN DATE '{month_start}' = DATE '2026-09-01'
-                         AND (DATE '{month_start}' + ((g * 7 + {cfg.seed}) % {ndays}))::date >= DATE '{cfg.latency_bug_start_date}'
+                         AND (DATE '{month_start}' + (((g / 3) * 7 + {cfg.seed} + {idx} * 13) % {ndays}))::date >= DATE '{cfg.latency_bug_start_date}'
                          AND (g % 10) IN (4, 5)
                          AND (g % 3) = 1
                     THEN 15 + ((g * 19) % 480) + {cfg.latency_bug_spike_ms}
@@ -1047,8 +1047,10 @@ def _populate_unstructured(
         (
             4, "#finance", "carlos.ruiz", "2026-07-08 11:22:00",
             "Reminder for Q3 board reporting: legacy.mrr_snapshot_old is deprecated (it mixes local EUR/GBP amount_cents "
-            "and includes void/internal rows). Official Enterprise NRR is computed strictly from prod.fct_invoices "
-            "(status = 'paid', amount_usd_cents) joined with prod.dim_accounts excluding is_internal = TRUE and plan_tier = 'free_sandbox'."
+            "and includes void/internal rows). Official 12-month Enterprise NRR takes the cohort of enterprise accounts "
+            "with paid USD invoice revenue > 0 in the base quarter (Q3 2025) from prod.fct_invoices (status = 'paid', "
+            "amount_usd_cents) joined with prod.dim_accounts excluding is_internal = TRUE and plan_tier = 'free_sandbox', "
+            "and divides their total Q3 2026 paid USD revenue by their total Q3 2025 paid USD revenue."
         ),
         (
             5, "#data-eng", "devon.patel", "2026-07-20 14:10:00",
@@ -1266,14 +1268,33 @@ def _populate_decoys(cur: psycopg.Cursor[Any], cfg: WorldConfig) -> dict[str, in
         ("raw.hubspot_contacts_bak", "contact_id INT, email_hash TEXT, synced_at DATE", 2000),
         ("raw.stripe_charges_raw", "charge_id INT, amount_raw INT, created_at DATE", 3000),
         ("raw.zendesk_tickets_raw", "ticket_id INT, priority TEXT, created_at DATE", 1500),
+        ("raw.segment_page_views_raw", "view_id INT, anon_id TEXT, received_at DATE", 2500),
+        ("raw.google_ads_keywords_raw", "kw_id INT, keyword TEXT, report_date DATE", 1500),
+        ("raw.linkedin_ads_raw", "campaign_id INT, spend_raw INT, report_date DATE", 1200),
+        ("raw.intercom_conversations_raw", "conv_id INT, tag TEXT, opened_at DATE", 1500),
+        ("raw.gong_recordings_meta_raw", "rec_id INT, duration_sec INT, recorded_at DATE", 800),
+        ("raw.netsuite_gl_entries_raw", "entry_id INT, gl_code TEXT, posted_at DATE", 2000),
+        ("raw.jira_issues_raw", "issue_id INT, component TEXT, created_at DATE", 1500),
         ("staging.stg_leads_dedup_tmp", "lead_id INT, segment TEXT, loaded_at DATE", 1000),
         ("staging.stg_events_unfiltered", "ev_id INT, event_type TEXT, ts DATE", 2500),
         ("staging.stg_invoices_fx_check", "inv_id INT, fx_rate NUMERIC, dt DATE", 1000),
         ("staging.stg_accounts_enriched", "account_id INT, employee_band TEXT, dt DATE", 1000),
+        ("staging.stg_subscriptions_scd", "sub_id INT, plan_name TEXT, valid_from DATE", 1200),
+        ("staging.stg_ad_attribution_touch", "touch_id INT, channel TEXT, touched_at DATE", 1800),
+        ("staging.stg_billing_credit_memos", "memo_id INT, credit_cents INT, issued_at DATE", 900),
+        ("staging.stg_user_sessions_hourly", "session_id INT, device TEXT, session_date DATE", 2000),
+        ("staging.stg_support_sla_breaches", "ticket_id INT, tier TEXT, breached_at DATE", 600),
+        ("staging.stg_crm_opportunity_stages", "opp_id INT, stage TEXT, changed_at DATE", 1400),
         ("legacy.funnel_daily_v1", "dt DATE, leads INT, mqls INT", 365),
         ("legacy.active_users_old", "month DATE, mau INT", 24),
+        ("legacy.arr_waterfall_v1_deprecated", "month DATE, arr_cents INT, segment TEXT", 120),
+        ("legacy.cac_payback_old", "quarter TEXT, region TEXT, payback_months INT", 36),
+        ("legacy.product_telemetry_v0", "ev_id INT, feature TEXT, event_date DATE", 2000),
         ("archive.invoices_fy2024", "invoice_id INT, amount_cents INT, billed_at DATE", 2000),
         ("archive.leads_backup_2025", "lead_id INT, score INT, created_date DATE", 2000),
+        ("archive.subscriptions_2024_snap", "sub_id INT, mrr_usd INT, snap_date DATE", 1500),
+        ("archive.events_2024_cold", "ev_id INT, event_type TEXT, event_date DATE", 2000),
+        ("archive.ad_spend_fy2024", "spend_date DATE, channel TEXT, spend_usd INT", 1000),
     ]
     out: dict[str, int] = {}
     for tbl, cols_ddl, nrows in decoys:
@@ -1300,10 +1321,14 @@ def _create_indexes_and_grants(cur: psycopg.Cursor[Any], ro_user: str) -> None:
         """
         CREATE INDEX idx_fct_leads_created_date ON prod.fct_leads (created_date, segment);
         CREATE INDEX idx_fct_leads_region_browser ON prod.fct_leads (created_date, region, browser);
+        CREATE INDEX idx_fct_leads_acct ON prod.fct_leads (account_id);
         CREATE INDEX idx_fct_invoices_month_status_acct ON prod.fct_invoices (billing_month, status, account_id);
+        CREATE INDEX idx_fct_invoices_acct_status_month ON prod.fct_invoices (account_id, status, billing_month);
         CREATE INDEX idx_fct_subs_status ON prod.fct_subscriptions (status);
+        CREATE INDEX idx_fct_subs_acct ON prod.fct_subscriptions (account_id, status);
         CREATE INDEX idx_fct_addons_sub_active ON prod.fct_subscription_addons (subscription_id, is_active);
         CREATE INDEX idx_fct_events_month_acct ON prod.fct_product_events (event_month, account_id, event_id);
+        CREATE INDEX idx_fct_events_month_type_date ON prod.fct_product_events (event_month, event_type, event_date);
         CREATE INDEX idx_gtm_calls_date_seg_out ON gtm.call_transcripts (call_date, segment, deal_outcome);
         """
     )
@@ -1311,3 +1336,7 @@ def _create_indexes_and_grants(cur: psycopg.Cursor[Any], ro_user: str) -> None:
         cur.execute(f"GRANT USAGE ON SCHEMA {schema} TO {ro_user}")
         cur.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {ro_user}")
         cur.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA {schema} GRANT SELECT ON TABLES TO {ro_user}")
+    # Production DBA guardrail: cap per-query parallel workers for the read-only analyst role
+    # so bad unpruned sequential scans don't saturate all CPU cores (good indexed/rollup plans stay <150ms,
+    # and concurrent independent queries still parallelize cleanly across connections).
+    cur.execute(f"ALTER ROLE {ro_user} SET max_parallel_workers_per_gather = 0")

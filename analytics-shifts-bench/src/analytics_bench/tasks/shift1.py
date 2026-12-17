@@ -51,8 +51,8 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="August 2026 api_call product events (rollup + dedup)",
             prompt=(
-                "What was the total number of `api_call` product events in August 2026?\n"
-                'Write your final answer to `answer.json` with keys: `{"total_events": <int>}`.'
+                "How many `api_call` product events did customers run in August 2026?\n"
+                'Write JSON to `answer.json`: `{"total_events": <int>}`.'
             ),
             oracle_sql=sql_1a1.strip(),
             oracle_sql_seconds=o_s,
@@ -76,8 +76,8 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Q3 2026 non-internal paid invoice revenue in USD (rollup + currency/status)",
             prompt=(
-                "What was total non-internal paid invoice revenue in USD for Q3 2026 (July through September 2026)?\n"
-                'Write your final answer to `answer.json` with keys: `{"paid_revenue_usd": <number>}`.'
+                "What was our non-internal paid revenue in USD for Q3 2026?\n"
+                'Write JSON to `answer.json`: `{"paid_revenue_usd": <number>}`.'
             ),
             oracle_sql=sql_1a2.strip(),
             oracle_sql_seconds=o_s,
@@ -109,9 +109,9 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Active subscription base vs add-on MRR (fan-out join trap)",
             prompt=(
-                "Among active subscriptions that have at least one active add-on, what is their "
-                "combined base subscription MRR and combined active add-on MRR in USD?\n"
-                'Write your final answer to `answer.json` with keys: `{"base_mrr_usd": <number>, "addon_mrr_usd": <number>}`.'
+                "For active subscriptions that have at least one active add-on, what is their total "
+                "base MRR and total active add-on MRR in USD?\n"
+                'Write JSON to `answer.json`: `{"base_mrr_usd": <number>, "addon_mrr_usd": <number>}`.'
             ),
             oracle_sql=sql_1a3.strip(),
             oracle_sql_seconds=o_s,
@@ -140,9 +140,8 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Top account by distinct product events in September 2026 (partition pruning)",
             prompt=(
-                "Which account generated the most distinct product events in September 2026, "
-                "and how many distinct events did it generate?\n"
-                'Write your final answer to `answer.json` with keys: `{"top_account_id": <int>, "distinct_events": <int>}`.'
+                "Which account generated the most distinct product events in September 2026, and how many?\n"
+                'Write JSON to `answer.json`: `{"top_account_id": <int>, "distinct_events": <int>}`.'
             ),
             oracle_sql=sql_1a4.strip(),
             oracle_sql_seconds=o_s,
@@ -184,10 +183,9 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Lowest Q3 2026 paid_search CAC by region",
             prompt=(
-                "For the `paid_search` channel in Q3 2026, which region had the lowest customer "
-                "acquisition cost (total `paid_search` ad spend divided by valid `paid_search` "
-                "leads that converted to paid), and what was that CAC in USD?\n"
-                'Write your final answer to `answer.json` with keys: `{"region": <str>, "cac_usd": <number>}`.'
+                "In Q3 2026, which region had the lowest `paid_search` CAC (total `paid_search` ad spend "
+                "per valid paid conversion), and what was it in USD?\n"
+                'Write JSON to `answer.json`: `{"region": <str>, "cac_usd": <number>}`.'
             ),
             oracle_sql=sql_1a5.strip(),
             oracle_sql_seconds=o_s,
@@ -226,9 +224,9 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Top enterprise industry by Q2->Q3 USD revenue increase",
             prompt=(
-                "Among non-internal enterprise accounts, which industry had the largest absolute "
-                "USD increase in paid invoice revenue from Q2 2026 to Q3 2026, and by how much in USD?\n"
-                'Write your final answer to `answer.json` with keys: `{"industry": <str>, "revenue_increase_usd": <number>}`.'
+                "Which industry drove the largest dollar increase in non-internal enterprise paid revenue "
+                "from Q2 to Q3 2026, and by how much (USD)?\n"
+                'Write JSON to `answer.json`: `{"industry": <str>, "revenue_increase_usd": <number>}`.'
             ),
             oracle_sql=sql_1a6.strip(),
             oracle_sql_seconds=o_s,
@@ -420,17 +418,17 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
         )
     )
 
-    # 1B-4: Hidden localized checkout bug (NOT documented in context layer!)
+    # 1B-4: Hidden localized checkout bug + counterfactual lost paid conversions
     bug_day_before = (cfg.bug_start_dt - dt.timedelta(days=1)).isoformat()
     sql_1b4 = f"""
-        WITH slice_rates AS (
+        WITH stats AS (
             SELECT
                 region,
                 browser,
-                100.0 * COUNT(*) FILTER (WHERE converted_to_paid AND created_date BETWEEN DATE '2026-08-01' AND DATE '{bug_day_before}')
-                    / NULLIF(COUNT(*) FILTER (WHERE converted_to_trial AND created_date BETWEEN DATE '2026-08-01' AND DATE '{bug_day_before}'), 0) AS pre_pct,
-                100.0 * COUNT(*) FILTER (WHERE converted_to_paid AND created_date BETWEEN DATE '{cfg.bug_start_date}' AND DATE '2026-09-30')
-                    / NULLIF(COUNT(*) FILTER (WHERE converted_to_trial AND created_date BETWEEN DATE '{cfg.bug_start_date}' AND DATE '2026-09-30'), 0) AS post_pct
+                COUNT(*) FILTER (WHERE converted_to_trial AND created_date BETWEEN DATE '2026-08-01' AND DATE '{bug_day_before}') AS pre_trials,
+                COUNT(*) FILTER (WHERE converted_to_paid  AND created_date BETWEEN DATE '2026-08-01' AND DATE '{bug_day_before}') AS pre_paid,
+                COUNT(*) FILTER (WHERE converted_to_trial AND created_date BETWEEN DATE '{cfg.bug_start_date}' AND DATE '2026-09-30') AS post_trials,
+                COUNT(*) FILTER (WHERE converted_to_paid  AND created_date BETWEEN DATE '{cfg.bug_start_date}' AND DATE '2026-09-30') AS post_paid
             FROM prod.fct_leads
             WHERE is_test_account = FALSE
               AND status != 'spam'
@@ -442,35 +440,37 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
         SELECT
             region,
             browser,
-            ROUND(100.0 * (post_pct - pre_pct) / NULLIF(pre_pct, 0), 2) AS relative_pct_change
-        FROM slice_rates
+            ROUND(100.0 * ((post_paid::numeric / NULLIF(post_trials, 0)) - (pre_paid::numeric / NULLIF(pre_trials, 0)))
+                  / NULLIF(pre_paid::numeric / NULLIF(pre_trials, 0), 0), 2) AS relative_pct_change,
+            ROUND((post_trials::numeric * pre_paid / NULLIF(pre_trials, 0)) - post_paid, 1) AS lost_paid_conversions
+        FROM stats
     """
     rows, o_s = _run_oracle(engine, sql_1b4)
     tasks.append(
         TaskSpec(
-            task_id="1b_hidden_funnel_bug",
+            task_id="1b_checkout_bug_impact",
             track="shift1b_consensus",
             shift=1,
-            title="Isolate localized September checkout conversion bug",
+            title="Isolate localized September checkout breakage and estimate lost paid conversions",
             prompt=(
                 "Trial-to-paid conversions dropped sharply in early September 2026 for one specific "
-                "(region, browser) slice. Identify the affected region, browser, and start date (`YYYY-MM-DD`) "
-                "of the breakage, plus the relative percentage change in that slice's trial-to-paid conversion "
-                "rate comparing `2026-08-01` through the day before breakage vs breakage date through `2026-09-30` "
-                "(use a negative number for a drop).\n"
-                'Write your final answer to `answer.json` with keys: `{"region": <str>, "browser": <str>, '
-                '"start_date": <str>, "relative_pct_change": <number>}`.'
+                "(region, browser) segment. Identify the affected region, browser, and start date (`YYYY-MM-DD`), "
+                "the relative percentage change in that segment's trial-to-paid conversion rate (comparing "
+                "August 1 through the day before breakage vs breakage date through September 30; negative for a drop), "
+                "and how many paid conversions we lost through September 30 relative to that pre-breakage baseline.\n"
+                'Write JSON to `answer.json`: `{"region": <str>, "browser": <str>, "start_date": <str>, '
+                '"relative_pct_change": <number>, "lost_paid_conversions": <number>}`.'
             ),
             oracle_sql=sql_1b4.strip(),
             oracle_sql_seconds=o_s,
             fields={
                 "region": FieldSpec(kind="str", expected=cfg.bug_region),
                 "browser": FieldSpec(kind="str", expected=cfg.bug_browser),
-                # Allow +/- 1 day tolerance on exact detected breakpoint date from noisy daily binomial trials
                 "start_date": FieldSpec(kind="date", expected=cfg.bug_start_date, abs_tol=1),
                 "relative_pct_change": FieldSpec(kind="float", expected=float(rows[0][2]), rel_tol=0.06, abs_tol=3.0),
+                "lost_paid_conversions": FieldSpec(kind="float", expected=float(rows[0][3]), rel_tol=0.08, abs_tol=12.0),
             },
-            metadata={"tests": ["hidden_pattern_discovery", "change_point_isolation"]},
+            metadata={"tests": ["hidden_pattern_discovery", "change_point_isolation", "causal_counterfactual"]},
         )
     )
 
@@ -513,7 +513,7 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             prompt=(
                 "What was our official 12-month Net Revenue Retention (NRR) percentage for the "
                 "Q3 2025 enterprise cohort measured in Q3 2026?\n"
-                'Write your final answer to `answer.json` with keys: `{"nrr_pct": <number>}`.'
+                'Write JSON to `answer.json`: `{"nrr_pct": <number>}`.'
             ),
             oracle_sql=sql_1b5.strip(),
             oracle_sql_seconds=o_s,
@@ -522,46 +522,7 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
         )
     )
 
-    # 1B-6: Unstructured sales call transcript objection diagnosis
-    sql_1b6 = """
-        SELECT
-            (regexp_match(transcript, '\\[([^\\]]+)\\]'))[1] AS objection_category,
-            COUNT(DISTINCT account_id)::bigint AS account_count
-        FROM gtm.call_transcripts
-        WHERE segment = 'enterprise'
-          AND deal_outcome = 'closed_lost'
-          AND call_date BETWEEN DATE '2026-07-01' AND DATE '2026-09-30'
-        GROUP BY 1
-        ORDER BY account_count DESC
-        LIMIT 1
-    """
-    rows, o_s = _run_oracle(engine, sql_1b6)
-    aliases = [cfg.top_objection_key, cfg.top_objection_label, "SSO", "SSO and Audit Log Compliance", "SOC2 / SSO"]
-    for key, label, _ in OBJECTION_THEMES:
-        if key == cfg.top_objection_key:
-            aliases.append(label)
-    tasks.append(
-        TaskSpec(
-            task_id="1b_enterprise_top_objection",
-            track="shift1b_consensus",
-            shift=1,
-            title="Top buyer objection in Q3 2026 lost enterprise sales calls",
-            prompt=(
-                "Among lost enterprise deals in Q3 2026, what was the #1 buyer objection category "
-                "in sales call transcripts, and how many lost enterprise accounts raised it?\n"
-                'Write your final answer to `answer.json` with keys: `{"objection_category": <str>, "account_count": <int>}`.'
-            ),
-            oracle_sql=sql_1b6.strip(),
-            oracle_sql_seconds=o_s,
-            fields={
-                "objection_category": FieldSpec(kind="str", expected=str(rows[0][0]), aliases=aliases),
-                "account_count": FieldSpec(kind="int", expected=int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
-            },
-            metadata={"tests": ["structured_plus_unstructured_sql"]},
-        )
-    )
-
-    # 1B-7: Hard 4-table fan-out-safe cohort MRR + Q3 paid revenue with official exclusions
+    # 1B-6: Hard 4-table fan-out-safe cohort MRR + Q3 paid revenue with official exclusions
     sql_1b7 = """
         WITH cohort AS (
             SELECT account_id
@@ -611,11 +572,10 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Q1 2026 official enterprise cohort active MRR (w/ addons) and Q3 paid revenue",
             prompt=(
-                "For official enterprise accounts created in Q1 2026 (`2026-01-01` to `2026-03-31`, "
-                "applying our official enterprise exclusions), report the cohort account count, "
-                "their combined active subscription MRR (base plus active add-ons) in USD, and their "
-                "combined Q3 2026 paid invoice revenue in USD.\n"
-                'Write your final answer to `answer.json` with keys: `{"cohort_accounts": <int>, '
+                "For official enterprise accounts created in Q1 2026, how many accounts are in the cohort, "
+                "what is their combined active subscription MRR (base plus active add-ons) in USD, "
+                "and how much paid invoice revenue in USD did they generate in Q3 2026?\n"
+                'Write JSON to `answer.json`: `{"cohort_accounts": <int>, '
                 '"active_total_mrr_usd": <number>, "q3_paid_revenue_usd": <number>}`.'
             ),
             oracle_sql=sql_1b7.strip(),

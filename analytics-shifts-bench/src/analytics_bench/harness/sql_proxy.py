@@ -168,12 +168,16 @@ class MeteredSqlProxy:
                             is_explain=is_explain,
                         )
                     )
+                    cum_sql_s = merge_intervals_seconds(
+                        [(r.t_start, r.t_end) for r in proxy._records]
+                    )
 
                 resp_bytes = json.dumps(
                     {
                         "ok": res.error is None,
                         "output": formatted,
                         "duration_ms": round((t_end - t_start) * 1000.0, 2),
+                        "cumulative_sql_ms": round(cum_sql_s * 1000.0, 2),
                         "row_count": res.row_count,
                     }
                 ).encode("utf-8")

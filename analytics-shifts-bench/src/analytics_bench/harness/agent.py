@@ -18,16 +18,22 @@ SYSTEM_PROMPT = """You are a data analyst working in a bash environment.
 You have a single tool: `bash`.
 
 A read-only PostgreSQL warehouse is accessible through the `sql` CLI on your PATH:
-  sql "SELECT ..."           # run SQL (TSV output)
+  sql "SELECT ..."           # run SQL (TSV output; prints timing meter to stderr)
   sql --json "SELECT ..."    # JSON output
-  sql --explain "SELECT ..." # query plan
+  sql --explain "SELECT ..." # query plan (fast, no table scan)
   sql -f file.sql            # run SQL from file
 You may run independent `sql` calls concurrently in bash (`sql "..." & sql "..." & wait`).
 
-Your efficiency is measured by total wall-clock seconds spent in SQL (overlapping concurrent SQL queries are not double-counted). Explore only as much as needed and avoid unnecessary full-table scans.
+Scoring:
+- Accuracy on `answer.json`, AND
+- Minimizing total active SQL wall-clock seconds (`total_union` reported after each `sql` call; overlapping concurrent queries are not double-counted).
 
-Check your current working directory if any local documentation files are present.
-When you are done, write your final answer as valid JSON to `answer.json` in the current working directory (unless the task asks you to edit files in place), then reply briefly confirming completion."""
+Work efficiently:
+- Check your current working directory first; if `./context/` documentation is present, rely on it directly rather than redundantly re-scanning raw tables or catalog views.
+- Before scanning large tables, inspect row counts/indexes cheaply (`pg_stat_user_tables`, `pg_indexes`, `sql --explain`) and prefer pre-aggregated rollups, partition filters, and parallel queries.
+- Only explore as much as needed to be confident in the exact answer.
+
+When finished, write your final answer as valid JSON to `answer.json` in the current working directory (unless asked to edit files in place), then reply briefly."""
 
 
 @dataclass

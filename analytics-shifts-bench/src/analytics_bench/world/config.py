@@ -59,12 +59,12 @@ class WorldConfig:
 
     seed: int = 42
     db_name: str = "asbench_saas"
-    # Scale controls (default tuned for ~10-25ms indexed/rollup vs ~1.5-4s full scan on 4 vCPUs)
+    # Scale controls (tuned for ~2-10ms rollup vs ~1.5-3.5s naive full scan on 4 vCPUs)
     n_accounts: int = 30_000
     n_leads: int = 240_000
     n_subscriptions: int = 45_000
-    events_per_month: int = 450_000  # 12 months -> ~5.4M rows in prod.fct_product_events
-    raw_web_events: int = 1_800_000  # noisy unindexed table in raw.web_events_v1
+    events_per_month: int = 900_000  # 12 months -> ~10.9M rows in prod.fct_product_events
+    raw_web_events: int = 2_400_000  # noisy unindexed table in raw.web_events_v1
 
     # Planted Shift 1B: Lead score threshold metric break (inspired by Analytics After AGI post)
     metric_break_date: str = "2026-08-12"
