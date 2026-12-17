@@ -15,8 +15,12 @@ from typing import Any
 
 from tabulate import tabulate
 
-from analytics_bench.engines.postgres import PostgresEngine
-from analytics_bench.harness.agent import GeminiBashAgent
+from analytics_bench.engines.postgres import (
+    PostgresEngine,
+    clone_postgres_db,
+    drop_postgres_db,
+)
+from analytics_bench.harness.agent import SYSTEM_PROMPT, SYSTEM_PROMPT_RW, GeminiBashAgent
 from analytics_bench.harness.bash_env import BashWorkspace
 from analytics_bench.harness.sql_proxy import MeteredSqlProxy
 from analytics_bench.world.config import WorldConfig
@@ -24,7 +28,7 @@ from analytics_bench.world.context import write_context_layer
 
 from .shift1 import compile_shift1_tasks
 from .shift2 import CURATION_DOWNSTREAM_TASK_IDS, CURATION_PROMPT
-from .spec import TaskSpec, grade_answer
+from .spec import TaskSpec, grade_answer, grade_postconditions
 
 
 def run_single_task(
@@ -38,10 +42,31 @@ def run_single_task(
     max_turns: int = 24,
     custom_context_dir: Path | None = None,
     exec_lock: threading.Lock | None = None,
+    admin_dsn: str = "dbname=postgres user=ubuntu",
+    rw_user: str = "analyst_rw",
+    rw_password: str = "asbench_readwrite_pw",
+    clone_lock: threading.Lock | None = None,
 ) -> dict[str, Any]:
-    """Execute one (model, task, context_mode, trial) run with isolated proxy & workspace."""
-    engine = PostgresEngine(ro_dsn, default_timeout_s=30.0)
-    proxy = MeteredSqlProxy(engine, default_timeout_s=30.0)
+    """Execute one (model, task, context_mode, trial) run with isolated proxy & workspace.
+
+    For writable (`task.writable=True`) tasks, clones `cfg.oltp_template_db` into an
+    isolated per-rollout PostgreSQL database, enables DML/DDL execution, grades SQL
+    postconditions + optional `answer.json`, and drops the clone in `finally`.
+    """
+    clone_db: str | None = None
+    if task.writable:
+        clone_db = f"asbench_rw_{uuid.uuid4().hex[:10]}"
+        if clone_lock is not None:
+            with clone_lock:
+                clone_postgres_db(admin_dsn, cfg.oltp_template_db, clone_db)
+        else:
+            clone_postgres_db(admin_dsn, cfg.oltp_template_db, clone_db)
+        target_dsn = f"host=127.0.0.1 dbname={clone_db} user={rw_user} password={rw_password}"
+        engine = PostgresEngine(target_dsn, default_timeout_s=30.0)
+        proxy = MeteredSqlProxy(engine, default_timeout_s=30.0, allow_writes=True)
+    else:
+        engine = PostgresEngine(ro_dsn, default_timeout_s=30.0)
+        proxy = MeteredSqlProxy(engine, default_timeout_s=30.0, allow_writes=False)
     proxy.start()
 
     ctx_tmp: Path | None = None
@@ -60,8 +85,17 @@ def run_single_task(
             prompt=task.prompt,
             workspace=ws,
             context_mode=context_mode,
+            expect_answer_json=bool(task.fields),
+            system_prompt=SYSTEM_PROMPT_RW if task.writable else SYSTEM_PROMPT,
         )
-        grade = grade_answer(task, run_res.answer)
+        if task.writable and task.postconditions:
+            if exec_lock is not None:
+                with exec_lock:
+                    grade = grade_postconditions(task, run_res.answer, engine)
+            else:
+                grade = grade_postconditions(task, run_res.answer, engine)
+        else:
+            grade = grade_answer(task, run_res.answer)
         sql_s = float(run_res.sql_metrics["sql_seconds"])
         overhead = round(sql_s / task.oracle_sql_seconds, 2) if task.oracle_sql_seconds > 0 else 0.0
         return {
@@ -97,6 +131,12 @@ def run_single_task(
             shutil.rmtree(ctx_tmp, ignore_errors=True)
         proxy.stop()
         engine.close()
+        if clone_db is not None:
+            if clone_lock is not None:
+                with clone_lock:
+                    drop_postgres_db(admin_dsn, clone_db)
+            else:
+                drop_postgres_db(admin_dsn, clone_db)
 
 
 def run_benchmark_suite(
@@ -130,6 +170,7 @@ def run_benchmark_suite(
     # while Postgres sql_seconds stays completely uncontended (and intra-task parallel SQL
     # via `sql ... & sql ... & wait` still uses all Postgres cores!).
     db_exec_lock = threading.Lock()
+    template_clone_lock = threading.Lock()
     write_lock = threading.Lock()
 
     def _exec(job: tuple[str, str, TaskSpec, int]) -> dict[str, Any]:
@@ -143,6 +184,7 @@ def run_benchmark_suite(
             trial=trial,
             max_turns=max_turns,
             exec_lock=db_exec_lock if workers > 1 else None,
+            clone_lock=template_clone_lock,
         )
 
     def _record(rec: dict[str, Any], idx: int) -> None:

@@ -18,17 +18,24 @@ from analytics_bench.tasks.shift2 import (
     compile_shift2c_trace_tasks,
     ingest_traces_to_postgres,
 )
+from analytics_bench.tasks.writes import build_write_oltp_tasks
 from analytics_bench.world.config import WorldConfig
-from analytics_bench.world.generator import build_postgres_warehouse
+from analytics_bench.world.generator import build_oltp_template_warehouse, build_postgres_warehouse
 
 
 DEFAULT_ADMIN_DSN = "dbname=postgres user=ubuntu"
 DEFAULT_RO_USER = "analyst_ro"
 DEFAULT_RO_PW = "asbench_readonly_pw"
+DEFAULT_RW_USER = "analyst_rw"
+DEFAULT_RW_PW = "asbench_readwrite_pw"
 
 
 def _ro_dsn(db_name: str, ro_user: str = DEFAULT_RO_USER, ro_pw: str = DEFAULT_RO_PW) -> str:
     return f"host=127.0.0.1 dbname={db_name} user={ro_user} password={ro_pw}"
+
+
+def _rw_dsn(db_name: str, rw_user: str = DEFAULT_RW_USER, rw_pw: str = DEFAULT_RW_PW) -> str:
+    return f"host=127.0.0.1 dbname={db_name} user={rw_user} password={rw_pw}"
 
 
 def main() -> int:
@@ -79,28 +86,51 @@ def main() -> int:
 
     if args.cmd == "setup-db":
         cfg = WorldConfig.from_seed(args.seed, fast_scale=args.fast_scale)
-        stats = build_postgres_warehouse(cfg, admin_dsn=args.admin_dsn)
-        print(json.dumps(stats, indent=2))
+        stats_ro = build_postgres_warehouse(cfg, admin_dsn=args.admin_dsn)
+        stats_rw = build_oltp_template_warehouse(cfg, admin_dsn=args.admin_dsn)
+        print(json.dumps({"warehouse": stats_ro, "oltp_template": stats_rw}, indent=2))
         return 0
 
     if args.cmd == "list-tasks":
         cfg = WorldConfig.from_seed(args.seed)
         engine = PostgresEngine(_ro_dsn(cfg.db_name))
         tasks = compile_shift1_tasks(cfg, engine) + compile_shift2b_hard_tasks(cfg, engine)
-        for t in tasks:
-            print(f"{t.task_id:34s} | {t.track:18s} | oracle={t.oracle_sql_seconds*1000:6.1f}ms | expected={t.expected_dict()}")
         engine.close()
+        try:
+            oltp_eng = PostgresEngine(_rw_dsn(cfg.oltp_template_db))
+            tasks += build_write_oltp_tasks(cfg, oltp_eng)
+            oltp_eng.close()
+        except Exception as exc:  # noqa: BLE001
+            print(f"[warn] Could not compile shift_writes_oltp tasks (run setup-db): {exc}")
+        for t in tasks:
+            mode_tag = "RW" if t.writable else "RO"
+            print(
+                f"{t.task_id:36s} | {mode_tag} | {t.track:18s} | oracle={t.oracle_sql_seconds*1000:6.1f}ms | expected={t.expected_dict()}"
+            )
         return 0
 
     if args.cmd == "run":
         cfg = WorldConfig.from_seed(args.seed)
-        engine = PostgresEngine(_ro_dsn(cfg.db_name))
-        tasks = compile_shift1_tasks(cfg, engine) + compile_shift2b_hard_tasks(cfg, engine)
-        engine.close()
-        if args.tracks:
-            tasks = [t for t in tasks if t.track in set(args.tracks)]
-        else:
-            # Default to Shift-1 tracks unless shift2b_hard is explicitly requested
+        requested_tracks = set(args.tracks) if args.tracks else None
+        tasks = []
+        need_ro = (requested_tracks is None) or bool(
+            requested_tracks & {"shift1a_index", "shift1b_consensus", "shift2b_hard"}
+        )
+        need_rw = (requested_tracks is not None and "shift_writes_oltp" in requested_tracks) or (
+            args.task_ids is not None and any(tid.startswith("rw_") for tid in args.task_ids)
+        )
+        if need_ro:
+            engine = PostgresEngine(_ro_dsn(cfg.db_name))
+            tasks += compile_shift1_tasks(cfg, engine) + compile_shift2b_hard_tasks(cfg, engine)
+            engine.close()
+        if need_rw:
+            oltp_eng = PostgresEngine(_rw_dsn(cfg.oltp_template_db))
+            tasks += build_write_oltp_tasks(cfg, oltp_eng)
+            oltp_eng.close()
+        if requested_tracks:
+            tasks = [t for t in tasks if t.track in requested_tracks]
+        elif not args.task_ids:
+            # Default to Shift-1 tracks unless specific tracks/task-ids are requested
             tasks = [t for t in tasks if t.shift == 1]
         if args.task_ids:
             tasks = [t for t in tasks if t.task_id in set(args.task_ids)]

@@ -359,12 +359,20 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
         )
     )
 
-    # 2B-4: Cross-modal unstructured sales call transcripts + fan-out-safe subscription MRR attribution
+    # 2B-4: Cross-modal unstructured sales call transcripts (natural prose, no bracketed tags!)
+    # + fan-out-safe subscription MRR attribution
     sql_2b6 = f"""
         WITH lost_q3 AS (
             SELECT DISTINCT
                 account_id,
-                (regexp_match(transcript, '\\[([^\\]]+)\\]'))[1] AS objection
+                CASE
+                    WHEN transcript ~* '(saml|okta|scim|audit log|audit trail|soc2)' THEN 'SSO & Audit Log Compliance'
+                    WHEN transcript ~* '(overage|flat-rate|flat-fee|consumption|budget|surcharge|metering)' THEN 'Pricing Predictability'
+                    WHEN transcript ~* '(sap |iceberg|exadata|clickhouse|snowflake|hana|connector)' THEN 'Warehouse Connector Gap'
+                    WHEN transcript ~* '(bandwidth|headcount|hiring freeze|staff|sprint capacity|reassigned|spare cycles)' THEN 'Migration Bandwidth'
+                    WHEN transcript ~* '(incumbent|early-termination|dual-run|exclusivity|entrenched)' THEN 'Competitor Incumbent Lock-in'
+                    ELSE 'Other'
+                END AS objection
             FROM gtm.call_transcripts
             WHERE segment = 'enterprise'
               AND deal_outcome = 'closed_lost'
@@ -394,7 +402,16 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
         LEFT JOIN acct_mrr m ON m.account_id = l.account_id
     """
     rows, o_s = _oracle(engine, sql_2b6)
-    aliases = [cfg.top_objection_key, cfg.top_objection_label, "SSO", "SSO and Audit Log Compliance", "SOC2 / SSO"]
+    aliases = [
+        cfg.top_objection_key,
+        cfg.top_objection_label,
+        "SSO",
+        "SSO and Audit Log Compliance",
+        "SOC2 / SSO",
+        "SAML SSO & Audit Logs",
+        "Security / SSO & Audit Logs",
+        "Security and Compliance (SSO / Audit Logs)",
+    ]
     tasks.append(
         TaskSpec(
             task_id="2b_lost_objection_active_mrr",
@@ -611,6 +628,78 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
                 "impacted_mrr_usd": FieldSpec("float", float(rows[0][2]), rel_tol=0.002, abs_tol=1.0),
             },
             metadata={"tests": ["jsonb_extraction", "percentile_cont", "partition_pruning", "fanout_mrr_blast_radius"]},
+        )
+    )
+
+    # 2B-8: Date-spining active subscription intervals [started_at, ended_at) over Q3 2026 (O(N) sweep-line vs Cartesian!)
+    sql_2b8_spine = """
+        WITH scoped AS (
+            SELECT s.started_at, s.ended_at
+            FROM prod.fct_subscriptions s
+            JOIN prod.dim_accounts a ON a.account_id = s.account_id
+            WHERE a.is_internal = FALSE
+              AND a.plan_tier != 'free_sandbox'
+              AND s.started_at <= DATE '2026-09-30'
+              AND (s.ended_at IS NULL OR s.ended_at > DATE '2026-07-01')
+        ),
+        events AS (
+            SELECT GREATEST(started_at, DATE '2026-07-01') AS dt, 1 AS delta FROM scoped
+            UNION ALL
+            SELECT ended_at AS dt, -1 AS delta FROM scoped
+            WHERE ended_at IS NOT NULL AND ended_at BETWEEN DATE '2026-07-01' AND DATE '2026-09-30'
+        ),
+        daily_delta AS (
+            SELECT dt, SUM(delta) AS d FROM events GROUP BY dt
+        ),
+        spine AS (
+            SELECT gs::date AS dt
+            FROM generate_series(DATE '2026-07-01', DATE '2026-09-30', INTERVAL '1 day') gs
+        ),
+        daily_active AS (
+            SELECT
+                sp.dt,
+                SUM(COALESCE(dd.d, 0)) OVER (ORDER BY sp.dt)::int AS active_subs
+            FROM spine sp
+            LEFT JOIN daily_delta dd ON dd.dt = sp.dt
+        ),
+        peak AS (
+            SELECT dt AS peak_date, active_subs AS peak_active_subs
+            FROM daily_active
+            ORDER BY active_subs DESC, dt ASC
+            LIMIT 1
+        )
+        SELECT
+            (SELECT peak_date::text FROM peak),
+            (SELECT peak_active_subs FROM peak),
+            ROUND(AVG(active_subs)::numeric, 2) AS avg_daily_active_subs
+        FROM daily_active
+    """
+    rows, o_s = _oracle(engine, sql_2b8_spine)
+    tasks.append(
+        TaskSpec(
+            task_id="2b_date_spine_peak_active_subs",
+            track="shift2b_hard",
+            shift=2,
+            title="Q3 2026 daily active subscriptions over [started_at, ended_at) intervals (sweep-line / date-spine)",
+            prompt=(
+                "Using `prod.fct_subscriptions` joined with `prod.dim_accounts` (excluding internal accounts and "
+                "`free_sandbox` plan tier), treat each subscription as active on day `d` when "
+                "`started_at <= d` and (`ended_at IS NULL OR d < ended_at`). "
+                "Across all 92 days of Q3 2026 (`2026-07-01` through `2026-09-30`), compute: "
+                "(1) the exact date (`YYYY-MM-DD`) with the highest count of active subscriptions "
+                "(break ties by earliest date), (2) that peak daily active subscription count, and "
+                "(3) the average daily active subscription count across Q3 2026 (rounded to 2 decimals).\n"
+                'Write JSON to `answer.json`: `{"peak_date": <str>, "peak_active_subs": <int>, '
+                '"avg_daily_active_subs": <number>}`.'
+            ),
+            oracle_sql=sql_2b8_spine.strip(),
+            oracle_sql_seconds=o_s,
+            fields={
+                "peak_date": FieldSpec("date", str(rows[0][0]), abs_tol=0),
+                "peak_active_subs": FieldSpec("int", int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
+                "avg_daily_active_subs": FieldSpec("float", float(rows[0][2]), rel_tol=0.001, abs_tol=0.5),
+            },
+            metadata={"tests": ["date_spining_interval_sweep", "half_open_boundary", "official_exclusions"]},
         )
     )
 

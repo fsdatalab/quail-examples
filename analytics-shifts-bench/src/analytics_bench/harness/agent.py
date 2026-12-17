@@ -36,6 +36,26 @@ Work efficiently:
 When finished, write your final answer as valid JSON to `answer.json` in the current working directory (unless asked to edit files in place), then reply briefly."""
 
 
+SYSTEM_PROMPT_RW = """You are a database & analytics engineer working in a bash environment.
+You have a single tool: `bash`.
+
+An isolated writable PostgreSQL database is accessible through the `sql` CLI on your PATH:
+  sql "SELECT ..."           # run SELECT, INSERT, UPDATE, DELETE, MERGE, DDL, or BEGIN...COMMIT scripts
+  sql --json "SELECT ..."    # JSON output
+  sql --explain "SELECT ..." # query plan (fast, no table scan)
+  sql -f script.sql          # run multi-statement SQL or transaction from file
+You may run independent `sql` calls concurrently in bash (`sql "..." & sql "..." & wait`).
+
+Scoring:
+- Exact database postconditions (correct mutations, constraints, idempotency, SLA targets) + `answer.json` when requested, AND
+- Minimizing total active SQL wall-clock seconds (`total_union` reported after each `sql` call; overlapping concurrent queries are not double-counted).
+
+Work efficiently:
+- Check `./context/` first if present.
+- Inspect schemas/constraints/indexes cheaply before modifying tables, wrap related multi-table writes in atomic transactions (`BEGIN; ... COMMIT;`), and avoid unnecessary full-table scans.
+- When finished, write `answer.json` if requested by the task, then reply briefly."""
+
+
 @dataclass
 class AgentRunResult:
     model: str

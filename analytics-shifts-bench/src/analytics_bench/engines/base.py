@@ -41,6 +41,7 @@ class QueryResult:
     t_start: float = 0.0
     t_end: float = 0.0
     bytes_returned: int = 0
+    status_message: str | None = None
 
     @property
     def duration_s(self) -> float:
@@ -61,6 +62,16 @@ class QueryEngine(ABC):
         max_rows: int = 2000,
     ) -> QueryResult:
         """Execute a read-only SQL query and return rows + timing metadata."""
+
+    def execute_readwrite(
+        self,
+        sql: str,
+        *,
+        timeout_s: float = 30.0,
+        max_rows: int = 2000,
+    ) -> QueryResult:
+        """Execute a read/write SQL statement or transaction (DML/DDL/SELECT)."""
+        raise NotImplementedError(f"{self.name} engine does not support read-write execution")
 
     @abstractmethod
     def close(self) -> None:

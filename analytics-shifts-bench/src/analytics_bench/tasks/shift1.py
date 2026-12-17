@@ -589,4 +589,65 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
         )
     )
 
+    # 1B-8: SCD Type 2 point-in-time historical Q1 enterprise paid USD revenue vs current-segment overcount
+    sql_1b8 = """
+        WITH pit_q1 AS (
+            SELECT
+                ROUND(SUM(i.amount_usd_cents) / 100.0, 2) AS pit_q1_ent_rev_usd,
+                COUNT(DISTINCT i.account_id)::int AS pit_q1_ent_accounts
+            FROM prod.fct_invoices i
+            JOIN prod.dim_accounts a ON a.account_id = i.account_id
+            JOIN prod.dim_account_history h
+              ON h.account_id = i.account_id
+             AND i.billing_month BETWEEN h.valid_from AND h.valid_to
+            WHERE i.status = 'paid'
+              AND i.billing_month BETWEEN DATE '2026-01-01' AND DATE '2026-03-01'
+              AND a.is_internal = FALSE
+              AND h.plan_tier != 'free_sandbox'
+              AND h.segment = 'enterprise'
+        ),
+        cur_q1 AS (
+            SELECT
+                ROUND(SUM(i.amount_usd_cents) / 100.0, 2) AS cur_q1_ent_rev_usd
+            FROM prod.fct_invoices i
+            JOIN prod.dim_accounts a ON a.account_id = i.account_id
+            WHERE i.status = 'paid'
+              AND i.billing_month BETWEEN DATE '2026-01-01' AND DATE '2026-03-01'
+              AND a.is_internal = FALSE
+              AND a.plan_tier != 'free_sandbox'
+              AND a.segment = 'enterprise'
+        )
+        SELECT
+            p.pit_q1_ent_rev_usd,
+            p.pit_q1_ent_accounts,
+            ROUND(c.cur_q1_ent_rev_usd - p.pit_q1_ent_rev_usd, 2) AS current_segment_overcount_usd
+        FROM pit_q1 p CROSS JOIN cur_q1 c
+    """
+    rows, o_s = _run_oracle(engine, sql_1b8)
+    tasks.append(
+        TaskSpec(
+            task_id="1b_scd2_q1_enterprise_revenue",
+            track="shift1b_consensus",
+            shift=1,
+            title="SCD Type 2 point-in-time Q1 2026 enterprise revenue vs current-segment overcount",
+            prompt=(
+                "For Q1 2026 (billing months Jan–Mar 2026), compute total paid USD invoice revenue "
+                "and distinct paying account count for accounts that were in the `enterprise` segment "
+                "AT THE TIME of each invoice's billing month (excluding internal and `free_sandbox` accounts). "
+                "Also report by how many USD a naive join to current `prod.dim_accounts.segment` overstates "
+                "Q1 2026 enterprise paid revenue due to mid-year segment upgrades.\n"
+                'Write JSON to `answer.json`: `{"pit_q1_ent_rev_usd": <number>, '
+                '"pit_q1_ent_accounts": <int>, "current_segment_overcount_usd": <number>}`.'
+            ),
+            oracle_sql=sql_1b8.strip(),
+            oracle_sql_seconds=o_s,
+            fields={
+                "pit_q1_ent_rev_usd": FieldSpec(kind="float", expected=float(rows[0][0]), rel_tol=0.002, abs_tol=1.0),
+                "pit_q1_ent_accounts": FieldSpec(kind="int", expected=int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
+                "current_segment_overcount_usd": FieldSpec(kind="float", expected=float(rows[0][2]), rel_tol=0.005, abs_tol=1.0),
+            },
+            metadata={"tests": ["scd2_point_in_time_join", "consensus_exclusion_rules"]},
+        )
+    )
+
     return tasks

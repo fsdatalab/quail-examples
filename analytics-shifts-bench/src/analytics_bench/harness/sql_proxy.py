@@ -44,6 +44,8 @@ def _format_result(res: QueryResult, fmt: str) -> str:
     if res.error is not None:
         return f"ERROR: {res.error}\n"
     if not res.columns:
+        if res.status_message:
+            return f"{res.status_message}\n"
         return "(0 rows)\n"
 
     if fmt == "json":
@@ -85,10 +87,12 @@ class MeteredSqlProxy:
         *,
         default_timeout_s: float = 30.0,
         default_max_rows: int = 2000,
+        allow_writes: bool = False,
     ) -> None:
         self.engine = engine
         self.default_timeout_s = default_timeout_s
         self.default_max_rows = default_max_rows
+        self.allow_writes = allow_writes
         self.token = secrets.token_hex(16)
         self._lock = threading.Lock()
         self._records: list[SqlExecutionRecord] = []
@@ -146,7 +150,10 @@ class MeteredSqlProxy:
                     return
 
                 t_start = time.monotonic()
-                res = proxy.engine.execute_readonly(sql, timeout_s=timeout_s, max_rows=max_rows)
+                if proxy.allow_writes:
+                    res = proxy.engine.execute_readwrite(sql, timeout_s=timeout_s, max_rows=max_rows)
+                else:
+                    res = proxy.engine.execute_readonly(sql, timeout_s=timeout_s, max_rows=max_rows)
                 formatted = _format_result(res, fmt)
                 t_end = time.monotonic()
                 bytes_returned = len(formatted.encode("utf-8"))

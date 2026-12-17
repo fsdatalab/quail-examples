@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+import re
 import unittest
+import uuid
 
 from analytics_bench.engines.base import merge_intervals_seconds
-from analytics_bench.engines.postgres import PostgresEngine
+from analytics_bench.engines.postgres import PostgresEngine, clone_postgres_db, drop_postgres_db
 from analytics_bench.harness.bash_env import BashWorkspace
 from analytics_bench.harness.sql_proxy import MeteredSqlProxy
-from analytics_bench.tasks.spec import FieldSpec, TaskSpec, grade_answer
+from analytics_bench.tasks.spec import (
+    FieldSpec,
+    PostconditionSpec,
+    TaskSpec,
+    grade_answer,
+    grade_postconditions,
+)
+from analytics_bench.tasks.writes import build_write_oltp_tasks
+from analytics_bench.world.config import OBJECTION_THEMES, WorldConfig
 
 
 class TestIntervalUnion(unittest.TestCase):
@@ -103,6 +113,81 @@ class TestParallelPostgresMetering(unittest.TestCase):
             ws.cleanup()
             proxy.stop()
             engine.close()
+
+
+class TestNaturalTextLeakGuards(unittest.TestCase):
+    def test_objection_themes_no_brackets_and_disjoint(self) -> None:
+        patterns = {
+            "sso_audit_compliance": re.compile(r"(saml|okta|scim|audit log|audit trail|soc2)", re.I),
+            "pricing_predictability": re.compile(r"(overage|flat-rate|flat-fee|consumption|budget|surcharge|metering)", re.I),
+            "warehouse_connector_gap": re.compile(r"(sap |iceberg|exadata|clickhouse|snowflake|hana|connector)", re.I),
+            "migration_bandwidth": re.compile(r"(bandwidth|headcount|hiring freeze|staff|sprint capacity|reassigned|spare cycles)", re.I),
+            "competitor_incumbent": re.compile(r"(incumbent|early-termination|dual-run|exclusivity|entrenched)", re.I),
+        }
+        for key, _label, snippets in OBJECTION_THEMES:
+            self.assertGreaterEqual(len(snippets), 5)
+            for s in snippets:
+                self.assertNotIn("[", s)
+                self.assertNotIn("]", s)
+                matched = [k for k, pat in patterns.items() if pat.search(s)]
+                self.assertEqual(matched, [key], f"Snippet leaked/misclassified: {s!r} -> {matched}")
+
+
+class TestWritableCloneAndPostconditions(unittest.TestCase):
+    def test_writable_clone_dml_and_postconditions(self) -> None:
+        cfg = WorldConfig.from_seed(42)
+        tpl_engine = PostgresEngine(
+            f"host=127.0.0.1 dbname={cfg.oltp_template_db} user=analyst_rw password=asbench_readwrite_pw"
+        )
+        rw_tasks = build_write_oltp_tasks(cfg, tpl_engine)
+        tpl_engine.close()
+        self.assertEqual(len(rw_tasks), 8)
+
+        clone_db = f"asbench_ut_{uuid.uuid4().hex[:8]}"
+        clone_postgres_db("dbname=postgres user=ubuntu", cfg.oltp_template_db, clone_db)
+        engine = PostgresEngine(
+            f"host=127.0.0.1 dbname={clone_db} user=analyst_rw password=asbench_readwrite_pw"
+        )
+        proxy = MeteredSqlProxy(engine, allow_writes=True)
+        proxy.start()
+        ws = BashWorkspace(proxy)
+        try:
+            # Execute an explicit transaction via `sql`
+            res = ws.run_bash(
+                'sql "BEGIN; UPDATE ops.remediation_queue SET status = \'applied\' WHERE remediation_id = 1; COMMIT;"'
+            )
+            self.assertEqual(res["exit_code"], 0)
+            task = TaskSpec(
+                task_id="ut_rw",
+                track="shift_writes_oltp",
+                shift=3,
+                title="unit test rw",
+                prompt="test",
+                oracle_sql="SELECT 1",
+                oracle_sql_seconds=0.01,
+                writable=True,
+                fields={"ok_count": FieldSpec("int", 1, rel_tol=0.0, abs_tol=0.0)},
+                postconditions=[
+                    PostconditionSpec(
+                        name="one_applied",
+                        kind="scalar_eq",
+                        sql="SELECT COUNT(*)::int FROM ops.remediation_queue WHERE status = 'applied'",
+                        expected=1,
+                    ),
+                    PostconditionSpec(
+                        name="no_bad_status",
+                        kind="zero_rows",
+                        sql="SELECT 1 FROM ops.remediation_queue WHERE status NOT IN ('pending', 'applied')",
+                    ),
+                ],
+            )
+            grade = grade_postconditions(task, {"ok_count": 1}, engine)
+            self.assertTrue(grade.passed, grade.field_results)
+        finally:
+            ws.cleanup()
+            proxy.stop()
+            engine.close()
+            drop_postgres_db("dbname=postgres user=ubuntu", clone_db)
 
 
 if __name__ == "__main__":

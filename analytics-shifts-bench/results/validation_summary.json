@@ -1,13 +1,14 @@
 {
-  "benchmark_version": "v3",
+  "benchmark_version": "v4",
   "warehouse": {
     "engine": "PostgreSQL 16.16",
     "seed": 42,
     "schemas": 7,
-    "tables": 46,
+    "tables": 47,
     "total_rows_approx": 14880000,
     "largest_table": "prod.fct_product_events (10,881,291 rows, 12 monthly partitions)",
-    "analyst_role_guardrail": "max_parallel_workers_per_gather = 0 (read-only role)"
+    "analyst_role_guardrail": "max_parallel_workers_per_gather = 0 (read-only role)",
+    "oltp_template_db": "asbench_oltp_tpl (~1.4M rows across 24 tables with FK/CHECK/UNIQUE constraints, ~1.1s per-rollout clone)"
   },
   "core_20_tasks": {
     "gemini-3.1-flash-lite": {
@@ -469,6 +470,610 @@
       "avg_x_oracle": 3.35,
       "avg_queries": 5.7,
       "avg_turns": 6.3
+    }
+  },
+  "shift_writes_oltp": {
+    "gemini-3.1-flash-lite": {
+      "none": {
+        "n": 8,
+        "pass_count": 5,
+        "pass_rate_pct": 62.5,
+        "pass_le_250ms_pct": 0.0,
+        "mean_sql_ms": 1316.1,
+        "median_sql_ms": 433.6,
+        "penalized_sql_ms": 12378.6,
+        "mean_unmerged_sql_ms": 1316.1,
+        "mean_parallel_saved_ms": 0.0,
+        "avg_x_oracle": 22.92,
+        "avg_queries": 18.8,
+        "avg_turns": 17.6
+      },
+      "full": {
+        "n": 8,
+        "pass_count": 5,
+        "pass_rate_pct": 62.5,
+        "pass_le_250ms_pct": 25.0,
+        "mean_sql_ms": 1595.6,
+        "median_sql_ms": 230.9,
+        "penalized_sql_ms": 11679.2,
+        "mean_unmerged_sql_ms": 1595.6,
+        "mean_parallel_saved_ms": 0.0,
+        "avg_x_oracle": 63.87,
+        "avg_queries": 16.9,
+        "avg_turns": 12.1
+      }
+    },
+    "gemini-4-hydrogen": {
+      "none": {
+        "n": 8,
+        "pass_count": 8,
+        "pass_rate_pct": 100.0,
+        "pass_le_250ms_pct": 50.0,
+        "mean_sql_ms": 462.0,
+        "median_sql_ms": 200.8,
+        "penalized_sql_ms": 462.0,
+        "mean_unmerged_sql_ms": 508.8,
+        "mean_parallel_saved_ms": 46.8,
+        "avg_x_oracle": 9.37,
+        "avg_queries": 14.6,
+        "avg_turns": 9.4
+      },
+      "full": {
+        "n": 8,
+        "pass_count": 8,
+        "pass_rate_pct": 100.0,
+        "pass_le_250ms_pct": 50.0,
+        "mean_sql_ms": 340.0,
+        "median_sql_ms": 258.4,
+        "penalized_sql_ms": 340.0,
+        "mean_unmerged_sql_ms": 429.0,
+        "mean_parallel_saved_ms": 89.0,
+        "avg_x_oracle": 7.56,
+        "avg_queries": 13.5,
+        "avg_turns": 8.6
+      }
+    },
+    "gemini-4-neon": {
+      "none": {
+        "n": 8,
+        "pass_count": 8,
+        "pass_rate_pct": 100.0,
+        "pass_le_250ms_pct": 37.5,
+        "mean_sql_ms": 385.6,
+        "median_sql_ms": 275.1,
+        "penalized_sql_ms": 385.6,
+        "mean_unmerged_sql_ms": 494.1,
+        "mean_parallel_saved_ms": 108.5,
+        "avg_x_oracle": 8.75,
+        "avg_queries": 13.1,
+        "avg_turns": 8
+      },
+      "full": {
+        "n": 8,
+        "pass_count": 8,
+        "pass_rate_pct": 100.0,
+        "pass_le_250ms_pct": 50.0,
+        "mean_sql_ms": 500.3,
+        "median_sql_ms": 234.6,
+        "penalized_sql_ms": 500.3,
+        "mean_unmerged_sql_ms": 892.8,
+        "mean_parallel_saved_ms": 392.5,
+        "avg_x_oracle": 8.55,
+        "avg_queries": 14.8,
+        "avg_turns": 8.5
+      }
+    }
+  },
+  "v4_realism_reads": {
+    "gemini-3.1-flash-lite": {
+      "none": {
+        "n": 3,
+        "pass_count": 2,
+        "pass_rate_pct": 66.7,
+        "pass_le_250ms_pct": 0.0,
+        "mean_sql_ms": 396.7,
+        "median_sql_ms": 367.3,
+        "penalized_sql_ms": 10293.3,
+        "mean_unmerged_sql_ms": 396.7,
+        "mean_parallel_saved_ms": 0.0,
+        "avg_x_oracle": 9.12,
+        "avg_queries": 16.7,
+        "avg_turns": 17.3
+      },
+      "full": {
+        "n": 3,
+        "pass_count": 2,
+        "pass_rate_pct": 66.7,
+        "pass_le_250ms_pct": 0.0,
+        "mean_sql_ms": 656.6,
+        "median_sql_ms": 272.1,
+        "penalized_sql_ms": 10565.9,
+        "mean_unmerged_sql_ms": 656.6,
+        "mean_parallel_saved_ms": 0.0,
+        "avg_x_oracle": 18.19,
+        "avg_queries": 13.3,
+        "avg_turns": 17.7
+      }
+    },
+    "gemini-4-hydrogen": {
+      "none": {
+        "n": 3,
+        "pass_count": 3,
+        "pass_rate_pct": 100.0,
+        "pass_le_250ms_pct": 0.0,
+        "mean_sql_ms": 987.1,
+        "median_sql_ms": 1063.9,
+        "penalized_sql_ms": 987.1,
+        "mean_unmerged_sql_ms": 1289.7,
+        "mean_parallel_saved_ms": 302.6,
+        "avg_x_oracle": 24.14,
+        "avg_queries": 26,
+        "avg_turns": 12.7
+      },
+      "full": {
+        "n": 3,
+        "pass_count": 2,
+        "pass_rate_pct": 66.7,
+        "pass_le_250ms_pct": 33.3,
+        "mean_sql_ms": 286.1,
+        "median_sql_ms": 191.7,
+        "penalized_sql_ms": 10222.1,
+        "mean_unmerged_sql_ms": 439.0,
+        "mean_parallel_saved_ms": 152.9,
+        "avg_x_oracle": 4.97,
+        "avg_queries": 15,
+        "avg_turns": 12
+      }
+    },
+    "gemini-4-neon": {
+      "none": {
+        "n": 3,
+        "pass_count": 3,
+        "pass_rate_pct": 100.0,
+        "pass_le_250ms_pct": 0.0,
+        "mean_sql_ms": 508.8,
+        "median_sql_ms": 365.0,
+        "penalized_sql_ms": 508.8,
+        "mean_unmerged_sql_ms": 771.0,
+        "mean_parallel_saved_ms": 262.2,
+        "avg_x_oracle": 10.02,
+        "avg_queries": 21.3,
+        "avg_turns": 12.3
+      },
+      "full": {
+        "n": 3,
+        "pass_count": 3,
+        "pass_rate_pct": 100.0,
+        "pass_le_250ms_pct": 66.7,
+        "mean_sql_ms": 396.0,
+        "median_sql_ms": 222.3,
+        "penalized_sql_ms": 396.0,
+        "mean_unmerged_sql_ms": 498.1,
+        "mean_parallel_saved_ms": 102.1,
+        "avg_x_oracle": 6.71,
+        "avg_queries": 12.7,
+        "avg_turns": 11
+      }
+    }
+  },
+  "v4_per_task": {
+    "rw_etl_aug_dedup_backfill": {
+      "gemini-3.1-flash-lite|none": {
+        "passed": true,
+        "sql_ms": 279.5,
+        "queries": 10,
+        "turns": 10
+      },
+      "gemini-3.1-flash-lite|full": {
+        "passed": true,
+        "sql_ms": 267.9,
+        "queries": 9,
+        "turns": 11
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 375.2,
+        "queries": 15,
+        "turns": 11
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 365.3,
+        "queries": 10,
+        "turns": 7
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 344.2,
+        "queries": 10,
+        "turns": 7
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 2309.4,
+        "queries": 8,
+        "turns": 9
+      }
+    },
+    "rw_etl_scd2_dimension_merge": {
+      "gemini-3.1-flash-lite|none": {
+        "passed": false,
+        "sql_ms": 304.3,
+        "queries": 18,
+        "turns": 15
+      },
+      "gemini-3.1-flash-lite|full": {
+        "passed": false,
+        "sql_ms": 155.3,
+        "queries": 14,
+        "turns": 11
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 134.8,
+        "queries": 15,
+        "turns": 10
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 172.6,
+        "queries": 13,
+        "turns": 8
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 276.8,
+        "queries": 16,
+        "turns": 9
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 139.3,
+        "queries": 12,
+        "turns": 8
+      }
+    },
+    "rw_oltp_read_after_write_remediation": {
+      "gemini-3.1-flash-lite|full": {
+        "passed": true,
+        "sql_ms": 439.0,
+        "queries": 10,
+        "turns": 7
+      },
+      "gemini-3.1-flash-lite|none": {
+        "passed": true,
+        "sql_ms": 1087.0,
+        "queries": 16,
+        "turns": 19
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 367.6,
+        "queries": 23,
+        "turns": 12
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 635.2,
+        "queries": 23,
+        "turns": 9
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 1420.5,
+        "queries": 33,
+        "turns": 16
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 329.9,
+        "queries": 17,
+        "turns": 10
+      }
+    },
+    "rw_oltp_atomic_plan_upgrades": {
+      "gemini-3.1-flash-lite|full": {
+        "passed": true,
+        "sql_ms": 154.1,
+        "queries": 11,
+        "turns": 10
+      },
+      "gemini-3.1-flash-lite|none": {
+        "passed": true,
+        "sql_ms": 512.3,
+        "queries": 18,
+        "turns": 17
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 252.5,
+        "queries": 13,
+        "turns": 9
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 344.2,
+        "queries": 14,
+        "turns": 10
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 332.5,
+        "queries": 20,
+        "turns": 9
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 273.5,
+        "queries": 16,
+        "turns": 9
+      }
+    },
+    "rw_oltp_idempotent_webhook_upsert": {
+      "gemini-3.1-flash-lite|full": {
+        "passed": true,
+        "sql_ms": 194.0,
+        "queries": 11,
+        "turns": 12
+      },
+      "gemini-3.1-flash-lite|none": {
+        "passed": true,
+        "sql_ms": 319.2,
+        "queries": 21,
+        "turns": 21
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 149.2,
+        "queries": 12,
+        "turns": 8
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 119.1,
+        "queries": 12,
+        "turns": 7
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 119.2,
+        "queries": 11,
+        "turns": 7
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 124.5,
+        "queries": 12,
+        "turns": 6
+      }
+    },
+    "rw_oltp_credit_memo_and_balance": {
+      "gemini-3.1-flash-lite|none": {
+        "passed": false,
+        "sql_ms": 355.0,
+        "queries": 18,
+        "turns": 16
+      },
+      "gemini-3.1-flash-lite|full": {
+        "passed": false,
+        "sql_ms": 169.1,
+        "queries": 13,
+        "turns": 13
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 97.8,
+        "queries": 7,
+        "turns": 7
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 148.8,
+        "queries": 16,
+        "turns": 11
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 130.1,
+        "queries": 12,
+        "turns": 10
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 119.9,
+        "queries": 16,
+        "turns": 7
+      }
+    },
+    "rw_dq_quarantine_partner_invoices": {
+      "gemini-3.1-flash-lite|none": {
+        "passed": false,
+        "sql_ms": 841.2,
+        "queries": 23,
+        "turns": 19
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 106.9,
+        "queries": 11,
+        "turns": 7
+      },
+      "gemini-3.1-flash-lite|full": {
+        "passed": false,
+        "sql_ms": 9007.3,
+        "queries": 57,
+        "turns": 24
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 138.8,
+        "queries": 12,
+        "turns": 8
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 214.6,
+        "queries": 11,
+        "turns": 7
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 116.6,
+        "queries": 12,
+        "turns": 8
+      }
+    },
+    "rw_dba_index_and_sla_optimization": {
+      "gemini-3.1-flash-lite|full": {
+        "passed": true,
+        "sql_ms": 2378.5,
+        "queries": 10,
+        "turns": 9
+      },
+      "gemini-3.1-flash-lite|none": {
+        "passed": true,
+        "sql_ms": 6830.7,
+        "queries": 26,
+        "turns": 24
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 1158.8,
+        "queries": 11,
+        "turns": 7
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 1063.5,
+        "queries": 8,
+        "turns": 6
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 1091.1,
+        "queries": 6,
+        "turns": 6
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 530.1,
+        "queries": 21,
+        "turns": 11
+      }
+    },
+    "2b_date_spine_peak_active_subs": {
+      "gemini-3.1-flash-lite|none": {
+        "passed": true,
+        "sql_ms": 512.7,
+        "queries": 6,
+        "turns": 10
+      },
+      "gemini-3.1-flash-lite|full": {
+        "passed": true,
+        "sql_ms": 1438.2,
+        "queries": 9,
+        "turns": 12
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 1594.0,
+        "queries": 10,
+        "turns": 8
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 81.8,
+        "queries": 3,
+        "turns": 7
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 365.0,
+        "queries": 8,
+        "turns": 6
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 87.1,
+        "queries": 4,
+        "turns": 7
+      }
+    },
+    "1b_scd2_q1_enterprise_revenue": {
+      "gemini-3.1-flash-lite|full": {
+        "passed": true,
+        "sql_ms": 259.5,
+        "queries": 11,
+        "turns": 17
+      },
+      "gemini-3.1-flash-lite|none": {
+        "passed": true,
+        "sql_ms": 367.3,
+        "queries": 18,
+        "turns": 21
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": true,
+        "sql_ms": 584.6,
+        "queries": 19,
+        "turns": 12
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 1063.9,
+        "queries": 31,
+        "turns": 16
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 878.5,
+        "queries": 18,
+        "turns": 13
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 869.3,
+        "queries": 25,
+        "turns": 13
+      }
+    },
+    "2b_lost_objection_active_mrr": {
+      "gemini-3.1-flash-lite|none": {
+        "passed": false,
+        "sql_ms": 310.1,
+        "queries": 26,
+        "turns": 21
+      },
+      "gemini-3.1-flash-lite|full": {
+        "passed": false,
+        "sql_ms": 272.1,
+        "queries": 20,
+        "turns": 24
+      },
+      "gemini-4-hydrogen|full": {
+        "passed": false,
+        "sql_ms": 191.7,
+        "queries": 23,
+        "turns": 17
+      },
+      "gemini-4-neon|full": {
+        "passed": true,
+        "sql_ms": 222.3,
+        "queries": 16,
+        "turns": 13
+      },
+      "gemini-4-hydrogen|none": {
+        "passed": true,
+        "sql_ms": 303.4,
+        "queries": 37,
+        "turns": 14
+      },
+      "gemini-4-neon|none": {
+        "passed": true,
+        "sql_ms": 292.0,
+        "queries": 31,
+        "turns": 18
+      }
     }
   }
 }

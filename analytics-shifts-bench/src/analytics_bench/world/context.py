@@ -28,6 +28,7 @@ def write_context_layer(cfg: WorldConfig, out_dir: Path, mode: str) -> Path | No
         (out_dir / "semantic_models.yml").write_text(_semantic_yaml_full(cfg), encoding="utf-8")
         (out_dir / "operational_notes.md").write_text(_operational_notes_full(cfg), encoding="utf-8")
         (out_dir / "performance_guide.md").write_text(_performance_guide_full(cfg), encoding="utf-8")
+        (out_dir / "oltp_runbooks.md").write_text(_oltp_runbooks_full(cfg), encoding="utf-8")
         skills_dir = out_dir / "skills"
         skills_dir.mkdir(exist_ok=True)
         (skills_dir / "diagnose_funnel_dip.md").write_text(
@@ -115,6 +116,15 @@ semantic_models:
       - name: deduplicated_events
         expr: "COUNT(DISTINCT event_id)"
 
+  - name: account_history_scd2
+    table: prod.dim_account_history
+    grain: one row per (account_id, valid_from..valid_to) version
+    join_rule: >-
+      For historical point-in-time attribution by segment or plan_tier (e.g., Q1 revenue
+      for accounts that were enterprise during Q1), join prod.dim_account_history h
+      on h.account_id = i.account_id AND i.billing_month BETWEEN h.valid_from AND h.valid_to.
+      prod.dim_accounts and prod.agg_monthly_revenue reflect CURRENT segment only.
+
   - name: ad_spend
     table: prod.fct_ad_spend
     grain: one row per (spend_date, segment, region, channel)
@@ -160,6 +170,45 @@ def _operational_notes_full(cfg: WorldConfig) -> str:
   for USD revenue.
 - **Official NRR exclusions:** Exclude `prod.dim_accounts.is_internal = TRUE` and
   `plan_tier = 'free_sandbox'` from official NRR calculations.
+- **SCD Type 2 historical segment attribution:** `prod.dim_accounts` (and
+  `prod.agg_monthly_revenue`) store only each account's CURRENT segment and plan tier.
+  Because accounts upgrade segments mid-year, point-in-time historical revenue attribution
+  by segment must join `prod.dim_account_history` on `billing_month BETWEEN valid_from AND valid_to`.
+- **Subscription active-day ranges:** `prod.fct_subscriptions` uses half-open intervals
+  `[started_at, ended_at)` (`ended_at IS NULL` means still active). For daily active counts
+  over long ranges, prefer an O(N) event sweep-line (`+1` on start, `-1` on end) over a
+  Cartesian date-spine join.
+"""
+
+
+def _oltp_runbooks_full(cfg: WorldConfig) -> str:
+    _ = cfg
+    return """# Operational Write, ETL & DBA Runbooks
+
+When working on a writable operational clone (`asbench_oltp_tpl`):
+1. **Multi-table OLTP mutations:** Wrap related updates/inserts/audit rows in a single atomic
+   transaction (`BEGIN; ... COMMIT;`). Check `prod.fct_invoices` constraints (`fk_fct_invoices_account`,
+   `chk_fct_invoices_status` in `('paid','open','void','refunded')`, `chk_fct_invoices_amount_pos > 0`).
+   `prod.fct_invoices.invoice_id` has a sequence default (`prod.fct_invoices_invoice_id_seq`).
+2. **Idempotent webhook state (`ops.webhook_state`):** Incoming rows in
+   `staging.incoming_webhook_events` may arrive out-of-order or replayed. Order by
+   `(event_ts DESC, event_seq DESC)` per `subscription_id`, and only overwrite existing
+   `ops.webhook_state` rows when `(EXCLUDED.last_event_ts, EXCLUDED.last_event_seq) >
+   (ops.webhook_state.last_event_ts, ops.webhook_state.last_event_seq)`.
+3. **SCD Type 2 merges (`prod.dim_account_history`):** Ignore no-op staging rows where
+   `(new_segment, new_plan_tier)` already equals the current row; close the old version with
+   `valid_to = effective_date - 1, is_current = FALSE`, insert the new version with
+   `valid_from = effective_date, valid_to = DATE '9999-12-31', is_current = TRUE`, and sync
+   `prod.dim_accounts`.
+4. **Partition-scoped ETL backfills:** Target only the affected partition (e.g.,
+   `prod.fct_product_events_2026_08`) using `ctid` deduplication rather than rewriting all 12 partitions,
+   then refresh only that month in `prod.agg_daily_product_usage`.
+5. **Quarantine-on-violation ingestion:** Route invalid staging rows to
+   `ops.data_quality_quarantine (source_table, source_row_id, reason, raw_payload)` with exact
+   requested reason codes, and insert only clean rows into `prod.fct_invoices`.
+6. **SLA indexing on JSONB:** For recurring `payload_json->>'sdk'` queries on
+   `prod.fct_product_events` (or its target partition), create a targeted expression/partial index
+   matching the predicate and run `ANALYZE` so the planner picks Index Scan / Bitmap Index Scan.
 """
 
 
