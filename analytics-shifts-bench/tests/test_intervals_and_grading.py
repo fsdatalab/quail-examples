@@ -104,6 +104,8 @@ class TestParallelPostgresMetering(unittest.TestCase):
             self.assertGreater(m["unmerged_sql_seconds"], 0.95)
             self.assertLess(m["sql_seconds"], 0.65)
             self.assertGreater(m["parallel_overlap_saved_s"], 0.45)
+            self.assertGreater(m["sum_sq_query_s2"], 0.30)
+            self.assertLess(m["sum_sq_query_s2"], 0.80)
 
             # Verify read-only enforcement
             ro_out = ws.run_bash('sql "CREATE TABLE prod.evil (x int)"')

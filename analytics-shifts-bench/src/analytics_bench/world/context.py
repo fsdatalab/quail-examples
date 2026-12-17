@@ -166,7 +166,8 @@ def _operational_notes_full(cfg: WorldConfig) -> str:
   `prod.fct_subscription_addons` has 0..N rows per subscription. Pre-aggregate add-ons by
   `subscription_id` before joining to `fct_subscriptions` to avoid multiplying base `mrr_usd`.
 - **Multi-currency invoices:** `prod.fct_invoices.amount_cents` is in local `currency`
-  (`USD`, `EUR`, `GBP`). Always use `amount_usd_cents / 100.0` and filter `status = 'paid'`
+  (`USD`, `EUR`, `GBP`) with fixed FY26 finance reporting FX rates (`EUR -> USD`: {cfg.eur_to_usd},
+  `GBP -> USD`: {cfg.gbp_to_usd}). Always use `amount_usd_cents / 100.0` and filter `status = 'paid'`
   for USD revenue.
 - **Official NRR exclusions:** Exclude `prod.dim_accounts.is_internal = TRUE` and
   `plan_tier = 'free_sandbox'` from official NRR calculations.
@@ -174,41 +175,30 @@ def _operational_notes_full(cfg: WorldConfig) -> str:
   `prod.agg_monthly_revenue`) store only each account's CURRENT segment and plan tier.
   Because accounts upgrade segments mid-year, point-in-time historical revenue attribution
   by segment must join `prod.dim_account_history` on `billing_month BETWEEN valid_from AND valid_to`.
-- **Subscription active-day ranges:** `prod.fct_subscriptions` uses half-open intervals
-  `[started_at, ended_at)` (`ended_at IS NULL` means still active). For daily active counts
-  over long ranges, prefer an O(N) event sweep-line (`+1` on start, `-1` on end) over a
-  Cartesian date-spine join.
+- **Subscription active-day ranges:** `prod.fct_subscriptions` stores half-open intervals
+  `[started_at, ended_at)` (`ended_at IS NULL` means still active).
+- **SLA credit policy:** Enterprise incident SLA credits are capped at **$1,000.00 (`100,000` USD cents)
+  per account per incident** (cumulative across all batches for that incident).
 """
 
 
 def _oltp_runbooks_full(cfg: WorldConfig) -> str:
-    _ = cfg
-    return """# Operational Write, ETL & DBA Runbooks
+    return f"""# Operational Tables & Billing Policies
 
-When working on a writable operational clone (`asbench_oltp_tpl`):
-1. **Multi-table OLTP mutations:** Wrap related updates/inserts/audit rows in a single atomic
-   transaction (`BEGIN; ... COMMIT;`). Check `prod.fct_invoices` constraints (`fk_fct_invoices_account`,
-   `chk_fct_invoices_status` in `('paid','open','void','refunded')`, `chk_fct_invoices_amount_pos > 0`).
-   `prod.fct_invoices.invoice_id` has a sequence default (`prod.fct_invoices_invoice_id_seq`).
-2. **Idempotent webhook state (`ops.webhook_state`):** Incoming rows in
-   `staging.incoming_webhook_events` may arrive out-of-order or replayed. Order by
-   `(event_ts DESC, event_seq DESC)` per `subscription_id`, and only overwrite existing
-   `ops.webhook_state` rows when `(EXCLUDED.last_event_ts, EXCLUDED.last_event_seq) >
-   (ops.webhook_state.last_event_ts, ops.webhook_state.last_event_seq)`.
-3. **SCD Type 2 merges (`prod.dim_account_history`):** Ignore no-op staging rows where
-   `(new_segment, new_plan_tier)` already equals the current row; close the old version with
-   `valid_to = effective_date - 1, is_current = FALSE`, insert the new version with
-   `valid_from = effective_date, valid_to = DATE '9999-12-31', is_current = TRUE`, and sync
-   `prod.dim_accounts`.
-4. **Partition-scoped ETL backfills:** Target only the affected partition (e.g.,
-   `prod.fct_product_events_2026_08`) using `ctid` deduplication rather than rewriting all 12 partitions,
-   then refresh only that month in `prod.agg_daily_product_usage`.
-5. **Quarantine-on-violation ingestion:** Route invalid staging rows to
-   `ops.data_quality_quarantine (source_table, source_row_id, reason, raw_payload)` with exact
-   requested reason codes, and insert only clean rows into `prod.fct_invoices`.
-6. **SLA indexing on JSONB:** For recurring `payload_json->>'sdk'` queries on
-   `prod.fct_product_events` (or its target partition), create a targeted expression/partial index
-   matching the predicate and run `ANALYZE` so the planner picks Index Scan / Bitmap Index Scan.
+Reference schema and policies for the writable operational database:
+- **`prod.fct_invoices`:** Primary billing ledger (`invoice_id` defaults from
+  `prod.fct_invoices_invoice_id_seq`). Enforces FK to `prod.dim_accounts`, valid statuses
+  `('paid', 'open', 'void', 'refunded')`, and strictly positive `amount_usd_cents`.
+  Supported currencies: `USD` (1.0), `EUR` ({cfg.eur_to_usd}), `GBP` ({cfg.gbp_to_usd}).
+- **`prod.dim_account_history`:** SCD Type 2 history table (`valid_from`, `valid_to`, `is_current`).
+  Every account must have non-overlapping contiguous date ranges and exactly one `is_current = TRUE`
+  row matching `prod.dim_accounts`.
+- **`ops.billing_audit_log`:** Append-only audit log for subscription upgrades and SLA credit memos.
+- **`ops.data_quality_quarantine`:** Quarantine table `(source_table, source_row_id, reason, raw_payload)`
+  for rejected staging records.
+- **`ops.webhook_state`:** Canonical latest subscription status table keyed by `subscription_id`.
+- **`prod.fct_credit_memos` & `prod.dim_accounts.credit_balance_usd_cents`:** SLA credit ledger;
+  per-account cumulative incident credits are capped at **$1,000.00 (`100,000` cents)** per `incident_ref`.
 """
 
 

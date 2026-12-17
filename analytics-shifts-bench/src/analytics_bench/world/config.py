@@ -85,7 +85,7 @@ class WorldConfig:
     n_subscriptions: int = 45_000
     events_per_month: int = 900_000  # 12 months -> ~10.9M rows in prod.fct_product_events
     raw_web_events: int = 2_400_000  # noisy unindexed table in raw.web_events_v1
-    oltp_events_per_month: int = 35_000  # compact ~430k-row template DB for <200ms per-rollout clone
+    oltp_events_per_month: int = 100_000  # ~1.2M-row template DB for realistic write/index costs & fast cloning
 
     # Planted Shift 1B: SCD Type 2 mid-year segment upgrades
     scd2_ent_upgrade_date: str = "2026-04-15"

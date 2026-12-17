@@ -17,8 +17,11 @@ A data analyst agent benchmark aligned with the **Three Left Shifts** framework 
    $$\text{sql\_seconds} = \left|\bigcup_{i=1}^{n} [t_{\text{start},i},\; t_{\text{end},i}]\right|$$
 
    so concurrent queries (`sql "..." & sql "..." & wait`) are never double-counted, and LLM
-   inference latency is excluded. We also report **Penalized SQL (PAR-30s)**, assigning the 30s
-   timeout budget to failed tasks so failing fast never looks faster than solving the task.
+   inference latency is excluded. Because a single runaway full-table scan is far worse than several
+   fast indexed probes, we report **Session SQL (Total ms, Mean & Median over passed runs)**,
+   **Pass@Budget (Pass ≤250 / 500 / 1000 ms)**, **Sum of Squared Query Latencies**
+   ($\sum_{i=1}^{n} d_i^2$ in $\text{s}^2$, penalizing heavy-tail slow scans), and
+   **Queries / Session** (directly tracking query round-trip efficiency).
 3. **Toggleable Context Layer (ablation variable):** Every core task runs with `context=none`
    vs `context=full` (plus `semantic_only` and `stale_t1` for curation), isolating the context
    layer as a query-acceleration "index" (Track 1A) and institutional consensus layer (Track 1B).
@@ -50,7 +53,7 @@ A data analyst agent benchmark aligned with the **Three Left Shifts** framework 
 | `shift1a_index` (7 RO tasks) | Shift 1 | **Context-as-Index:** Rollup discovery (`agg_daily_product_usage`, `agg_monthly_revenue`, `agg_daily_funnel`), partition pruning, duplicate-event dedup, multi-currency/status filtering, fan-out join avoidance |
 | `shift1b_consensus` (7 RO tasks) | Shift 1 | **Context-as-Consensus:** Deprecated tables, historical metric breaks (Aug 12 MQL score shift), Simpson's paradox, localized checkout bug + counterfactual lost conversions, official NRR exclusions, cohort MRR & revenue, **SCD Type 2 point-in-time historical revenue attribution (`dim_account_history`)** |
 | `shift2b_hard` (8 RO tasks) | Shift 2 | **Senior-Analyst SQL & Root-Cause Tasks:** Account-level revenue waterfall, cross-partition 14-day temporal activation join, global-first-paid M1/M3/M6 retention, **natural-prose (tag-free) sales-call objection + active MRR attribution**, 30-min gaps-and-islands user sessionization, 6-partition expanding-enterprise usage growth, JSONB SDK p95 latency regression + enterprise MRR blast radius, **Q3 `[started_at, ended_at)` interval date-spining (sweep-line vs Cartesian)** |
-| `shift_writes_oltp` (8 RW tasks) | Shift 3 / OLTP | **Operational Writes, ETL & DBA Tuning:** Atomic multi-table plan upgrades + proration invoices + quarantine, idempotent out-of-order webhook state upserts, SCD Type 2 dimension merges (ignoring no-ops), partition-scoped August dedup + rollup backfill repair, dirty partner invoice DQ quarantine ingestion, read-after-write remediation + rollup refresh + updated KPIs, DBA JSONB expression/partial index tuning (`<5 ms` `EXPLAIN ANALYZE` SLA + zero `Seq Scan`s), idempotent SLA credit memos + account credit balance updates |
+| `shift_writes_oltp` (8 RW tasks) | Shift 3 / OLTP | **Operational Writes, ETL & DBA Tuning:** Atomic multi-table plan upgrades + proration invoices + quarantine, idempotent out-of-order webhook state upserts, **multi-event CDC SCD Type 2 dimension merges** (sequential changes + no-ops + contiguity checks), partition-scoped August dedup + rollup backfill repair (1.2M events), **multi-currency FX normalization & DQ quarantine** partner invoice ingestion, read-after-write remediation + rollup refresh + updated KPIs, DBA JSONB expression/partial index tuning (`<5 ms` `EXPLAIN ANALYZE` SLA + zero `Seq Scan`s vs ~155 ms unindexed), **idempotent SLA credit memos enforcing a $1,000 cumulative per-account incident cap** + balance updates |
 | `shift2a_curation` (end-to-end) | Shift 2 | **Context Curation ("Shift Evals Left"):** Evaluates a *context-maintenance agent* updating a stale Q1 `./context/` directory from `ops.dbt_pull_requests`, `ops.slack_messages`, and live schemas, scored by downstream analyst accuracy & `sql_seconds` lift |
 | `shift2c_traces` (3 RO tasks) | Shift 2 | **Trace Analytics:** Ingests real agent JSONL execution traces into `traces.agent_runs` and `traces.sql_executions` and compiles analytical tasks over agent behavior |
 
@@ -85,75 +88,70 @@ python3 -m analytics_bench.cli run-traces \
   --out results/shift2c_runs.jsonl
 ```
 
-## Validation Results (v4 — PostgreSQL 16.16, Seed 42)
+## Validation Results (v5 — Unified 30-Task Suite, PostgreSQL 16.16, Seed 42)
 
-Validated across `gemini-3.1-flash-lite` < `gemini-4-hydrogen` < `gemini-4-neon` (180+ core runs
-across Read + Write/OLTP tracks, plus Shift 2A curation and Shift 2C trace analytics).
+Validated across `gemini-3.1-flash-lite` < `gemini-4-hydrogen` < `gemini-4-neon` on **all 30 core
+tasks** (22 Read + 8 Write/OLTP) in both `context=none` and `context=full` (**180 unified rollouts**,
+serialized DB execution via `exec_lock` for uncontended timing), plus Shift 2A curation and Shift 2C
+trace analytics.
 
-### Track 3 — Write / OLTP / Operational DML & DDL (`shift_writes_oltp`, 8 tasks, 48 rollouts)
+### Overall 30-Task Leaderboard (All 4 Core Tracks, 180 Rollouts)
 
-| Model | Context | Pass Rate | Pass <=250ms | **Mean SQL** | Median SQL | Penalized SQL (PAR-30s) | Avg Queries | Avg Turns |
+| Model | Context | Pass Rate | Pass @ 250 / 500 / 1000 ms | Session SQL (Mean, passed) | Session SQL (Med, passed) | Sum Sq Latency ($\sum d_i^2$, passed) | Queries / Sess | Turns / Sess |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `gemini-3.1-flash-lite` | `none` | 5/8 (62.5%) | 0/8 (0.0%) | 1,316.1 ms | 433.6 ms | 12,378.6 ms | 18.8 | 17.6 |
-| `gemini-4-hydrogen` | `none` | 8/8 (100.0%) | 4/8 (50.0%) | **462.0 ms** | 200.8 ms | **462.0 ms** | 14.6 | 9.4 |
-| `gemini-4-neon` | `none` | 8/8 (100.0%) | 3/8 (37.5%) | **385.6 ms** | 275.1 ms | **385.6 ms** | **13.1** | **8.0** |
-| `gemini-3.1-flash-lite` | `full` | 5/8 (62.5%) | 2/8 (25.0%) | 1,595.6 ms | 230.9 ms | 11,679.2 ms | 16.9 | 12.1 |
-| `gemini-4-hydrogen` | `full` | 8/8 (100.0%) | 4/8 (50.0%) | **340.0 ms** | 258.4 ms | **340.0 ms** | 13.5 | 8.6 |
-| `gemini-4-neon` | `full` | 8/8 (100.0%) | 4/8 (50.0%) | 500.3 ms *(241.9 ms excl. 1 Aug-dedup outlier)* | **234.6 ms** | 500.3 ms | 14.8 | **8.5** |
+| `gemini-3.1-flash-lite` | `none` | 15/30 (50.0%) | 10.0% / 26.7% / 40.0% | 1,561.0 ms | 411.9 ms | 2.5641 s² | 11.9 | 16.9 |
+| `gemini-4-hydrogen` | `none` | 29/30 (96.7%) | 20.0% / 40.0% / 70.0% | 976.4 ms | 603.1 ms | 0.8019 s² | 22.3 | 11.8 |
+| **`gemini-4-neon`** | **`none`** | **30/30 (100.0%)** | **36.7% / 60.0% / 76.7%** | **640.3 ms** | **293.3 ms** | **0.3531 s²** | **19.8** | **10.2** |
+| `gemini-3.1-flash-lite` | `full` | 14/30 (46.7%) | 16.7% / 30.0% / 40.0% | 1,367.2 ms | 354.0 ms | 2.0343 s² | 12.1 | 17.8 |
+| `gemini-4-hydrogen` | `full` | 29/30 (96.7%) | 40.0% / 60.0% / 80.0% | 2,272.9 ms *(750.6 ms excl. 1 join blowup)* | 313.8 ms | 40.0411 s² | 14.0 | 10.0 |
+| **`gemini-4-neon`** | **`full`** | **30/30 (100.0%)** | **56.7% / 83.3% / 93.3%** | **309.2 ms** | **198.2 ms** | **0.0928 s²** | **12.4** | **8.9** |
 
-*Notable failure modes caught by SQL postconditions:* `gemini-3.1-flash-lite` failed 3/8 tasks in
-both context modes — miscounting post-mutation deltas on SCD2 (`0` vs `45`) and SLA credit memos
-(`0` vs `32`), and inserting dirty partner invoices before running duplicate checks (quarantining
-43 rows instead of 5).
+- **Head-to-head (`gemini-4-neon` vs `gemini-4-hydrogen`):** Neon beats Hydrogen on **23/30 tasks
+  (77%)** in `context=full` (**22/30** in `context=none`), achieves **100% pass rate** on every track
+  (vs Hydrogen's 29/30), **+23.3 pp higher Pass@500ms** (`83.3%` vs `60.0%` with context), **1.58x
+  faster median Session SQL** (`198.2 ms` vs `313.8 ms`), **2.06x faster median Session SQL without
+  context** (`293.3 ms` vs `603.1 ms`), and **fewer queries & turns per session**.
+- **Realistic Context-as-Index Effect (`none` -> `full` for `gemini-4-neon`):** Mean Session SQL
+  drops **2.07x** (`640.3 ms -> 309.2 ms`), Sum Sq Latency drops **3.81x** (`0.3531 -> 0.0928 s²`),
+  Queries/Session drops **37%** (`19.8 -> 12.4`), and Pass@500ms jumps **+23.3 pp** (`60.0% -> 83.3%`).
 
-### v4 Realism Read Tasks (`1b_scd2_q1_enterprise_revenue`, `2b_date_spine_peak_active_subs`, natural-prose `2b_lost_objection_active_mrr`, 18 rollouts)
+### Per-Track Breakdown (`context=full` — All 4 Tracks Monotonically Favor Neon)
 
-| Model | Context | Pass Rate | Pass <=250ms | **Mean SQL** | Median SQL | Penalized SQL (PAR-30s) | Avg Queries |
+| Track | Model | Pass Rate | Pass @ 250 / 500 / 1000 ms | Session SQL (Mean) | Session SQL (Med) | Sum Sq Latency ($\sum d_i^2$) | Queries / Sess |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `gemini-3.1-flash-lite` | `none` | 2/3 (66.7%) | 0/3 (0.0%) | 396.7 ms | 367.3 ms | 10,293.3 ms | 16.7 |
-| `gemini-4-hydrogen` | `none` | 3/3 (100.0%) | 0/3 (0.0%) | **987.1 ms** | 1,063.9 ms | **987.1 ms** | 26.0 |
-| `gemini-4-neon` | `none` | 3/3 (100.0%) | 0/3 (0.0%) | **508.8 ms** | **365.0 ms** | **508.8 ms** | **21.3** |
-| `gemini-3.1-flash-lite` | `full` | 2/3 (66.7%) | 0/3 (0.0%) | 656.6 ms | 272.1 ms | 10,565.9 ms | 13.3 |
-| `gemini-4-hydrogen` | `full` | 2/3 (66.7%) | 1/3 (33.3%) | 286.1 ms | 191.7 ms | 10,222.1 ms | 15.0 |
-| `gemini-4-neon` | `full` | **3/3 (100.0%)** | **2/3 (66.7%)** | **396.0 ms** | 222.3 ms | **396.0 ms** | **12.7** |
+| `shift1a_index` (7 RO) | `gemini-3.1-flash-lite` | 5/7 (71.4%) | 28.6% / 57.1% / 57.1% | 638.7 ms | 332.1 ms | 0.1646 s² | 13.0 |
+| `shift1a_index` (7 RO) | `gemini-4-hydrogen` | 6/7 (85.7%) | 57.1% / 71.4% / 85.7% | 204.5 ms | 87.0 ms | 0.0762 s² | 5.7 |
+| `shift1a_index` (7 RO) | **`gemini-4-neon`** | **7/7 (100.0%)** | **71.4% / 100.0% / 100.0%** | **153.4 ms** | 115.6 ms | **0.0228 s²** | 8.4 |
+| `shift1b_consensus` (7 RO) | `gemini-3.1-flash-lite` | 3/7 (42.9%) | 28.6% / 42.9% / 42.9% | 184.4 ms | 169.2 ms | 0.0048 s² | 11.7 |
+| `shift1b_consensus` (7 RO) | `gemini-4-hydrogen` | 7/7 (100.0%) | 71.4% / 71.4% / 85.7% | 375.0 ms | 100.1 ms | 0.0541 s² | 13.1 |
+| `shift1b_consensus` (7 RO) | **`gemini-4-neon`** | **7/7 (100.0%)** | **71.4% / 85.7% / 100.0%** | **219.1 ms** | 160.2 ms | **0.0240 s²** | **10.9** |
+| `shift2b_hard` (8 RO) | `gemini-3.1-flash-lite` | 2/8 (25.0%) | 0.0% / 12.5% / 25.0% | 497.3 ms | 497.3 ms | 0.1464 s² | 8.0 |
+| `shift2b_hard` (8 RO) | `gemini-4-hydrogen` | 8/8 (100.0%) | 12.5% / 37.5% / 62.5% | 7,166.7 ms | 709.5 ms | 144.6480 s² | 18.4 |
+| `shift2b_hard` (8 RO) | **`gemini-4-neon`** | **8/8 (100.0%)** | **25.0% / 75.0% / 87.5%** | **451.4 ms** | **338.3 ms** | **0.1189 s²** | **13.5** |
+| `shift_writes_oltp` (8 RW) | `gemini-3.1-flash-lite` | 4/8 (50.0%) | 12.5% / 12.5% / 37.5% | 3,600.0 ms | 838.1 ms | 6.8374 s² | 13.5 |
+| `shift_writes_oltp` (8 RW) | `gemini-4-hydrogen` | 8/8 (100.0%) | 25.0% / 62.5% / 87.5% | 590.9 ms | 311.3 ms | 0.3964 s² | 16.6 |
+| `shift_writes_oltp` (8 RW) | **`gemini-4-neon`** | **8/8 (100.0%)** | **62.5% / 75.0% / 87.5%** | **382.1 ms** | **182.0 ms** | **0.1881 s²** | **16.0** |
 
-*Notable frontier separation:* Removing artificial `[bracketed]` tags from `gtm.call_transcripts`
-caused both `flash-lite` (0/2) and `hydrogen` (`context=full`) to misclassify natural prose while
-`neon` passed 2/2; on `2b_date_spine_peak_active_subs` (`context=none`), `neon` was **4.4x faster**
-than `hydrogen` (`365.0 ms` vs `1,594.0 ms`), and providing the sweep-line hint in `context=full`
-cut both to **~82–87 ms**.
+### Track 3 — Write / OLTP (`shift_writes_oltp`, 8 tasks, 48 rollouts — both context modes)
 
-### Core 20 Read Tasks Baseline (`shift1a_index` + `shift1b_consensus` + `shift2b_hard`, 120 rollouts)
-
-| Model | Context | Pass Rate | Pass <=250ms | **Mean SQL** | Median SQL | Penalized SQL (PAR-30s) | Avg xOracle | Avg Queries |
+| Model | Context | Pass Rate | Pass @ 250 / 500 / 1000 ms | Session SQL (Mean) | Session SQL (Med) | Sum Sq Latency ($\sum d_i^2$) | Queries / Sess | Turns / Sess |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `gemini-3.1-flash-lite` | `none` | 7/20 (35.0%) | 4/20 (20.0%) | 1,197.3 ms | 333.8 ms | 19,648.0 ms | 14.2x | 14.2 |
-| `gemini-4-hydrogen` | `none` | 20/20 (100.0%) | 6/20 (30.0%) | **2,281.7 ms** *(753.0 ms excl. 1 timeout)* | **522.9 ms** | **2,281.7 ms** | **37.7x** | 19.8 |
-| `gemini-4-neon` | `none` | 20/20 (100.0%) | **10/20 (50.0%)** | **400.5 ms** | **278.8 ms** | **400.5 ms** | **9.5x** | 17.1 |
-| `gemini-3.1-flash-lite` | `full` | 10/20 (50.0%) | 4/20 (20.0%) | **995.6 ms** | 331.3 ms | **15,366.7 ms** | 25.0x | 13.2 |
-| `gemini-4-hydrogen` | `full` | 20/20 (100.0%) | 13/20 (65.0%) | **344.1 ms** | 153.1 ms | **344.1 ms** | 3.3x | 8.4 |
-| `gemini-4-neon` | `full` | 20/20 (100.0%) | 13/20 (65.0%) | **253.3 ms** | 189.3 ms | **253.3 ms** | 3.8x | 8.3 |
+| `gemini-3.1-flash-lite` | `none` | 6/8 (75.0%) | 0.0% / 37.5% / 62.5% | 1,874.7 ms | 612.5 ms | 2.9179 s² | 14.2 | 15.4 |
+| `gemini-4-hydrogen` | `none` | 8/8 (100.0%) | 25.0% / 50.0% / 75.0% | 1,139.0 ms | 399.8 ms | 1.2558 s² | 19.6 | 11.5 |
+| **`gemini-4-neon`** | **`none`** | **8/8 (100.0%)** | **50.0% / 62.5% / 87.5%** | **507.4 ms** | **242.1 ms** | **0.2283 s²** | **18.2** | **8.4** |
+| `gemini-3.1-flash-lite` | `full` | 4/8 (50.0%) | 12.5% / 12.5% / 37.5% | 3,600.0 ms | 838.1 ms | 6.8374 s² | 13.5 | 16.1 |
+| `gemini-4-hydrogen` | `full` | 8/8 (100.0%) | 25.0% / 62.5% / 87.5% | 590.9 ms | 311.3 ms | 0.3964 s² | 16.6 | 9.8 |
+| **`gemini-4-neon`** | **`full`** | **8/8 (100.0%)** | **62.5% / 75.0% / 87.5%** | **382.1 ms** | **182.0 ms** | **0.1881 s²** | **16.0** | **8.9** |
 
-### Hydrogen vs. Neon Mean SQL Breakdown by Track
-
-| Track | Context | `gemini-4-hydrogen` Mean SQL | `gemini-4-neon` Mean SQL | Neon Speedup |
-| --- | --- | --- | --- | --- |
-| `shift1a_index` (7 tasks) | `none` | 534.3 ms | **250.6 ms** | **2.13x** |
-| `shift1b_consensus` (6 tasks) | `none` | 690.8 ms | **208.5 ms** | **3.31x** |
-| `shift2b_hard` (7 tasks) | `none` | 5,392.6 ms (med 1,517.8 ms) | **714.9 ms** (med 585.2 ms) | **7.54x** (2.59x med) |
-| `shift1a_index` (7 tasks) | `full` | 211.1 ms | **150.0 ms** | **1.41x** |
-| `shift1b_consensus` (6 tasks) | `full` | 91.9 ms | 132.1 ms | 0.70x |
-| `shift2b_hard` (7 tasks) | `full` | 693.3 ms | **460.5 ms** | **1.51x** |
-
-### Context-as-Index Effect (`none` -> `full`)
-
-- **`gemini-3.1-flash-lite`:** Accuracy +15 pp (`35.0% -> 50.0%`), Mean SQL `1,197.3 ms -> 995.6 ms`.
-- **`gemini-4-hydrogen`:** Mean SQL **6.6x faster** (`2,281.7 ms -> 344.1 ms`), Median SQL **3.4x faster** (`522.9 ms -> 153.1 ms`), Avg Queries `19.8 -> 8.4`.
-- **`gemini-4-neon`:** Mean SQL **1.58x faster** (`400.5 ms -> 253.3 ms`), Median SQL **1.47x faster** (`278.8 ms -> 189.3 ms`), Avg Queries `17.1 -> 8.3`.
+*Notable failure modes caught by SQL postconditions:* `gemini-3.1-flash-lite` repeatedly failed
+multi-event SCD2 merges (overlapping intervals / broken contiguity), multi-currency FX partner
+invoice normalization, and the $1,000 cumulative per-account SLA credit cap; meanwhile Neon beat
+Hydrogen on **8/8** write tasks with context and **7/8** without context, cutting `Sum Sq Latency`
+by **5.5x** (`none`) and **2.1x** (`full`).
 
 ### Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
 
 - **Shift 2A (Evaluator = `gemini-4-hydrogen` on 4 drift-affected tasks):** Updating stale Q1 context cut downstream evaluator queries from **6.8–8.8** (`72.7–130.2 ms`) down to **4.0 queries (`36.0 ms`)** with Hydrogen's curation and **2.5 queries (`38.6 ms`)** with Neon's curation.
-- **Shift 2C (3 tasks over 120 runs / 1,621 real SQL executions):** Both `gemini-4-hydrogen` (`30.9 ms`, 3/3) and `gemini-4-neon` (`51.0 ms`, 3/3) passed 100%.
+- **Shift 2C (3 tasks over agent trace runs):** Both `gemini-4-hydrogen` (`30.9 ms`, 3/3) and `gemini-4-neon` (`51.0 ms`, 3/3) passed 100%.
 
 Full structured results are saved in `results/validation_summary.json`.

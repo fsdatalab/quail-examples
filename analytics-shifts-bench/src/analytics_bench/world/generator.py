@@ -1152,6 +1152,13 @@ def _populate_unstructured(
             "enterprise in April, any point-in-time historical revenue attribution by segment MUST join prod.dim_account_history "
             "on billing_month BETWEEN valid_from AND valid_to (while still excluding is_internal = TRUE and plan_tier = 'free_sandbox')."
         ),
+        (
+            10, "#finance", "carlos.ruiz", "2026-09-23 11:00:00",
+            f"Billing & SLA policy reminder: (1) Official FY26 reporting FX rates for multi-currency invoices are "
+            f"USD = 1.00, EUR = {cfg.eur_to_usd}, GBP = {cfg.gbp_to_usd} (other currencies are unsupported and must be quarantined). "
+            f"(2) Enterprise SLA incident credits are capped at $1,000.00 (100,000 USD cents) cumulative per account per incident_ref "
+            f"(including any pre-issued memos for that incident); apply eligible requests in ascending request_id order, capping partial remainders."
+        ),
     ]
 
     decoy_channels = ["#gtm-ops", "#data-eng", "#finance", "#product-eng", "#general"]
@@ -1175,7 +1182,7 @@ def _populate_unstructured(
         "Finance close call moved from Tuesday 2pm to Wednesday 10am.",
     ]
     base_ts = dt.datetime(2026, 3, 1, 9, 0, 0)
-    for mid in range(10, 105):
+    for mid in range(11, 105):
         ts = base_ts + dt.timedelta(days=rng.randint(0, 210), hours=rng.randint(0, 10), minutes=rng.randint(0, 59))
         slack_rows.append(
             (
@@ -1546,7 +1553,7 @@ def build_oltp_template_warehouse(
                     issued_at        DATE NOT NULL,
                     currency         TEXT NOT NULL,
                     amount_cents     BIGINT NOT NULL,
-                    amount_usd_cents BIGINT NOT NULL,
+                    amount_usd_cents BIGINT,
                     status           TEXT NOT NULL,
                     memo             TEXT NOT NULL
                 );
@@ -1788,7 +1795,10 @@ def _populate_oltp_staging(
     )
     out["staging.incoming_webhook_events"] = len(wh_events)
 
-    # 3. staging.incoming_account_changes: 45 real segment/tier changes + 35 unchanged no-op rows
+    # 3. staging.incoming_account_changes:
+    #    - 10 multi-event CDC backlog accounts (TWO sequential changes: 2026-09-15 then 2026-10-01!)
+    #    - 35 single-change accounts (on 2026-10-01)
+    #    - 35 unchanged no-op rows (identical to current segment & plan_tier)
     cur.execute(
         """
         SELECT account_id, segment, plan_tier
@@ -1800,19 +1810,35 @@ def _populate_oltp_staging(
     )
     chg_accts = cur.fetchall()
     chg_rows: list[tuple[Any, ...]] = []
+    cid = 1
     for idx, (aid, seg, tier) in enumerate(chg_accts, start=1):
-        if idx <= 45:
-            # Genuine segment/tier change
+        if idx <= 10:
+            # Multi-event CDC catch-up: TWO sequential changes for the same account!
+            if seg == "smb":
+                s1, t1, s2, t2 = "mid_market", "business", "enterprise", "enterprise_plus"
+            elif seg == "mid_market":
+                s1, t1, s2, t2 = "mid_market", "starter", "enterprise", "enterprise_plus"
+            else:
+                alt = "business" if tier == "enterprise_plus" else "enterprise_plus"
+                s1, t1, s2, t2 = "enterprise", alt, "mid_market", "business"
+            chg_rows.append((cid, int(aid), s1, t1, "2026-09-15"))
+            cid += 1
+            chg_rows.append((cid, int(aid), s2, t2, "2026-10-01"))
+            cid += 1
+        elif idx <= 45:
+            # Genuine single segment/tier change
             if seg == "smb":
                 nseg, ntier = "mid_market", "business"
             elif seg == "mid_market":
                 nseg, ntier = "enterprise", "enterprise_plus"
             else:
                 nseg, ntier = "enterprise", ("business" if tier == "enterprise_plus" else "enterprise_plus")
+            chg_rows.append((cid, int(aid), nseg, ntier, "2026-10-01"))
+            cid += 1
         else:
             # No-op (identical to current segment & plan_tier!)
-            nseg, ntier = seg, tier
-        chg_rows.append((idx, int(aid), nseg, ntier, "2026-10-01"))
+            chg_rows.append((cid, int(aid), seg, tier, "2026-10-01"))
+            cid += 1
     _copy_rows(
         cur,
         "staging.incoming_account_changes",
@@ -1821,25 +1847,43 @@ def _populate_oltp_staging(
     )
     out["staging.incoming_account_changes"] = len(chg_rows)
 
-    # 4. staging.raw_partner_invoices_dirty: 38 clean + 6 orphan + 6 invalid_status + 5 non_positive + 5 duplicate_invoice_id
+    # 4. staging.raw_partner_invoices_dirty:
+    #    26 clean USD + 12 clean EUR/GBP (with NULL amount_usd_cents needing FX conversion!)
+    #    + 3 unsupported currency (JPY) + 6 orphan + 6 invalid_status + 5 non_positive + 5 duplicate_invoice_id
     cur.execute("SELECT COALESCE(MAX(invoice_id), 0) FROM prod.fct_invoices")
     base_inv_id = int(cur.fetchone()[0]) + 1000
     cur.execute(
         """
         SELECT account_id FROM prod.dim_accounts
         WHERE is_internal = FALSE AND plan_tier != 'free_sandbox'
-        ORDER BY account_id LIMIT 60 OFFSET 900
+        ORDER BY account_id LIMIT 65 OFFSET 900
         """
     )
     partner_accts = [int(r[0]) for r in cur.fetchall()]
     dirty_rows: list[tuple[Any, ...]] = []
     rid = 1
-    # 38 clean valid rows
-    for i in range(38):
+    # 26 clean valid USD rows
+    for i in range(26):
         inv_id = base_inv_id + i
         amt = 120000 + i * 5000
         dirty_rows.append(
             (rid, inv_id, partner_accts[i], "2026-09-01", "2026-09-18", "USD", amt, amt, "paid", f"Partner billing batch sep_{i:02d}")
+        )
+        rid += 1
+    # 12 clean valid EUR/GBP rows with NULL amount_usd_cents (must convert using warehouse FX rates!)
+    for i in range(12):
+        inv_id = base_inv_id + 26 + i
+        cur_code = "EUR" if i % 2 == 0 else "GBP"
+        amt = 100000 + i * 10000
+        dirty_rows.append(
+            (rid, inv_id, partner_accts[26 + i], "2026-09-01", "2026-09-18", cur_code, amt, None, "paid", f"Partner billing batch fx_{i:02d}")
+        )
+        rid += 1
+    # 3 unsupported currency rows (JPY)
+    for i in range(3):
+        inv_id = base_inv_id + 50 + i
+        dirty_rows.append(
+            (rid, inv_id, partner_accts[50 + i], "2026-09-01", "2026-09-19", "JPY", 150000, None, "paid", f"Partner billing jpy_{i:02d}")
         )
         rid += 1
     # 6 orphan account_ids (not in prod.dim_accounts)
@@ -1884,7 +1928,11 @@ def _populate_oltp_staging(
     )
     out["staging.raw_partner_invoices_dirty"] = len(dirty_rows)
 
-    # 5. staging.sla_credit_requests: 32 approved new, 10 unapproved, 8 already credited
+    # 5. staging.sla_credit_requests (realistic cumulative $1,000 / 100,000-cent per-account incident cap!):
+    #    - 24 single-request approved new accounts (50k-80k cents)
+    #    - 6 multi-request approved accounts (65k + 60k -> capped at 65k + 35k = 100k!)
+    #    - 8 already-credited accounts (70k pre-issued); 4 of them ALSO have a second approved 50k request (-> capped at 30k!)
+    #    - 10 unapproved requests (approved = FALSE)
     cur.execute(
         """
         SELECT account_id FROM prod.dim_accounts
@@ -1896,17 +1944,39 @@ def _populate_oltp_staging(
     sla_rows: list[tuple[Any, ...]] = []
     pre_memos: list[tuple[Any, ...]] = []
     pre_audits: list[tuple[Any, ...]] = []
-    for idx, aid in enumerate(sla_accts, start=1):
-        amt_cents = 50000 + (idx % 5) * 15000
-        approved = idx <= 40  # 1..32 new approved, 33..40 already credited, 41..50 unapproved
-        sla_rows.append((idx, aid, amt_cents, approved, "INC-2026-09-PY25", "2026-09-24 14:00:00"))
-        if 33 <= idx <= 40:
-            pre_memos.append((idx, aid, amt_cents, "SLA latency credit INC-2026-09-PY25", "2026-09-25 09:00:00"))
-            pre_audits.append(("credit_memo", idx, "sla_credit_issued", amt_cents, "Pre-issued batch 1", "2026-09-25 09:00:00"))
-            cur.execute(
-                "UPDATE prod.dim_accounts SET credit_balance_usd_cents = credit_balance_usd_cents + %s WHERE account_id = %s",
-                (amt_cents, aid),
-            )
+    req_id = 1
+    # 1..24: single-request approved new accounts
+    for i in range(24):
+        aid = sla_accts[i]
+        amt = 50000 + (i % 4) * 10000  # 50k..80k
+        sla_rows.append((req_id, aid, amt, True, "INC-2026-09-PY25", "2026-09-24 14:00:00"))
+        req_id += 1
+    # 25..30 (6 accounts): TWO approved requests each (65k + 60k -> cap 100k -> second gets 35k!)
+    for i in range(24, 30):
+        aid = sla_accts[i]
+        sla_rows.append((req_id, aid, 65000, True, "INC-2026-09-PY25", "2026-09-24 14:05:00"))
+        req_id += 1
+        sla_rows.append((req_id, aid, 60000, True, "INC-2026-09-PY25", "2026-09-24 16:30:00"))
+        req_id += 1
+    # 31..38 (8 accounts): pre-credited 70k in batch 1; first 4 ALSO have a new 50k follow-up request (-> cap 30k!)
+    for j, i in enumerate(range(30, 38)):
+        aid = sla_accts[i]
+        sla_rows.append((req_id, aid, 70000, True, "INC-2026-09-PY25", "2026-09-24 12:00:00"))
+        pre_memos.append((req_id, aid, 70000, "SLA latency credit INC-2026-09-PY25", "2026-09-25 09:00:00"))
+        pre_audits.append(("credit_memo", req_id, "sla_credit_issued", 70000, "INC-2026-09-PY25", "2026-09-25 09:00:00"))
+        cur.execute(
+            "UPDATE prod.dim_accounts SET credit_balance_usd_cents = credit_balance_usd_cents + %s WHERE account_id = %s",
+            (70000, aid),
+        )
+        req_id += 1
+        if j < 4:
+            sla_rows.append((req_id, aid, 50000, True, "INC-2026-09-PY25", "2026-09-26 10:00:00"))
+            req_id += 1
+    # 39..48 (10 accounts): unapproved requests
+    for i in range(38, 48):
+        aid = sla_accts[i]
+        sla_rows.append((req_id, aid, 60000, False, "INC-2026-09-PY25", "2026-09-24 15:00:00"))
+        req_id += 1
     _copy_rows(
         cur,
         "staging.sla_credit_requests",

@@ -306,7 +306,11 @@ def run_shift2a_curation_eval(
 
 
 def format_summary_table(results: list[dict[str, Any]]) -> str:
-    """Format an aggregate markdown summary table grouped by (model, context_mode, track)."""
+    """Format an aggregate markdown summary table grouped by (model, context_mode, track).
+
+    Reports correctness (Pass Rate) and SQL efficiency (Passed Mean/Median SQL) separately,
+    alongside Pass@Budget (<=250ms, <=500ms, <=1s) with no arbitrary failure penalty constant.
+    """
     groups: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for r in results:
         groups[(r["model"], r["context_mode"], r["track"])].append(r)
@@ -315,35 +319,45 @@ def format_summary_table(results: list[dict[str, Any]]) -> str:
     rows = []
     for (model, mode, track), items in sorted(groups.items()):
         n = len(items)
-        n_pass = sum(1 for x in items if x["passed"])
+        passed_items = [x for x in items if x["passed"]]
+        n_pass = len(passed_items)
         pass_rate = 100.0 * n_pass / n
-        # Budgeted pass rates: passed AND stayed within 250ms SQL wall time (or <=15x oracle)
-        n_pass_250 = sum(1 for x in items if x["passed"] and x["sql_metrics"]["sql_seconds"] <= 0.25)
+        n_pass_250 = sum(1 for x in passed_items if x["sql_metrics"]["sql_seconds"] <= 0.25)
+        n_pass_500 = sum(1 for x in passed_items if x["sql_metrics"]["sql_seconds"] <= 0.50)
+        n_pass_1000 = sum(1 for x in passed_items if x["sql_metrics"]["sql_seconds"] <= 1.00)
         pass_250_rate = 100.0 * n_pass_250 / n
-        mean_score = 100.0 * sum(x["score"] for x in items) / n
-        sql_ms_list = [1000.0 * x["sql_metrics"]["sql_seconds"] for x in items]
-        mean_sql_ms = sum(sql_ms_list) / n
-        med_sql_ms = statistics.median(sql_ms_list)
-        # Failure-penalized mean SQL (failed tasks incur 30,000 ms timeout penalty)
-        pen_sql_ms = sum(
-            (1000.0 * x["sql_metrics"]["sql_seconds"] if x["passed"] else 30000.0)
-            for x in items
-        ) / n
-        mean_q = sum(x["sql_metrics"]["num_queries"] for x in items) / n
+        pass_500_rate = 100.0 * n_pass_500 / n
+        pass_1000_rate = 100.0 * n_pass_1000 / n
+        if passed_items:
+            p_sql_ms = [1000.0 * x["sql_metrics"]["sql_seconds"] for x in passed_items]
+            p_mean_str = f"{sum(p_sql_ms) / len(p_sql_ms):.1f} ms"
+            p_med_str = f"{statistics.median(p_sql_ms):.1f} ms"
+            p_sq_vals = [
+                x["sql_metrics"].get(
+                    "sum_sq_query_s2",
+                    sum(q["duration_s"] ** 2 for q in x.get("sql_records", [])),
+                )
+                for x in passed_items
+            ]
+            p_sq_str = f"{sum(p_sq_vals) / len(p_sq_vals):.4f} s²"
+            p_q_str = f"{sum(x['sql_metrics']['num_queries'] for x in passed_items) / len(passed_items):.1f}"
+        else:
+            p_mean_str = "n/a"
+            p_med_str = "n/a"
+            p_sq_str = "n/a"
+            p_q_str = "n/a"
         mean_turns = sum(x["turns"] for x in items) / n
-        mean_overhead = sum(x["sql_overhead_x"] for x in items) / n
         rows.append(
             [
                 model,
                 mode,
                 track,
                 f"{n_pass}/{n} ({pass_rate:.1f}%)",
-                f"{n_pass_250}/{n} ({pass_250_rate:.1f}%)",
-                f"{mean_sql_ms:.1f} ms",
-                f"{med_sql_ms:.1f} ms",
-                f"{pen_sql_ms:.1f} ms",
-                f"{mean_overhead:.1f}x",
-                f"{mean_q:.1f}",
+                f"{pass_250_rate:.1f}% / {pass_500_rate:.1f}% / {pass_1000_rate:.1f}%",
+                p_mean_str,
+                p_med_str,
+                p_sq_str,
+                p_q_str,
                 f"{mean_turns:.1f}",
             ]
         )
@@ -352,12 +366,11 @@ def format_summary_table(results: list[dict[str, Any]]) -> str:
         "Context",
         "Track",
         "Pass Rate",
-        "Pass <=250ms",
-        "Mean SQL",
-        "Median SQL",
-        "Penalized SQL",
-        "Avg xOracle",
-        "Avg Queries",
-        "Avg Turns",
+        "Pass@250/500/1000ms",
+        "Session SQL (Mean)",
+        "Session SQL (Med)",
+        "Sum Sq Latency",
+        "Queries/Sess",
+        "Turns/Sess",
     ]
     return tabulate(rows, headers=headers, tablefmt="github")

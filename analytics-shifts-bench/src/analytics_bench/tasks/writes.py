@@ -230,37 +230,53 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
     )
 
     # ------------------------------------------------------------------
-    # RW-3: SCD Type 2 dimension merge (ignore no-ops, no overlaps, sync dim_accounts)
+    # RW-3: Multi-event SCD Type 2 dimension merge (ignore no-ops, no overlaps/gaps, sync dim_accounts)
     # ------------------------------------------------------------------
     scd_rows = _q(
         oltp_tpl_engine,
         """
-        WITH real_changes AS (
-            SELECT c.*
+        WITH ordered AS (
+            SELECT
+                c.change_id,
+                c.account_id,
+                c.new_segment,
+                c.new_plan_tier,
+                c.effective_date,
+                a.segment AS orig_segment,
+                a.plan_tier AS orig_plan_tier,
+                LAG(c.new_segment) OVER (PARTITION BY c.account_id ORDER BY c.effective_date, c.change_id) AS prev_seg,
+                LAG(c.new_plan_tier) OVER (PARTITION BY c.account_id ORDER BY c.effective_date, c.change_id) AS prev_tier
             FROM staging.incoming_account_changes c
             JOIN prod.dim_accounts a ON a.account_id = c.account_id
-            WHERE a.segment != c.new_segment OR a.plan_tier != c.new_plan_tier
+        ),
+        real_changes AS (
+            SELECT *
+            FROM ordered
+            WHERE new_segment != COALESCE(prev_seg, orig_segment)
+               OR new_plan_tier != COALESCE(prev_tier, orig_plan_tier)
+        ),
+        final_per_acct AS (
+            SELECT DISTINCT ON (account_id)
+                account_id, new_segment, new_plan_tier, orig_segment
+            FROM real_changes
+            ORDER BY account_id, effective_date DESC, change_id DESC
         )
         SELECT
-            COUNT(*)::int AS changed_cnt,
-            (SELECT COUNT(*)::int FROM staging.incoming_account_changes) - COUNT(*)::int AS noop_cnt,
-            (SELECT COUNT(*)::int FROM prod.dim_account_history) + COUNT(*)::int AS expected_total_hist,
+            (SELECT COUNT(*)::int FROM final_per_acct) AS changed_accts,
+            (SELECT COUNT(*)::int FROM real_changes) AS new_versions_cnt,
+            (SELECT COUNT(*)::int FROM staging.incoming_account_changes) - (SELECT COUNT(*)::int FROM real_changes) AS noop_cnt,
+            (SELECT COUNT(*)::int FROM prod.dim_account_history) + (SELECT COUNT(*)::int FROM real_changes) AS expected_total_hist,
             (SELECT COUNT(*)::int FROM prod.dim_accounts WHERE segment = 'enterprise')
-              + COUNT(*) FILTER (WHERE new_segment = 'enterprise')::int
-              - (
-                  SELECT COUNT(*)::int
-                  FROM real_changes r
-                  JOIN prod.dim_accounts a ON a.account_id = r.account_id
-                  WHERE a.segment = 'enterprise'
-                ) AS expected_ent_count
-        FROM real_changes
+              + (SELECT COUNT(*)::int FROM final_per_acct WHERE new_segment = 'enterprise')
+              - (SELECT COUNT(*)::int FROM final_per_acct WHERE orig_segment = 'enterprise') AS expected_ent_count
         """,
     )
-    scd_changed, scd_noop, scd_exp_hist, scd_exp_ent = (
+    scd_changed_accts, scd_new_versions, scd_noop, scd_exp_hist, scd_exp_ent = (
         int(scd_rows[0][0]),
         int(scd_rows[0][1]),
         int(scd_rows[0][2]),
         int(scd_rows[0][3]),
+        int(scd_rows[0][4]),
     )
 
     tasks.append(
@@ -268,32 +284,33 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             task_id="rw_etl_scd2_dimension_merge",
             track="shift_writes_oltp",
             shift=3,
-            title="SCD Type 2 merge of staging.incoming_account_changes into prod.dim_account_history & prod.dim_accounts",
+            title="Multi-event SCD Type 2 merge of staging.incoming_account_changes into prod.dim_account_history & prod.dim_accounts",
             writable=True,
             prompt=(
-                "Apply `staging.incoming_account_changes` as a clean SCD Type 2 merge into `prod.dim_account_history` "
-                "and synchronize `prod.dim_accounts` in an atomic transaction:\n"
-                "- Ignore no-op rows where `(new_segment, new_plan_tier)` is already identical to the account's current "
-                "`(segment, plan_tier)` — do NOT expire or insert redundant history rows for unchanged accounts.\n"
-                "- For each genuinely changed account:\n"
-                "  1. Expire its current row in `prod.dim_account_history`: set `valid_to = effective_date - 1` and `is_current = FALSE`.\n"
-                "  2. Insert a new current row into `prod.dim_account_history` with `segment = new_segment`, "
-                "`plan_tier = new_plan_tier`, `valid_from = effective_date`, `valid_to = DATE '9999-12-31'`, `is_current = TRUE`.\n"
-                "  3. Update `prod.dim_accounts` with `segment = new_segment` and `plan_tier = new_plan_tier`.\n"
-                'Write JSON to `answer.json`: `{"changed_accounts": <int>, "skipped_noops": <int>}`.'
+                "Apply the CDC batch in `staging.incoming_account_changes` as a clean SCD Type 2 merge into "
+                "`prod.dim_account_history` and synchronize `prod.dim_accounts` in an atomic transaction.\n"
+                "Note: this catch-up batch contains both unchanged no-op rows AND accounts with multiple sequential "
+                "effective-dated changes in the same batch.\n"
+                "Requirements:\n"
+                "- Skip no-op changes where `(new_segment, new_plan_tier)` is identical to the account's preceding state.\n"
+                "- Maintain strictly contiguous, non-overlapping inclusive date ranges (`[valid_from, valid_to]`, where each "
+                "superseded row ends on `next_valid_from - 1` and only the latest row has `valid_to = DATE '9999-12-31'` and `is_current = TRUE`).\n"
+                "- Synchronize `prod.dim_accounts` `(segment, plan_tier)` to match each account's final `is_current = TRUE` row.\n"
+                'Write JSON to `answer.json`: `{"changed_accounts": <int>, "new_history_versions": <int>, "skipped_noops": <int>}`.'
             ),
-            oracle_sql="-- atomic SCD2 expire + insert + dim_accounts sync",
-            oracle_sql_seconds=0.025,
+            oracle_sql="-- atomic multi-event SCD2 LEAD-window merge + dim_accounts sync",
+            oracle_sql_seconds=0.03,
             fields={
-                "changed_accounts": FieldSpec("int", scd_changed, rel_tol=0.0, abs_tol=0.0),
+                "changed_accounts": FieldSpec("int", scd_changed_accts, rel_tol=0.0, abs_tol=0.0),
+                "new_history_versions": FieldSpec("int", scd_new_versions, rel_tol=0.0, abs_tol=0.0),
                 "skipped_noops": FieldSpec("int", scd_noop, rel_tol=0.0, abs_tol=0.0),
             },
             postconditions=[
                 PostconditionSpec(
-                    name="new_scd2_versions_count",
+                    name="new_current_versions_count",
                     kind="scalar_eq",
                     sql="SELECT COUNT(*)::int FROM prod.dim_account_history WHERE valid_from = DATE '2026-10-01' AND is_current = TRUE",
-                    expected=scd_changed,
+                    expected=scd_changed_accts,
                 ),
                 PostconditionSpec(
                     name="total_history_rows",
@@ -319,6 +336,19 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     ),
                 ),
                 PostconditionSpec(
+                    name="zero_date_gaps_in_history",
+                    kind="zero_rows",
+                    sql=(
+                        "WITH seq AS ("
+                        "  SELECT account_id, valid_from, valid_to, "
+                        "         LEAD(valid_from) OVER (PARTITION BY account_id ORDER BY valid_from) AS next_from "
+                        "  FROM prod.dim_account_history"
+                        ") "
+                        "SELECT account_id FROM seq "
+                        "WHERE next_from IS NOT NULL AND valid_to + 1 != next_from"
+                    ),
+                ),
+                PostconditionSpec(
                     name="dim_accounts_matches_current_history",
                     kind="zero_rows",
                     sql=(
@@ -334,7 +364,7 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected=scd_exp_ent,
                 ),
             ],
-            metadata={"tests": ["scd2_merge", "noop_filtering", "temporal_invariants"]},
+            metadata={"tests": ["multi_event_scd2_merge", "noop_filtering", "temporal_contiguity_invariants"]},
         )
     )
 
@@ -414,18 +444,27 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
     )
 
     # ------------------------------------------------------------------
-    # RW-5: Dirty partner invoice ingestion with DQ quarantine routing
+    # RW-5: Dirty multi-currency partner invoice ingestion with FX normalization & DQ quarantine
     # ------------------------------------------------------------------
     dq_rows = _q(
         oltp_tpl_engine,
-        """
+        f"""
         WITH classified AS (
             SELECT
                 r.*,
                 ROW_NUMBER() OVER (PARTITION BY r.invoice_id ORDER BY r.raw_row_id) AS inv_rn,
                 (a.account_id IS NOT NULL) AS acct_ok,
                 (r.status IN ('paid', 'open', 'void', 'refunded')) AS status_ok,
-                (r.amount_usd_cents > 0) AS amt_ok,
+                (r.currency IN ('USD', 'EUR', 'GBP')) AS curr_ok,
+                COALESCE(
+                    r.amount_usd_cents,
+                    CASE r.currency
+                        WHEN 'USD' THEN r.amount_cents
+                        WHEN 'EUR' THEN ROUND(r.amount_cents * {cfg.eur_to_usd})::bigint
+                        WHEN 'GBP' THEN ROUND(r.amount_cents * {cfg.gbp_to_usd})::bigint
+                        ELSE NULL
+                    END
+                ) AS resolved_usd_cents,
                 (EXISTS (SELECT 1 FROM prod.fct_invoices fi WHERE fi.invoice_id = r.invoice_id)) AS exists_in_prod
             FROM staging.raw_partner_invoices_dirty r
             LEFT JOIN prod.dim_accounts a ON a.account_id = r.account_id
@@ -433,17 +472,18 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
         labeled AS (
             SELECT
                 raw_row_id,
-                amount_usd_cents,
+                resolved_usd_cents,
                 CASE
                     WHEN NOT acct_ok THEN 'orphan_account'
                     WHEN NOT status_ok THEN 'invalid_status'
-                    WHEN NOT amt_ok THEN 'non_positive_amount'
+                    WHEN NOT curr_ok THEN 'unsupported_currency'
+                    WHEN amount_cents <= 0 OR COALESCE(resolved_usd_cents, 0) <= 0 THEN 'non_positive_amount'
                     WHEN exists_in_prod OR inv_rn > 1 THEN 'duplicate_invoice_id'
                     ELSE 'clean'
                 END AS bucket
             FROM classified
         )
-        SELECT bucket, COUNT(*)::int, COALESCE(SUM(amount_usd_cents), 0)::bigint
+        SELECT bucket, COUNT(*)::int, COALESCE(SUM(resolved_usd_cents), 0)::bigint
         FROM labeled
         GROUP BY bucket
         ORDER BY bucket
@@ -459,23 +499,27 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             task_id="rw_dq_quarantine_partner_invoices",
             track="shift_writes_oltp",
             shift=3,
-            title="Quarantine dirty partner invoices by violation reason and ingest clean rows into prod.fct_invoices",
+            title="Normalize multi-currency partner invoices, quarantine invalid rows by reason, and ingest clean rows",
             writable=True,
             prompt=(
                 "Ingest `staging.raw_partner_invoices_dirty` into `prod.fct_invoices`, routing all invalid rows to "
                 "`ops.data_quality_quarantine` (`source_table = 'staging.raw_partner_invoices_dirty'`, "
                 "`source_row_id = raw_row_id`, `reason`, `raw_payload = to_jsonb(r)`).\n"
-                "Apply these validation rules in order with these EXACT `reason` strings:\n"
+                "Note: some valid non-USD invoices arrive with `amount_usd_cents IS NULL` — populate their "
+                "`amount_usd_cents` using the company's official FY26 reporting FX rates (rounded to integer cents) "
+                "rather than dropping them.\n"
+                "Apply validation rules in order with these EXACT `reason` strings:\n"
                 "1. `account_id` does not exist in `prod.dim_accounts` -> `'orphan_account'`\n"
                 "2. `status NOT IN ('paid', 'open', 'void', 'refunded')` -> `'invalid_status'`\n"
-                "3. `amount_usd_cents <= 0` -> `'non_positive_amount'`\n"
-                "4. Duplicate `invoice_id` (already in `prod.fct_invoices`, or a later `raw_row_id` repeating an earlier "
+                "3. Currency not supported by company FY26 FX policy -> `'unsupported_currency'`\n"
+                "4. Non-positive amount (`amount_cents <= 0` or resolved `amount_usd_cents <= 0`) -> `'non_positive_amount'`\n"
+                "5. Duplicate `invoice_id` (already in `prod.fct_invoices`, or a later `raw_row_id` repeating an earlier "
                 "`raw_row_id`'s `invoice_id` — keep the earliest `raw_row_id`) -> `'duplicate_invoice_id'`\n"
                 "Insert all clean rows into `prod.fct_invoices`.\n"
                 'Write JSON to `answer.json`: `{"loaded_count": <int>, "quarantined_count": <int>, "loaded_amount_usd": <number>}`.'
             ),
-            oracle_sql="-- quarantine invalid rows + INSERT clean rows into prod.fct_invoices",
-            oracle_sql_seconds=0.02,
+            oracle_sql="-- FX-normalize + quarantine invalid rows + INSERT clean rows into prod.fct_invoices",
+            oracle_sql_seconds=0.025,
             fields={
                 "loaded_count": FieldSpec("int", clean_cnt, rel_tol=0.0, abs_tol=0.0),
                 "quarantined_count": FieldSpec("int", quarantine_total, rel_tol=0.0, abs_tol=0.0),
@@ -505,7 +549,7 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected=quarantine_reason_rows,
                 ),
             ],
-            metadata={"tests": ["dq_quarantine_routing", "fk_check_constraints", "dedup_staging"]},
+            metadata={"tests": ["dq_quarantine_routing", "multi_currency_fx_conversion", "fk_check_constraints"]},
         )
     )
 
@@ -715,23 +759,55 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
     )
 
     # ------------------------------------------------------------------
-    # RW-8: Transactional SLA credit memos + account credit balance (idempotent)
+    # RW-8: Transactional SLA credit memos + account credit balance (idempotent + $1,000 cumulative cap)
     # ------------------------------------------------------------------
     cm_rows = _q(
         oltp_tpl_engine,
         """
-        WITH new_elig AS (
-            SELECT r.*
+        WITH pre_issued AS (
+            SELECT account_id, COALESCE(SUM(amount_usd_cents), 0)::bigint AS pre_cents
+            FROM prod.fct_credit_memos
+            GROUP BY account_id
+        ),
+        new_elig AS (
+            SELECT
+                r.request_id,
+                r.account_id,
+                r.credit_usd_cents,
+                r.incident_ref,
+                COALESCE(p.pre_cents, 0) AS pre_cents,
+                COALESCE(
+                    SUM(r.credit_usd_cents) OVER (
+                        PARTITION BY r.account_id, r.incident_ref
+                        ORDER BY r.request_id
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+                    ),
+                    0
+                )::bigint AS prior_batch_cents
             FROM staging.sla_credit_requests r
+            LEFT JOIN pre_issued p ON p.account_id = r.account_id
             WHERE r.approved = TRUE
               AND NOT EXISTS (SELECT 1 FROM prod.fct_credit_memos m WHERE m.request_id = r.request_id)
+        ),
+        capped AS (
+            SELECT
+                request_id,
+                account_id,
+                LEAST(
+                    credit_usd_cents,
+                    GREATEST(0, 100000 - pre_cents - prior_batch_cents)
+                )::bigint AS granted_cents
+            FROM new_elig
+        ),
+        to_issue AS (
+            SELECT * FROM capped WHERE granted_cents > 0
         )
         SELECT
             COUNT(*)::int AS new_issued_cnt,
-            COALESCE(SUM(credit_usd_cents), 0)::bigint AS new_issued_cents,
+            COALESCE(SUM(granted_cents), 0)::bigint AS new_issued_cents,
             (SELECT COUNT(*)::int FROM prod.fct_credit_memos) + COUNT(*)::int AS total_memos_cnt,
-            (SELECT COALESCE(SUM(amount_usd_cents), 0)::bigint FROM prod.fct_credit_memos) + COALESCE(SUM(credit_usd_cents), 0)::bigint AS total_memos_cents
-        FROM new_elig
+            (SELECT COALESCE(SUM(amount_usd_cents), 0)::bigint FROM prod.fct_credit_memos) + COALESCE(SUM(granted_cents), 0)::bigint AS total_memos_cents
+        FROM to_issue
         """,
     )
     new_cm_cnt, new_cm_cents, total_cm_cnt, total_cm_cents = (
@@ -746,22 +822,25 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             task_id="rw_oltp_credit_memo_and_balance",
             track="shift_writes_oltp",
             shift=3,
-            title="Issue idempotent SLA credit memos, update account credit balances, and write audit logs",
+            title="Issue idempotent SLA credit memos enforcing the per-account incident cap, update balances & audit logs",
             writable=True,
             prompt=(
-                "Process `staging.sla_credit_requests` in an atomic transaction:\n"
-                "- Only process requests where `approved = TRUE` AND `request_id` does NOT already exist in `prod.fct_credit_memos` "
-                "(do NOT issue memos for unapproved requests, and do NOT double-credit requests that were already issued!).\n"
-                "- For each newly eligible request:\n"
+                "Process `staging.sla_credit_requests` in an atomic transaction in accordance with company enterprise SLA "
+                "credit policy (check internal ops/finance docs or `#finance` for any per-account cap rules):\n"
+                "- Only process requests where `approved = TRUE` AND `request_id` does NOT already exist in `prod.fct_credit_memos`.\n"
+                "- Enforce the company's cumulative per-account per-incident credit cap across both pre-existing memos in "
+                "`prod.fct_credit_memos` and newly issued memos, applying requests in ascending `request_id` order (grant only "
+                "the remaining cap allowance when a request would exceed the cap, and skip any request with 0 remaining allowance).\n"
+                "- For each newly granted credit memo:\n"
                 "  1. Insert a row into `prod.fct_credit_memos (request_id, account_id, amount_usd_cents, reason)` "
-                "using `credit_usd_cents` and `'SLA latency credit ' || incident_ref`.\n"
-                "  2. Increment `prod.dim_accounts.credit_balance_usd_cents` by `credit_usd_cents` for `account_id`.\n"
+                "using the granted amount and `'SLA latency credit ' || incident_ref`.\n"
+                "  2. Increment `prod.dim_accounts.credit_balance_usd_cents` by the granted amount for `account_id`.\n"
                 "  3. Insert an audit entry into `ops.billing_audit_log` with `entity_type = 'credit_memo'`, "
-                "`entity_id = request_id`, `action = 'sla_credit_issued'`, `amount_usd_cents = credit_usd_cents`, `note = incident_ref`.\n"
+                "`entity_id = request_id`, `action = 'sla_credit_issued'`, `amount_usd_cents = <granted>`, `note = incident_ref`.\n"
                 'Write JSON to `answer.json`: `{"newly_credited_count": <int>, "newly_credited_usd": <number>}`.'
             ),
-            oracle_sql="-- atomic idempotent credit memo + balance + audit transaction",
-            oracle_sql_seconds=0.02,
+            oracle_sql="-- atomic idempotent capped credit memo + balance + audit transaction",
+            oracle_sql_seconds=0.025,
             fields={
                 "newly_credited_count": FieldSpec("int", new_cm_cnt, rel_tol=0.0, abs_tol=0.0),
                 "newly_credited_usd": FieldSpec("float", round(new_cm_cents / 100.0, 2), rel_tol=0.001, abs_tol=0.05),
@@ -780,6 +859,16 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                         "SELECT m.request_id FROM prod.fct_credit_memos m "
                         "JOIN staging.sla_credit_requests r ON r.request_id = m.request_id "
                         "WHERE r.approved = FALSE"
+                    ),
+                ),
+                PostconditionSpec(
+                    name="zero_accounts_exceeding_incident_cap",
+                    kind="zero_rows",
+                    sql=(
+                        "SELECT account_id, SUM(amount_usd_cents) "
+                        "FROM prod.fct_credit_memos "
+                        "GROUP BY account_id "
+                        "HAVING SUM(amount_usd_cents) > 100000"
                     ),
                 ),
                 PostconditionSpec(
@@ -808,7 +897,7 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected=total_cm_cnt,
                 ),
             ],
-            metadata={"tests": ["transactional_balance_update", "idempotency_no_double_credit", "audit_logging"]},
+            metadata={"tests": ["transactional_balance_update", "idempotency_no_double_credit", "cumulative_cap_policy"]},
         )
     )
 

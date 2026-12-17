@@ -224,9 +224,11 @@ class MeteredSqlProxy:
         intervals = [(r.t_start, r.t_end) for r in recs]
         sql_seconds = merge_intervals_seconds(intervals)
         unmerged_s = sum(r.duration_s for r in recs)
+        sum_sq_s2 = sum(r.duration_s * r.duration_s for r in recs)
         return {
             "sql_seconds": round(sql_seconds, 6),
             "unmerged_sql_seconds": round(unmerged_s, 6),
+            "sum_sq_query_s2": round(sum_sq_s2, 6),
             "parallel_overlap_saved_s": round(max(0.0, unmerged_s - sql_seconds), 6),
             "num_queries": len(recs),
             "num_errors": sum(1 for r in recs if r.error is not None),
