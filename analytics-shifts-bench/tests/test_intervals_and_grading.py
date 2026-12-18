@@ -24,6 +24,8 @@ from analytics_bench.tasks.spec import (
     grade_answer,
     grade_postconditions,
 )
+from analytics_bench.tasks.shift1 import compile_shift1_tasks
+from analytics_bench.tasks.shift2 import compile_shift2b_hard_tasks
 from analytics_bench.tasks.writes import build_write_oltp_tasks
 from analytics_bench.world.config import OBJECTION_THEMES, WorldConfig
 
@@ -248,6 +250,60 @@ class TestWritableCloneAndPostconditions(unittest.TestCase):
             proxy.stop()
             engine.close()
             drop_postgres_db("dbname=postgres user=ubuntu", clone_db)
+
+
+class TestPromptRealismAndForumReferences(unittest.TestCase):
+    def test_all_30_tasks_have_forum_refs_and_no_overspec_spoilers(self) -> None:
+        cfg = WorldConfig.from_seed(42)
+        eng_read = PostgresEngine(
+            "host=127.0.0.1 dbname=asbench_saas user=analyst_ro password=asbench_readonly_pw"
+        )
+        eng_write = PostgresEngine(
+            f"host=127.0.0.1 dbname={cfg.oltp_template_db} user=analyst_rw password=asbench_readwrite_pw"
+        )
+        try:
+            tasks = (
+                compile_shift1_tasks(cfg, eng_read)
+                + compile_shift2b_hard_tasks(cfg, eng_read)
+                + build_write_oltp_tasks(cfg, eng_write)
+            )
+            self.assertEqual(len(tasks), 30)
+            banned_phrases = [
+                "without modifying",
+                "without mutating",
+                "check table comments",
+                "check table documentation",
+                "check internal ops",
+                "is_mix_shift",
+                "semantic layer",
+                "#finance",
+                "ops.slack_messages",
+                "context/",
+            ]
+            for task in tasks:
+                fr = task.metadata.get("forum_reference")
+                self.assertIsInstance(fr, dict, f"Missing forum_reference on {task.task_id}")
+                self.assertTrue(fr.get("title"), f"Empty forum title on {task.task_id}")
+                self.assertTrue(
+                    str(fr.get("url", "")).startswith("https://"),
+                    f"Invalid forum url on {task.task_id}: {fr}",
+                )
+                lower_prompt = task.prompt.lower()
+                for phrase in banned_phrases:
+                    self.assertNotIn(
+                        phrase,
+                        lower_prompt,
+                        f"Overspecified phrase {phrase!r} leaked into {task.task_id}",
+                    )
+                if task.task_id != "rw_dba_index_and_sla_optimization":
+                    self.assertNotIn(
+                        "payload_json",
+                        lower_prompt,
+                        f"Schema spoiler 'payload_json' leaked into {task.task_id}",
+                    )
+        finally:
+            eng_read.close()
+            eng_write.close()
 
 
 if __name__ == "__main__":

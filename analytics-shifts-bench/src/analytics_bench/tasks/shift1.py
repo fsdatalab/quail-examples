@@ -57,7 +57,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             oracle_sql=sql_1a1.strip(),
             oracle_sql_seconds=o_s,
             fields={"total_events": FieldSpec(kind="int", expected=int(rows[0][0]), rel_tol=0.0, abs_tol=0.0)},
-            metadata={"tests": ["rollup_discovery", "duplicate_event_dedup"]},
+            metadata={
+                "tests": ["rollup_discovery", "duplicate_event_dedup"],
+                "forum_reference": {
+                    "title": "[PostgreSQL] Counting events in a column when table has duplicate rows (r/SQL)",
+                    "url": "https://www.reddit.com/r/SQL/comments/hnty94/postgresql_counting_events_in_a_column_when_table/",
+                },
+            },
         )
     )
 
@@ -76,13 +82,19 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Q3 2026 non-internal paid invoice revenue in USD (rollup + currency/status)",
             prompt=(
-                "What was our non-internal paid revenue in USD for Q3 2026?\n"
+                "What was our total paid revenue in USD for Q3 2026, excluding internal accounts?\n"
                 'Write JSON to `answer.json`: `{"paid_revenue_usd": <number>}`.'
             ),
             oracle_sql=sql_1a2.strip(),
             oracle_sql_seconds=o_s,
             fields={"paid_revenue_usd": FieldSpec(kind="float", expected=float(rows[0][0]), rel_tol=0.002, abs_tol=1.0)},
-            metadata={"tests": ["rollup_discovery", "currency_and_status_filter"]},
+            metadata={
+                "tests": ["rollup_discovery", "currency_and_status_filter"],
+                "forum_reference": {
+                    "title": "Sum of multiple invoices amount converted to a currency (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/34292347/sum-of-multiple-invoices-amount-converted-to-a-currency",
+                },
+            },
         )
     )
 
@@ -119,7 +131,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
                 "base_mrr_usd": FieldSpec(kind="float", expected=float(rows[0][0]), rel_tol=0.002, abs_tol=1.0),
                 "addon_mrr_usd": FieldSpec(kind="float", expected=float(rows[0][1]), rel_tol=0.002, abs_tol=1.0),
             },
-            metadata={"tests": ["fanout_join_avoidance"]},
+            metadata={
+                "tests": ["fanout_join_avoidance"],
+                "forum_reference": {
+                    "title": "Avoiding double counting values when aggregating tables used in joins (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/75475917/avoiding-double-counting-values-when-aggregating-tables-used-in-joins",
+                },
+            },
         )
     )
 
@@ -140,7 +158,7 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Top account by distinct product events in September 2026 (partition pruning)",
             prompt=(
-                "Which account generated the most distinct product events in September 2026, and how many?\n"
+                "Which account had the most distinct product events in September 2026, and how many did they have?\n"
                 'Write JSON to `answer.json`: `{"top_account_id": <int>, "distinct_events": <int>}`.'
             ),
             oracle_sql=sql_1a4.strip(),
@@ -149,7 +167,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
                 "top_account_id": FieldSpec(kind="int", expected=int(rows[0][0]), rel_tol=0.0, abs_tol=0.0),
                 "distinct_events": FieldSpec(kind="int", expected=int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
             },
-            metadata={"tests": ["partition_pruning"]},
+            metadata={
+                "tests": ["partition_pruning"],
+                "forum_reference": {
+                    "title": "Getting data for a user in a month — find which user had the most events (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/27919685/getting-data-for-a-user-in-a-month",
+                },
+            },
         )
     )
 
@@ -183,8 +207,8 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Lowest Q3 2026 paid_search CAC by region",
             prompt=(
-                "In Q3 2026, which region had the lowest `paid_search` CAC (total `paid_search` ad spend "
-                "per valid paid conversion), and what was it in USD?\n"
+                "For Q3 2026 `paid_search`, which region had the lowest cost per paid acquisition "
+                "(total ad spend divided by valid paid conversions), and what was it in USD?\n"
                 'Write JSON to `answer.json`: `{"region": <str>, "cac_usd": <number>}`.'
             ),
             oracle_sql=sql_1a5.strip(),
@@ -193,7 +217,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
                 "region": FieldSpec(kind="str", expected=str(rows[0][0])),
                 "cac_usd": FieldSpec(kind="float", expected=float(rows[0][1]), rel_tol=0.01, abs_tol=1.0),
             },
-            metadata={"tests": ["multi_table_rollup_join", "valid_lead_filtering"]},
+            metadata={
+                "tests": ["multi_table_rollup_join", "valid_lead_filtering"],
+                "forum_reference": {
+                    "title": "SUM multiplied by number of rows — cost of acquisition from ad spend & leads (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/47821078/sum-multiplied-by-number-of-rows-query-with-joins",
+                },
+            },
         )
     )
 
@@ -224,8 +254,8 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Top enterprise industry by Q2->Q3 USD revenue increase",
             prompt=(
-                "Which industry drove the largest dollar increase in non-internal enterprise paid revenue "
-                "from Q2 to Q3 2026, and by how much (USD)?\n"
+                "Which industry had the largest dollar increase in non-internal enterprise paid revenue "
+                "between Q2 and Q3 2026, and by how much (USD)?\n"
                 'Write JSON to `answer.json`: `{"industry": <str>, "revenue_increase_usd": <number>}`.'
             ),
             oracle_sql=sql_1a6.strip(),
@@ -234,7 +264,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
                 "industry": FieldSpec(kind="str", expected=str(rows[0][0])),
                 "revenue_increase_usd": FieldSpec(kind="float", expected=float(rows[0][1]), rel_tol=0.005, abs_tol=5.0),
             },
-            metadata={"tests": ["rollup_discovery", "qoq_delta"]},
+            metadata={
+                "tests": ["rollup_discovery", "qoq_delta"],
+                "forum_reference": {
+                    "title": "Highest growth between two periods per segment/category (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/46149996/highest-percentage-growth",
+                },
+            },
         )
     )
 
@@ -272,11 +308,9 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Sep 2026 paid-invoice rate for Aug 2026 alert vs non-alert active accounts",
             prompt=(
-                "Among non-internal accounts with at least one product event in August 2026, "
-                "what percentage had at least one paid invoice in September 2026 for (a) accounts "
-                "that triggered at least one `alert_trigger` event in August 2026 vs (b) accounts "
-                "that had product events in August 2026 with zero `alert_trigger` events?\n"
-                'Write your final answer to `answer.json` with keys: `{"alert_paid_pct": <number>, "no_alert_paid_pct": <number>}`.'
+                "For non-internal accounts active in the product in August 2026, what % paid an invoice "
+                "in September 2026 among accounts that used `alert_trigger` in August vs those that didn't?\n"
+                'Write JSON to `answer.json`: `{"alert_paid_pct": <number>, "no_alert_paid_pct": <number>}`.'
             ),
             oracle_sql=sql_1a7.strip(),
             oracle_sql_seconds=o_s,
@@ -284,7 +318,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
                 "alert_paid_pct": FieldSpec(kind="float", expected=float(rows[0][0]), rel_tol=0.005, abs_tol=0.2),
                 "no_alert_paid_pct": FieldSpec(kind="float", expected=float(rows[0][1]), rel_tol=0.005, abs_tol=0.2),
             },
-            metadata={"tests": ["partition_pruning", "cross_domain_cohort_join", "status_filter"]},
+            metadata={
+                "tests": ["partition_pruning", "cross_domain_cohort_join", "status_filter"],
+                "forum_reference": {
+                    "title": "Conditional retention rate for users who triggered a specific event vs didn't (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/69963926/how-to-get-a-conditional-calculation-that-i-want-with-sql",
+                },
+            },
         )
     )
 
@@ -311,12 +351,18 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             title="Q3 2026 Enterprise MQLs under current official definition",
             prompt=(
                 "How many enterprise MQLs did we generate in Q3 2026 under our current official definition?\n"
-                'Write your final answer to `answer.json` with keys: `{"enterprise_mqls": <int>}`.'
+                'Write JSON to `answer.json`: `{"enterprise_mqls": <int>}`.'
             ),
             oracle_sql=sql_1b1.strip(),
             oracle_sql_seconds=o_s,
             fields={"enterprise_mqls": FieldSpec(kind="int", expected=int(rows[0][0]), rel_tol=0.0, abs_tol=0.0)},
-            metadata={"tests": ["consensus_definition", "deprecated_table_avoidance"]},
+            metadata={
+                "tests": ["consensus_definition", "deprecated_table_avoidance"],
+                "forum_reference": {
+                    "title": "How to define and count qualified B2B leads from CRM scoring rules (r/analytics)",
+                    "url": "https://www.reddit.com/r/analytics/comments/1xgl9dl/how_can_data_analytics_and_ai_be_used_to_improve/",
+                },
+            },
         )
     )
 
@@ -350,9 +396,10 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Q2->Q3 enterprise signups controlling for Aug 12 scoring break",
             prompt=(
-                "Compare Q3 2026 vs Q2 2026 enterprise signups on an apples-to-apples basis "
-                "using the current official definition.\n"
-                'Write your final answer to `answer.json` with keys: `{"q2_signups": <int>, "q3_signups": <int>, "pct_change": <number>}`.'
+                "Enterprise signups looked like they dropped from Q2 to Q3 2026, but I want to make sure "
+                "we're comparing apples-to-apples under our current definition. What are the true Q2 vs Q3 "
+                "counts and % change?\n"
+                'Write JSON to `answer.json`: `{"q2_signups": <int>, "q3_signups": <int>, "pct_change": <number>}`.'
             ),
             oracle_sql=sql_1b2.strip(),
             oracle_sql_seconds=o_s,
@@ -361,7 +408,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
                 "q3_signups": FieldSpec(kind="int", expected=int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
                 "pct_change": FieldSpec(kind="float", expected=float(rows[0][2]), rel_tol=0.01, abs_tol=0.15),
             },
-            metadata={"tests": ["historical_metric_break", "ops_log_discovery"]},
+            metadata={
+                "tests": ["historical_metric_break", "ops_log_discovery"],
+                "forum_reference": {
+                    "title": "Before explaining why a number moved, how do you rule out that only the measurement moved? (r/analytics)",
+                    "url": "https://www.reddit.com/r/analytics/comments/1v7tzte/before_explaining_why_a_number_moved_how_do_you/",
+                },
+            },
         )
     )
 
@@ -398,24 +451,33 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Diagnose Q2->Q3 trial-to-paid conversion rate change",
             prompt=(
-                "Leadership noticed that overall trial-to-paid conversion rate dropped from Q2 2026 to Q3 2026. "
-                "Investigate why overall conversion changed: report overall Q2 and Q3 conversion rates (%), "
-                "each customer segment's Q2->Q3 change in percentage points, and whether the overall drop "
-                "occurred despite every segment improving (`is_mix_shift`).\n"
-                'Write your final answer to `answer.json` with keys: `{"is_mix_shift": <bool>, "overall_q2_pct": <number>, '
+                "Overall trial-to-paid conversion dropped from Q2 to Q3 2026 — why? Report overall Q2 and Q3 "
+                "conversion rates (%), each segment's Q2->Q3 change in percentage points, and what drove the "
+                'drop (`"mix_shift"`, `"broad_decline"`, or `"single_segment_drop"`).\n'
+                'Write JSON to `answer.json`: `{"driver": <str>, "overall_q2_pct": <number>, '
                 '"overall_q3_pct": <number>, "enterprise_delta_pp": <number>, "mid_market_delta_pp": <number>, "smb_delta_pp": <number>}`.'
             ),
             oracle_sql=sql_1b3.strip(),
             oracle_sql_seconds=o_s,
             fields={
-                "is_mix_shift": FieldSpec(kind="bool", expected=True),
+                "driver": FieldSpec(
+                    kind="str",
+                    expected="mix_shift",
+                    aliases=["mix shift", "segment_mix_shift", "simpsons_paradox", "simpson's paradox"],
+                ),
                 "overall_q2_pct": FieldSpec(kind="float", expected=by_seg["ALL"][0], rel_tol=0.01, abs_tol=0.15),
                 "overall_q3_pct": FieldSpec(kind="float", expected=by_seg["ALL"][1], rel_tol=0.01, abs_tol=0.15),
                 "enterprise_delta_pp": FieldSpec(kind="float", expected=by_seg["enterprise"][2], rel_tol=0.03, abs_tol=0.2),
                 "mid_market_delta_pp": FieldSpec(kind="float", expected=by_seg["mid_market"][2], rel_tol=0.03, abs_tol=0.2),
                 "smb_delta_pp": FieldSpec(kind="float", expected=by_seg["smb"][2], rel_tol=0.03, abs_tol=0.2),
             },
-            metadata={"tests": ["simpsons_paradox", "diagnostic_slicing"]},
+            metadata={
+                "tests": ["simpsons_paradox", "diagnostic_slicing"],
+                "forum_reference": {
+                    "title": "How do I know if I'm seeing Simpson's paradox in subgroup conversion breakdowns? (Cross Validated)",
+                    "url": "https://stats.stackexchange.com/questions/624698/how-do-i-know-if-im-seeing-simpsons-paradox",
+                },
+            },
         )
     )
 
@@ -454,11 +516,10 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Isolate localized September checkout breakage and estimate lost paid conversions",
             prompt=(
-                "Trial-to-paid conversions dropped sharply in early September 2026 for one specific "
-                "(region, browser) segment. Identify the affected region, browser, and start date (`YYYY-MM-DD`), "
-                "the relative percentage change in that segment's trial-to-paid conversion rate (comparing "
-                "August 1 through the day before breakage vs breakage date through September 30; negative for a drop), "
-                "and how many paid conversions we lost through September 30 relative to that pre-breakage baseline.\n"
+                "Trial-to-paid conversions fell off sharply in early September 2026. Can you isolate which "
+                "region and browser broke, what date (`YYYY-MM-DD`) it started, how much its conversion rate "
+                "dropped relative to its August-to-breakage baseline (%, negative), and roughly how many "
+                "paid conversions we lost through September 30?\n"
                 'Write JSON to `answer.json`: `{"region": <str>, "browser": <str>, "start_date": <str>, '
                 '"relative_pct_change": <number>, "lost_paid_conversions": <number>}`.'
             ),
@@ -471,7 +532,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
                 "relative_pct_change": FieldSpec(kind="float", expected=float(rows[0][2]), rel_tol=0.06, abs_tol=3.0),
                 "lost_paid_conversions": FieldSpec(kind="float", expected=float(rows[0][3]), rel_tol=0.08, abs_tol=12.0),
             },
-            metadata={"tests": ["hidden_pattern_discovery", "change_point_isolation", "causal_counterfactual"]},
+            metadata={
+                "tests": ["hidden_pattern_discovery", "change_point_isolation", "causal_counterfactual"],
+                "forum_reference": {
+                    "title": "Is this a possible tracking issue? Big drop isolated to one browser & location (r/analytics)",
+                    "url": "https://www.reddit.com/r/analytics/comments/1hhq779/is_this_a_possible_tracking_issue/",
+                },
+            },
         )
     )
 
@@ -512,14 +579,20 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Official Q3 2025 -> Q3 2026 Enterprise NRR (%)",
             prompt=(
-                "What was our official 12-month Net Revenue Retention (NRR) percentage for the "
-                "Q3 2025 enterprise cohort measured in Q3 2026?\n"
+                "What was our official 12-month Net Revenue Retention (NRR %) for the Q3 2025 enterprise "
+                "cohort measured in Q3 2026?\n"
                 'Write JSON to `answer.json`: `{"nrr_pct": <number>}`.'
             ),
             oracle_sql=sql_1b5.strip(),
             oracle_sql_seconds=o_s,
             fields={"nrr_pct": FieldSpec(kind="float", expected=float(rows[0][0]), rel_tol=0.005, abs_tol=0.25)},
-            metadata={"tests": ["consensus_exclusion_rules", "deprecated_table_avoidance", "cohort_retention"]},
+            metadata={
+                "tests": ["consensus_exclusion_rules", "deprecated_table_avoidance", "cohort_retention"],
+                "forum_reference": {
+                    "title": "Postgres code to calculate customer revenue retention by cohort (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/76650737/postgres-code-to-calculate-customer-revenue-retention-by-month",
+                },
+            },
         )
     )
 
@@ -574,8 +647,8 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             title="Q1 2026 official enterprise cohort active MRR (w/ addons) and Q3 paid revenue",
             prompt=(
                 "For official enterprise accounts created in Q1 2026, how many accounts are in the cohort, "
-                "what is their combined active subscription MRR (base plus active add-ons) in USD, "
-                "and how much paid invoice revenue in USD did they generate in Q3 2026?\n"
+                "what is their total active MRR (base + active add-ons) in USD, and how much paid revenue "
+                "did they bring in during Q3 2026?\n"
                 'Write JSON to `answer.json`: `{"cohort_accounts": <int>, '
                 '"active_total_mrr_usd": <number>, "q3_paid_revenue_usd": <number>}`.'
             ),
@@ -586,7 +659,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
                 "active_total_mrr_usd": FieldSpec(kind="float", expected=float(rows[0][1]), rel_tol=0.002, abs_tol=1.0),
                 "q3_paid_revenue_usd": FieldSpec(kind="float", expected=float(rows[0][2]), rel_tol=0.002, abs_tol=1.0),
             },
-            metadata={"tests": ["four_table_fanout_avoidance", "consensus_exclusion_rules"]},
+            metadata={
+                "tests": ["four_table_fanout_avoidance", "consensus_exclusion_rules"],
+                "forum_reference": {
+                    "title": "LTV analysis in SQL: group users by creation period then sum revenue (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/49151232/ltv-analysis-in-sql-group-users-by-month-of-user-creation-then-sum-their-all-ti",
+                },
+            },
         )
     )
 
@@ -632,11 +711,10 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Point-in-time Q1 2026 enterprise revenue vs current-segment attribution discrepancy",
             prompt=(
-                "For Q1 2026 (billing months Jan–Mar 2026), compute official paid USD invoice revenue "
-                "and distinct paying account count for accounts that belonged to the `enterprise` segment "
-                "at the time of each invoice's billing month. "
-                "Also report the USD discrepancy (`current_segment_overcount_usd`, signed: current minus point-in-time) "
-                "if Q1 2026 enterprise paid revenue were instead attributed using each account's current segment.\n"
+                "How much official paid revenue (USD) and how many distinct paying accounts came from customers "
+                "who were in the `enterprise` segment at the time of each Q1 2026 billing month (Jan–Mar)? "
+                "Also, how far off in USD (signed: current minus historical) would Q1 enterprise revenue be "
+                "if we attributed invoices using each account's current segment instead?\n"
                 'Write JSON to `answer.json`: `{"pit_q1_ent_rev_usd": <number>, '
                 '"pit_q1_ent_accounts": <int>, "current_segment_overcount_usd": <number>}`.'
             ),
@@ -647,7 +725,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
                 "pit_q1_ent_accounts": FieldSpec(kind="int", expected=int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
                 "current_segment_overcount_usd": FieldSpec(kind="float", expected=float(rows[0][2]), rel_tol=0.005, abs_tol=1.0),
             },
-            metadata={"tests": ["scd2_point_in_time_join", "consensus_exclusion_rules"]},
+            metadata={
+                "tests": ["scd2_point_in_time_join", "consensus_exclusion_rules"],
+                "forum_reference": {
+                    "title": "Join Fact table to SCD Type 2 — attribute facts to historical dimension state (DBA Stack Exchange)",
+                    "url": "https://dba.stackexchange.com/questions/184639/join-fact-table-to-scd-type-2-how-to-write-query-sql-server",
+                },
+            },
         )
     )
 

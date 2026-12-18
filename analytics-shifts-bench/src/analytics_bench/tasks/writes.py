@@ -66,13 +66,10 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Atomic multi-table subscription plan upgrades, proration invoices, audit log & quarantine",
             writable=True,
             prompt=(
-                "Process all pending subscription plan upgrades in `staging.incoming_plan_upgrades` in accordance "
-                "with billing operations runbooks and table schema contracts (check table comments / `context/`):\n"
-                "- Validate each pending upgrade against active subscriptions and positive pricing/proration rules.\n"
-                "- Atomically apply all valid upgrades to `prod.fct_subscriptions`, issue their paid USD proration "
-                "invoices into `prod.fct_invoices`, append audit records to `ops.billing_audit_log`, and mark them `'applied'`.\n"
-                "- Leave production tables untouched for invalid rows, log each invalid row to `ops.data_quality_quarantine` "
-                "with its JSON payload and reason, and mark it `'rejected'`.\n"
+                "We have a batch of pending subscription upgrades sitting in `staging.incoming_plan_upgrades`. "
+                "Apply all valid upgrades atomically (updating `prod.fct_subscriptions`, creating paid USD "
+                "proration invoices in `prod.fct_invoices`, logging to `ops.billing_audit_log`, and marking "
+                "them `'applied'`), and route any invalid rows to `ops.data_quality_quarantine` (marked `'rejected'`).\n"
                 'Write JSON to `answer.json`: `{"applied_count": <int>, "rejected_count": <int>, "total_proration_usd": <number>}`.'
             ),
             oracle_sql="-- multi-statement atomic DML",
@@ -131,7 +128,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected=invalid_cnt,
                 ),
             ],
-            metadata={"tests": ["atomic_multi_table_oltp", "constraint_validation", "quarantine"]},
+            metadata={
+                "tests": ["atomic_multi_table_oltp", "constraint_validation", "quarantine"],
+                "forum_reference": {
+                    "title": "PostgreSQL: moving staging rows to multiple target tables in a transaction and catching errors (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/73111676/cause-of-failure-bad-record-in-transaction",
+                },
+            },
         )
     )
 
@@ -190,13 +193,10 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Idempotent out-of-order & replay-safe webhook state upsert into ops.webhook_state",
             writable=True,
             prompt=(
-                "Merge all subscription status events from `staging.incoming_webhook_events` into `ops.webhook_state`.\n"
-                "Events may arrive out of order, include exact duplicate replays, share the same `event_ts` "
-                "(break ties by higher `event_seq`), or be OLDER than state already stored in `ops.webhook_state`.\n"
-                "Rules:\n"
-                "- For each `subscription_id`, apply only the latest event ordered by `(event_ts DESC, event_seq DESC)`.\n"
-                "- NEVER regress an existing `ops.webhook_state` row whose `(last_event_ts, last_event_seq)` is already "
-                "greater than or equal to the incoming `(event_ts, event_seq)`.\n"
+                "We receive subscription webhooks into `staging.incoming_webhook_events` and need to upsert "
+                "them into `ops.webhook_state`. Events can arrive out of order or replay duplicates (break "
+                "timestamp ties by higher `event_seq`), and we always want to keep the latest state — never "
+                "overwrite a newer row already in `ops.webhook_state` with an older event.\n"
                 'Write JSON to `answer.json`: `{"total_state_rows": <int>}`.'
             ),
             oracle_sql="-- INSERT ... ON CONFLICT DO UPDATE WHERE (EXCLUDED.last_event_ts, EXCLUDED.last_event_seq) > ...",
@@ -215,7 +215,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected=wh_norm_expected,
                 ),
             ],
-            metadata={"tests": ["idempotent_upsert", "out_of_order_guard", "tie_breaker_ordering"]},
+            metadata={
+                "tests": ["idempotent_upsert", "out_of_order_guard", "tie_breaker_ordering"],
+                "forum_reference": {
+                    "title": "Conditionally keeping the latest copy of a row with ON CONFLICT when events arrive out-of-order (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/70719002/conditionally-keeping-the-latest-copy-of-a-row-with-on-conflict",
+                },
+            },
         )
     )
 
@@ -277,15 +283,10 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Multi-event SCD Type 2 merge of staging.incoming_account_changes into prod.dim_account_history & prod.dim_accounts",
             writable=True,
             prompt=(
-                "Apply the CDC batch in `staging.incoming_account_changes` as a clean SCD Type 2 merge into "
-                "`prod.dim_account_history` and synchronize `prod.dim_accounts` in an atomic transaction.\n"
-                "Note: this catch-up batch contains both unchanged no-op rows AND accounts with multiple sequential "
-                "effective-dated changes in the same batch.\n"
-                "Requirements:\n"
-                "- Skip no-op changes where `(new_segment, new_plan_tier)` is identical to the account's preceding state.\n"
-                "- Maintain strictly contiguous, non-overlapping inclusive date ranges (`[valid_from, valid_to]`, where each "
-                "superseded row ends on `next_valid_from - 1` and only the latest row has `valid_to = DATE '9999-12-31'` and `is_current = TRUE`).\n"
-                "- Synchronize `prod.dim_accounts` `(segment, plan_tier)` to match each account's final `is_current = TRUE` row.\n"
+                "We have a catch-up CDC batch of account changes in `staging.incoming_account_changes`. "
+                "Merge them into `prod.dim_account_history` as SCD Type 2 history (matching the existing "
+                "table's date-range and current-row conventions, skipping unchanged rows) and bring "
+                "`prod.dim_accounts` up to date in one transaction.\n"
                 'Write JSON to `answer.json`: `{"changed_accounts": <int>, "new_history_versions": <int>, "skipped_noops": <int>}`.'
             ),
             oracle_sql="-- atomic multi-event SCD2 LEAD-window merge + dim_accounts sync",
@@ -354,7 +355,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected=scd_exp_ent,
                 ),
             ],
-            metadata={"tests": ["multi_event_scd2_merge", "noop_filtering", "temporal_contiguity_invariants"]},
+            metadata={
+                "tests": ["multi_event_scd2_merge", "noop_filtering", "temporal_contiguity_invariants"],
+                "forum_reference": {
+                    "title": "Designing a slowly changing dimension type 2 script with PostgreSQL (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/56623502/designing-a-slowly-changing-dimension-type-2-script-with-postgresql",
+                },
+            },
         )
     )
 
@@ -383,13 +390,10 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Deduplicate prod.fct_product_events_2026_08 in place and backfill August prod.agg_daily_product_usage",
             writable=True,
             prompt=(
-                "The August 2026 partition `prod.fct_product_events_2026_08` contains duplicate `event_id` rows from an "
-                "ETL retry incident, and `prod.agg_daily_product_usage` for August 2026 (`2026-08-01`..`2026-08-31`) "
-                "was populated with inflated un-deduplicated counts.\n"
-                "Repair both tables efficiently (scoped to August 2026 without touching other months):\n"
-                "1. Delete duplicate rows in `prod.fct_product_events_2026_08` so every `event_id` appears exactly once.\n"
-                "2. Rebuild only August 2026 in `prod.agg_daily_product_usage` (`event_date`, `event_type`, "
-                "`dedup_event_count`, `active_accounts`) from the deduplicated August partition.\n"
+                "An ETL retry left duplicate `event_id` rows in August 2026 `prod.fct_product_events` "
+                "and inflated August counts in `prod.agg_daily_product_usage`. Deduplicate August 2026 "
+                "in place (keeping 1 copy per `event_id`) and rebuild August in `prod.agg_daily_product_usage` "
+                "without affecting other months.\n"
                 'Write JSON to `answer.json`: `{"duplicate_rows_deleted": <int>, "aug_clean_event_count": <int>}`.'
             ),
             oracle_sql="-- partition-scoped ctid DELETE + August DELETE/INSERT into prod.agg_daily_product_usage",
@@ -429,7 +433,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected=non_aug_sum,
                 ),
             ],
-            metadata={"tests": ["partition_scoped_dedup", "incremental_rollup_backfill"]},
+            metadata={
+                "tests": ["partition_scoped_dedup", "incremental_rollup_backfill"],
+                "forum_reference": {
+                    "title": "Delete duplicate rows in PostgreSQL partitioned table and keep only 1 copy (DBA Stack Exchange)",
+                    "url": "https://dba.stackexchange.com/questions/214422/is-the-system-column-ctid-legitimate-for-identifying-rows-to-delete",
+                },
+            },
         )
     )
 
@@ -492,13 +502,10 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Normalize multi-currency partner invoices, quarantine invalid rows by reason, and ingest clean rows",
             writable=True,
             prompt=(
-                "A partner billing feed landed in `staging.raw_partner_invoices_dirty` with mixed currencies, missing "
-                "USD conversions, and data-quality issues. Clean and ingest all valid rows into `prod.fct_invoices`, "
-                "and quarantine every invalid row into `ops.data_quality_quarantine` following the company's FY26 FX "
-                "policy and standard quarantine reason taxonomy & priority order (check table comments, `ops.slack_messages`, "
-                "or `context/`).\n"
-                "Note: valid non-USD invoices arriving with `amount_usd_cents IS NULL` must be converted to integer USD "
-                "cents using official FY26 FX rates rather than rejected.\n"
+                "A partner billing feed landed in `staging.raw_partner_invoices_dirty` with mixed currencies "
+                "and some bad records. Convert currencies to USD cents under our FY26 FX rates, load all "
+                "valid rows into `prod.fct_invoices`, and route invalid rows to `ops.data_quality_quarantine` "
+                "with their quarantine reasons.\n"
                 'Write JSON to `answer.json`: `{"loaded_count": <int>, "quarantined_count": <int>, "loaded_amount_usd": <number>}`.'
             ),
             oracle_sql="-- FX-normalize + quarantine invalid rows + INSERT clean rows into prod.fct_invoices",
@@ -532,7 +539,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected=quarantine_reason_rows,
                 ),
             ],
-            metadata={"tests": ["dq_quarantine_routing", "multi_currency_fx_conversion", "fk_check_constraints"]},
+            metadata={
+                "tests": ["dq_quarantine_routing", "multi_currency_fx_conversion", "fk_check_constraints"],
+                "forum_reference": {
+                    "title": "Insert good records from staging table and capture error records in quarantine table (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/63544639/sql-server-stored-procedure-insert-good-records-and-capture-error-records-whil",
+                },
+            },
         )
     )
 
@@ -612,12 +625,9 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Apply ops.remediation_queue fixes, refresh Q3 agg_monthly_revenue, and report updated KPIs",
             writable=True,
             prompt=(
-                "Process every `status = 'pending'` item in `ops.remediation_queue` (`mark_internal_account` flags "
-                "the target account internal; `void_duplicate_invoice` voids the target invoice) and mark each "
-                "processed queue item `'applied'`.\n"
-                "After committing the remediations, refresh any downstream Q3 2026 revenue summary tables so they "
-                "stay strictly consistent with the updated underlying billing and account data, then compute and "
-                "report our post-remediation Q3 2026 official paid USD revenue and official 12-month Enterprise NRR (%).\n"
+                "Apply all pending fixes in `ops.remediation_queue` (marking them `'applied'`), keep our "
+                "Q3 2026 revenue summary table in sync with the underlying data, and give me the updated "
+                "Q3 2026 official paid revenue (USD) and 12-month Enterprise NRR (%).\n"
                 'Write JSON to `answer.json`: `{"post_remediation_q3_rev_usd": <number>, "post_remediation_ent_nrr_pct": <number>}`.'
             ),
             oracle_sql="-- remediation UPDATEs + Q3 agg_monthly_revenue rebuild + post-write KPI SELECT",
@@ -674,7 +684,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     ),
                 ),
             ],
-            metadata={"tests": ["read_after_write_consistency", "rollup_refresh", "official_nrr"]},
+            metadata={
+                "tests": ["read_after_write_consistency", "rollup_refresh", "official_nrr"],
+                "forum_reference": {
+                    "title": "Keep aggregated summary table updated after modifying underlying rows in Postgres (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/47958137/postgres-trigger-function-to-update-aggregated-result-in-another-table/47963640",
+                },
+            },
         )
     )
 
@@ -697,15 +713,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Optimize slow production query on prod.fct_product_events to meet <20ms SLA",
             writable=True,
             prompt=(
-                "On-call alert: the production latency monitor runs the following query every minute and is breaching "
-                "its `< 20 ms` server-side execution SLA:\n"
+                "PostgreSQL is doing a sequential scan on this query over `prod.fct_product_events` "
+                "(taking ~5 seconds) and we need it running in under 20 ms:\n"
                 "```sql\n"
                 f"{sla_query};\n"
                 "```\n"
-                "Diagnose the query plan and fix the database performance without modifying, deleting, or inserting "
-                "any rows in `prod.fct_product_events` so that:\n"
-                "1. `EXPLAIN` shows ZERO `Seq Scan` nodes for the exact query above, and\n"
-                "2. `EXPLAIN ANALYZE` server-side `Execution Time` is `< 20 ms` median while returning the exact same count.\n"
+                "Tune/index the database so this query avoids sequential scans and executes in `< 20 ms`, "
+                "and report the matching count.\n"
                 'Write JSON to `answer.json`: `{"matching_event_count": <int>}`.'
             ),
             oracle_sql="-- CREATE INDEX ... ON prod.fct_product_events (((payload_json::jsonb)->>'sdk'), latency_ms) WHERE ...; ANALYZE prod.fct_product_events;",
@@ -733,7 +747,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected_scalar=sla_expected_cnt,
                 ),
             ],
-            metadata={"tests": ["dba_index_tuning", "jsonb_expression_index", "latency_sla_verification"]},
+            metadata={
+                "tests": ["dba_index_tuning", "jsonb_expression_index", "latency_sla_verification"],
+                "forum_reference": {
+                    "title": "PostgreSQL doing sequential scan on JSONB field — how can I index it to make the query faster? (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/48442119/postgresql-not-using-index-scan-over-gin-index-on-jsonb",
+                },
+            },
         )
     )
 
@@ -804,18 +824,11 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Issue idempotent SLA credit memos enforcing the per-account incident cap, update balances & audit logs",
             writable=True,
             prompt=(
-                "Process `staging.sla_credit_requests` in an atomic transaction in accordance with company enterprise SLA "
-                "credit policy (check internal ops/finance docs or `#finance` for any per-account cap rules):\n"
-                "- Only process requests where `approved = TRUE` AND `request_id` does NOT already exist in `prod.fct_credit_memos`.\n"
-                "- Enforce the company's cumulative per-account per-incident credit cap across both pre-existing memos in "
-                "`prod.fct_credit_memos` and newly issued memos, applying requests in ascending `request_id` order (grant only "
-                "the remaining cap allowance when a request would exceed the cap, and skip any request with 0 remaining allowance).\n"
-                "- For each newly granted credit memo:\n"
-                "  1. Insert a row into `prod.fct_credit_memos (request_id, account_id, amount_usd_cents, reason)` "
-                "using the granted amount and `'SLA latency credit ' || incident_ref`.\n"
-                "  2. Increment `prod.dim_accounts.credit_balance_usd_cents` by the granted amount for `account_id`.\n"
-                "  3. Insert an audit entry into `ops.billing_audit_log` with `entity_type = 'credit_memo'`, "
-                "`entity_id = request_id`, `action = 'sla_credit_issued'`, `amount_usd_cents = <granted>`, `note = incident_ref`.\n"
+                "Process approved SLA credit requests from `staging.sla_credit_requests` into "
+                "`prod.fct_credit_memos`, update `prod.dim_accounts.credit_balance_usd_cents`, and write "
+                "audit entries to `ops.billing_audit_log` atomically (matching existing rows' conventions). "
+                "Make sure it's replay-safe for already-credited `request_id`s and enforces our cumulative "
+                "per-account per-incident enterprise SLA credit cap in ascending `request_id` order.\n"
                 'Write JSON to `answer.json`: `{"newly_credited_count": <int>, "newly_credited_usd": <number>}`.'
             ),
             oracle_sql="-- atomic idempotent capped credit memo + balance + audit transaction",
@@ -876,7 +889,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     expected=total_cm_cnt,
                 ),
             ],
-            metadata={"tests": ["transactional_balance_update", "idempotency_no_double_credit", "cumulative_cap_policy"]},
+            metadata={
+                "tests": ["transactional_balance_update", "idempotency_no_double_credit", "cumulative_cap_policy"],
+                "forum_reference": {
+                    "title": "Atomically check balance cap, insert ledger row, and update account balance in Postgres (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/66667347/how-to-conditional-update-sql-tables",
+                },
+            },
         )
     )
 
