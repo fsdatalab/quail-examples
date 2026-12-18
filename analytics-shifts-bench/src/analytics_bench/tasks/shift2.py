@@ -243,11 +243,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
         WITH may_leads AS (
             SELECT l.lead_id, l.account_id, l.created_at
             FROM prod.fct_leads l
-            JOIN prod.dim_accounts a ON a.account_id = l.account_id
             WHERE l.segment = 'enterprise'
               AND l.is_test_account = FALSE
               AND l.status != 'spam'
-              AND a.is_internal = FALSE
               AND l.created_date BETWEEN DATE '2026-05-01' AND DATE '2026-05-31'
         )
         SELECT
@@ -384,19 +382,22 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
     sql_2b6 = f"""
         WITH lost_q3 AS (
             SELECT DISTINCT
-                account_id,
+                ct.account_id,
                 CASE
-                    WHEN transcript ~* '(saml|okta|scim|audit log|audit trail|soc2)' THEN 'SSO & Audit Log Compliance'
-                    WHEN transcript ~* '(overage|flat-rate|flat-fee|consumption|budget|surcharge|metering)' THEN 'Pricing Predictability'
-                    WHEN transcript ~* '(sap |iceberg|exadata|clickhouse|snowflake|hana|connector)' THEN 'Warehouse Connector Gap'
-                    WHEN transcript ~* '(bandwidth|headcount|hiring freeze|staff|sprint capacity|reassigned|spare cycles)' THEN 'Migration Bandwidth'
-                    WHEN transcript ~* '(incumbent|early-termination|dual-run|exclusivity|entrenched)' THEN 'Competitor Incumbent Lock-in'
+                    WHEN ct.transcript ~* '(saml|okta|scim|audit log|audit trail|soc2)' THEN 'SSO & Audit Log Compliance'
+                    WHEN ct.transcript ~* '(overage|flat-rate|flat-fee|consumption|budget|surcharge|metering)' THEN 'Pricing Predictability'
+                    WHEN ct.transcript ~* '(sap |iceberg|exadata|clickhouse|snowflake|hana|connector)' THEN 'Warehouse Connector Gap'
+                    WHEN ct.transcript ~* '(bandwidth|headcount|hiring freeze|staff|sprint capacity|reassigned|spare cycles)' THEN 'Migration Bandwidth'
+                    WHEN ct.transcript ~* '(incumbent|early-termination|dual-run|exclusivity|entrenched)' THEN 'Competitor Incumbent Lock-in'
                     ELSE 'Other'
                 END AS objection
-            FROM gtm.call_transcripts
-            WHERE segment = 'enterprise'
-              AND deal_outcome = 'closed_lost'
-              AND call_date BETWEEN DATE '2026-07-01' AND DATE '2026-09-30'
+            FROM gtm.call_transcripts ct
+            JOIN prod.dim_accounts a ON a.account_id = ct.account_id
+            WHERE ct.segment = 'enterprise'
+              AND ct.deal_outcome = 'closed_lost'
+              AND ct.call_date BETWEEN DATE '2026-07-01' AND DATE '2026-09-30'
+              AND a.is_internal = FALSE
+              AND a.plan_tier != 'free_sandbox'
         ),
         active_addons AS (
             SELECT subscription_id, SUM(addon_mrr_usd) AS addon_mrr

@@ -100,7 +100,7 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
         )
     )
 
-    # 1A-3: Fan-out join trap (subscriptions x addons)
+    # 1A-3: Fan-out join trap (subscriptions x addons, excluding internal/sandbox accounts per company reporting policy)
     sql_1a3 = """
         WITH active_addons AS (
             SELECT subscription_id, SUM(addon_mrr_usd) AS addon_mrr
@@ -112,8 +112,11 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             ROUND(SUM(s.mrr_usd), 2) AS base_mrr_usd,
             ROUND(SUM(a.addon_mrr), 2) AS addon_mrr_usd
         FROM prod.fct_subscriptions s
+        JOIN prod.dim_accounts acc ON acc.account_id = s.account_id
         JOIN active_addons a ON a.subscription_id = s.subscription_id
         WHERE s.status = 'active'
+          AND acc.is_internal = FALSE
+          AND acc.plan_tier != 'free_sandbox'
     """
     rows, o_s = _run_oracle(engine, sql_1a3)
     tasks.append(

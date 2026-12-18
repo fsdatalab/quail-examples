@@ -245,6 +245,30 @@ class TestWritableCloneAndPostconditions(unittest.TestCase):
             )
             grade = grade_postconditions(task, {"ok_count": 1}, engine)
             self.assertTrue(grade.passed, grade.field_results)
+
+            # Verify scalar_eq safely returns False (no TypeError) when SQL returns NULL
+            null_task = TaskSpec(
+                task_id="ut_rw_null",
+                track="shift_writes_oltp",
+                shift=3,
+                title="unit test rw null scalar",
+                prompt="test",
+                oracle_sql="SELECT 1",
+                oracle_sql_seconds=0.01,
+                writable=True,
+                fields={},
+                postconditions=[
+                    PostconditionSpec(
+                        name="null_sum",
+                        kind="scalar_eq",
+                        sql="SELECT NULL::numeric",
+                        expected=100.0,
+                    ),
+                ],
+            )
+            null_grade = grade_postconditions(null_task, None, engine)
+            self.assertFalse(null_grade.passed)
+            self.assertFalse(null_grade.field_results["db:null_sum"]["ok"])
         finally:
             ws.cleanup()
             proxy.stop()

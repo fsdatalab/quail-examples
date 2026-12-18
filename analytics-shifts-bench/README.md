@@ -94,7 +94,13 @@ python3 -m analytics_bench.cli run-traces \
   --out results/shift2c_runs.jsonl
 ```
 
-## Validation Results (v7 — Unified 30-Task Suite, Full 15M-Row Stock PostgreSQL 16 + XFS Reflink Block-Level CoW, Seed 42)
+## Validation Results (v8 — Forum-Grounded Un-Hinted 30-Task Suite, Full 15M-Row Stock PostgreSQL 16 + XFS Reflink Block-Level CoW, Seed 42)
+
+All 30 tasks are grounded directly in real Stack Overflow, DBA Stack Exchange, and Cross Validated
+questions (stored with verbatim OP excerpts in `results/task_sources.json` and `asbench list-tasks --json`),
+with **zero anti-cheat clauses**, **zero implementation checklists**, **zero parenthetical exclusion
+spoilers**, and **zero schema-qualified table names** in non-DBA prompts (agents must discover schemas,
+business definitions, and runbook conventions from the warehouse catalog or `./context/`).
 
 Validated across `gemini-3.1-flash-lite` < `gemini-4-hydrogen` < `gemini-4-neon` on **all 30 core
 tasks** (22 Read + 8 Write/OLTP) in both `context=none` and `context=full` (**180 unified rollouts**,
@@ -107,59 +113,57 @@ copy-up on `O_RDWR` `EXPLAIN`**).
 
 | Model | Context | Pass Rate | Sum of SQL (All 30) | Pass @ 250 / 500 / 1000 ms | Session SQL (Mean, passed) | Session SQL (Med, passed) | Sum Sq ($\sum d_i^2$, passed) | Queries / Sess | Turns / Sess |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `gemini-3.1-flash-lite` | `none` | 10/30 (33.3%) | 71.36 s | 10.0% / 16.7% / 20.0% | 4,139.3 ms | 402.9 ms | 22.6718 s² | 12.9 | 19.5 |
-| `gemini-4-hydrogen` | `none` | 28/30 (93.3%) | 31.26 s | 26.7% / 40.0% / 63.3% | 990.2 ms | 612.8 ms | 2.1915 s² | 24.8 | 12.4 |
-| **`gemini-4-neon`** | **`none`** | **30/30 (100.0%)** | **22.54 s** | **20.0% / 56.7% / 66.7%** | **751.2 ms** | **362.6 ms** | **0.4854 s²** | **23.1** | **11.0** |
-| `gemini-3.1-flash-lite` | `full` | 12/30 (40.0%) | 45.36 s | 20.0% / 26.7% / 33.3% | 665.2 ms | 254.4 ms | 0.3438 s² | 11.2 | 18.6 |
-| `gemini-4-hydrogen` | `full` | 29/30 (96.7%) | 71.26 s *(26.36 s excl. 1 join blowup)* | 43.3% / 53.3% / 66.7% | 2,441.9 ms | 440.4 ms | 41.2469 s² | 15.9 | 10.6 |
-| **`gemini-4-neon`** | **`full`** | **30/30 (100.0%)** | **12.87 s** | **50.0% / 80.0% / 90.0%** | **428.9 ms** | **247.1 ms** | **1.6953 s²** | **14.9** | **9.4** |
+| `gemini-3.1-flash-lite` | `none` | 7/30 (23.3%) | 52.32 s | 6.7% / 10.0% / 13.3% | 3,916.5 ms | 501.2 ms | 38.6673 s² | 11.4 | 17.0 |
+| `gemini-4-hydrogen` | `none` | 21/30 (70.0%) | 64.67 s | 16.7% / 23.3% / 40.0% | 2,188.6 ms | 796.5 ms | 35.8695 s² | 29.0 | 14.2 |
+| **`gemini-4-neon`** | **`none`** | **28/30 (93.3%)** | **96.67 s** | **20.0% / 33.3% / 50.0%** | **3,407.3 ms** | **914.7 ms** | **68.7731 s²** | **28.6** | **13.1** |
+| `gemini-3.1-flash-lite` | `full` | 8/30 (26.7%) | 77.50 s | 3.3% / 10.0% / 16.7% | 7,679.2 ms | 595.1 ms | 138.1668 s² | 12.9 | 18.1 |
+| `gemini-4-hydrogen` | `full` | 29/30 (96.7%) | 33.23 s | 30.0% / 43.3% / 63.3% | 1,110.0 ms | 577.7 ms | 19.9233 s² | 19.9 | 11.9 |
+| **`gemini-4-neon`** | **`full`** | **30/30 (100.0%)** | **26.57 s** | **36.7% / 56.7% / 80.0%** | **885.6 ms** | **365.1 ms** | **8.4323 s²** | **17.3** | **11.3** |
 
-- **Context-as-Index Effect (`none` -> `full`):** With block-level XFS reflinks removing OverlayFS
-  copy-up noise, **every model gets faster and more accurate with context**: `gemini-4-neon` cuts
-  total 30-task SQL sum by **42.9%** (`22.54 s -> 12.87 s`) and jumps to **80.0% Pass@500ms / 90.0%
-  Pass@1s**; `gemini-3.1-flash-lite` cuts total SQL sum by **36.4%** (`71.36 s -> 45.36 s`) and rises
-  from 33.3% -> **40.0%** pass rate; `gemini-4-hydrogen` rises from 28/30 -> **29/30** and cuts
-  non-outlier SQL sum from `29.83 s -> 26.36 s` (faster on 25/30 tasks; single 44.9 s join blowup on
-  `2b_14d_lead_activation_join` accounts for the raw sum spike).
-- **Model Separation (`gemini-4-neon` vs `gemini-4-hydrogen`):** Neon hits **30/30 (100%)** in both
-  modes, uses **5.54× less total SQL** (`12.87 s` vs `71.26 s`, and **2.05× less** even excluding
-  Hydrogen's join blowup), achieves **+26.7 pp higher Pass@500ms** (`80.0%` vs `53.3%`) and
-  **+23.3 pp higher Pass@1s** (`90.0%` vs `66.7%`), and **1.78× faster median Session SQL**
-  (`247.1 ms` vs `440.4 ms`).
+- **Context-as-Index & Consensus Lift (`none` -> `full`):** Stripping prompt overspecification and
+  table names makes the context layer dramatically more impactful:
+  - `gemini-4-hydrogen` jumps **+26.7 pp** in accuracy (`70.0% -> 96.7%`), cuts total 30-task SQL
+    nearly in half (**1.95×**, `64.67 s -> 33.23 s`), and improves Pass@1s by **+23.3 pp** (`40.0% -> 63.3%`).
+  - `gemini-4-neon` reaches **30/30 (100.0%)**, cuts total 30-task SQL by **3.64×** (`96.67 s -> 26.57 s`),
+    cuts median Session SQL by **2.51×** (`914.7 ms -> 365.1 ms`), cuts Sum Sq Latency by **8.16×**
+    (`68.77 s² -> 8.43 s²`), and jumps **+30.0 pp** on Pass@1s (`50.0% -> 80.0%`).
+- **Model Separation (`flash-lite` < `hydrogen` < `neon`):** Clean, monotonic ordering in both
+  `context=none` (`23.3% < 70.0% < 93.3%`) and `context=full` (`26.7% < 96.7% < 100.0%`, with
+  Pass@1s `16.7% < 63.3% < 80.0%` and Sum Sq Latency `138.17 s² > 19.92 s² > 8.43 s²`).
 
 ### Per-Track Breakdown (`context=full` — All 4 Tracks Monotonically Favor Neon)
 
 | Track | Model | Pass Rate | Sum of SQL | Pass @ 250 / 500 / 1000 ms | Session SQL (Mean) | Session SQL (Med) | Queries / Sess |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `shift1a_index` (7 RO) | `gemini-3.1-flash-lite` | 5/7 (71.4%) | 4.17 s | 28.6% / 57.1% / 57.1% | 638.7 ms | 332.1 ms | 13.0 |
-| `shift1a_index` (7 RO) | `gemini-4-hydrogen` | 6/7 (85.7%) | 1.67 s | 57.1% / 71.4% / 85.7% | 204.5 ms | 87.0 ms | 5.7 |
-| `shift1a_index` (7 RO) | **`gemini-4-neon`** | **7/7 (100.0%)** | **1.07 s** | **71.4% / 100.0% / 100.0%** | **153.4 ms** | **115.6 ms** | 8.4 |
-| `shift1b_consensus` (7 RO) | `gemini-3.1-flash-lite` | 2/7 (28.6%) | 2.27 s | 28.6% / 28.6% / 28.6% | 73.0 ms | 73.0 ms | 7.0 |
-| `shift1b_consensus` (7 RO) | `gemini-4-hydrogen` | 7/7 (100.0%) | 2.99 s | 71.4% / 71.4% / 71.4% | 426.9 ms | 105.9 ms | 15.0 |
-| `shift1b_consensus` (7 RO) | **`gemini-4-neon`** | **7/7 (100.0%)** | **1.94 s** | **71.4% / 85.7% / 100.0%** | **277.5 ms** | **160.2 ms** | **11.4** |
-| `shift2b_hard` (8 RO) | `gemini-3.1-flash-lite` | 2/8 (25.0%) | 24.22 s | 0.0% / 0.0% / 25.0% | 518.1 ms | 518.1 ms | 7.5 |
-| `shift2b_hard` (8 RO) | `gemini-4-hydrogen` | 8/8 (100.0%) | 58.35 s | 12.5% / 25.0% / 50.0% | 7,293.5 ms | 1,106.9 ms | 19.1 |
-| `shift2b_hard` (8 RO) | **`gemini-4-neon`** | **8/8 (100.0%)** | **3.83 s** | **25.0% / 75.0% / 87.5%** | **478.4 ms** | **348.3 ms** | **14.1** |
-| `shift_writes_oltp` (8 RW) | `gemini-3.1-flash-lite` | 3/8 (37.5%) | 14.70 s | 25.0% / 25.0% / 25.0% | 1,202.4 ms | 176.7 ms | 13.7 |
-| `shift_writes_oltp` (8 RW) | `gemini-4-hydrogen` | 8/8 (100.0%) | 8.25 s | 37.5% / 50.0% / 62.5% | 1,031.6 ms | 486.6 ms | 20.9 |
-| `shift_writes_oltp` (8 RW) | **`gemini-4-neon`** | **8/8 (100.0%)** | **6.02 s** | **37.5% / 62.5% / 75.0%** | **753.0 ms** | **333.9 ms** | 24.4 |
+| `shift1a_index` (7 RO) | `gemini-3.1-flash-lite` | 2/7 (28.6%) | 5.16 s | 0.0% / 14.3% / 14.3% | 1,460.1 ms | 1,460.1 ms | 10.0 |
+| `shift1a_index` (7 RO) | `gemini-4-hydrogen` | 6/7 (85.7%) | 6.06 s | 57.1% / 57.1% / 71.4% | 836.6 ms | 149.7 ms | 10.5 |
+| `shift1a_index` (7 RO) | **`gemini-4-neon`** | **7/7 (100.0%)** | **3.41 s** | **57.1% / 71.4% / 85.7%** | **486.5 ms** | **223.8 ms** | 12.1 |
+| `shift1b_consensus` (7 RO) | `gemini-3.1-flash-lite` | 2/7 (28.6%) | 2.42 s | 14.3% / 28.6% / 28.6% | 229.5 ms | 229.5 ms | 13.5 |
+| `shift1b_consensus` (7 RO) | `gemini-4-hydrogen` | 7/7 (100.0%) | 3.55 s | 42.9% / 57.1% / 71.4% | 506.8 ms | 289.4 ms | 14.7 |
+| `shift1b_consensus` (7 RO) | **`gemini-4-neon`** | **7/7 (100.0%)** | **2.43 s** | **42.9% / 71.4% / 100.0%** | **346.5 ms** | **259.3 ms** | **11.9** |
+| `shift2b_hard` (8 RO) | `gemini-3.1-flash-lite` | 1/8 (12.5%) | 11.87 s | 0.0% / 0.0% / 12.5% | 581.7 ms | 581.7 ms | 6.0 |
+| `shift2b_hard` (8 RO) | `gemini-4-hydrogen` | 8/8 (100.0%) | 10.22 s | 0.0% / 0.0% / 37.5% | 1,276.9 ms | 1,109.6 ms | 26.8 |
+| `shift2b_hard` (8 RO) | **`gemini-4-neon`** | **8/8 (100.0%)** | **7.34 s** | **12.5% / 12.5% / 62.5%** | **917.9 ms** | **742.4 ms** | **18.0** |
+| `shift_writes_oltp` (8 RW) | `gemini-3.1-flash-lite` | 3/8 (37.5%) | 58.05 s | 0.0% / 0.0% / 12.5% | 19,157.6 ms | 5,065.1 ms | 16.7 |
+| `shift_writes_oltp` (8 RW) | `gemini-4-hydrogen` | 8/8 (100.0%) | 13.41 s | 25.0% / 62.5% / 75.0% | 1,676.0 ms | 338.9 ms | 24.5 |
+| `shift_writes_oltp` (8 RW) | **`gemini-4-neon`** | **8/8 (100.0%)** | **13.39 s** | **37.5% / 75.0% / 75.0%** | **1,674.1 ms** | **343.9 ms** | 26.0 |
 
 ### Track 3 — Write / OLTP on FULL 15M-Row XFS Reflink CoW Branches (`shift_writes_oltp`, 8 tasks, 48 rollouts)
 
 | Model | Context | Pass Rate | Sum of SQL (All 8) | Pass @ 250 / 500 / 1000 ms | Session SQL (Mean) | Session SQL (Med) | Sum Sq ($\sum d_i^2$) | Queries / Sess | Turns / Sess |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `gemini-3.1-flash-lite` | `none` | 3/8 (37.5%) | 31.60 s | 12.5% / 12.5% / 12.5% | 10,108.5 ms | 3,527.8 ms | 68.7119 s² | 17.3 | 20.6 |
-| `gemini-4-hydrogen` | `none` | 7/8 (87.5%) | 9.70 s | 50.0% / 62.5% / 62.5% | 1,019.1 ms | 217.0 ms | 6.8122 s² | 21.7 | 12.4 |
-| **`gemini-4-neon`** | **`none`** | **8/8 (100.0%)** | **8.05 s** | **50.0% / 62.5% / 62.5%** | **1,006.5 ms** | **257.4 ms** | **1.3611 s²** | 24.4 | **10.0** |
-| `gemini-3.1-flash-lite` | `full` | 3/8 (37.5%) | 14.70 s | 25.0% / 25.0% / 25.0% | 1,202.4 ms | 176.7 ms | 0.9892 s² | 13.7 | 18.1 |
-| `gemini-4-hydrogen` | `full` | 8/8 (100.0%) | 8.25 s | 37.5% / 50.0% / 62.5% | 1,031.6 ms | 486.6 ms | 4.7603 s² | 20.9 | 11.5 |
-| **`gemini-4-neon`** | **`full`** | **8/8 (100.0%)** | **6.02 s** | **37.5% / 62.5% / 75.0%** | **753.0 ms** | **333.9 ms** | 6.1880 s² | 24.4 | **10.6** |
+| `gemini-3.1-flash-lite` | `none` | 3/8 (37.5%) | 27.13 s | 12.5% / 12.5% / 12.5% | 8,434.2 ms | 8,856.3 ms | 90.0845 s² | 15.0 | 20.8 |
+| `gemini-4-hydrogen` | `none` | 6/8 (75.0%) | 22.22 s | 37.5% / 37.5% / 37.5% | 3,448.7 ms | 764.4 ms | 120.8883 s² | 33.8 | 13.9 |
+| **`gemini-4-neon`** | **`none`** | **8/8 (100.0%)** | **20.57 s** | **37.5% / 37.5% / 50.0%** | **2,571.6 ms** | **1,009.1 ms** | **66.3728 s²** | **30.4** | **12.8** |
+| `gemini-3.1-flash-lite` | `full` | 3/8 (37.5%) | 58.05 s | 0.0% / 0.0% / 12.5% | 19,157.6 ms | 5,065.1 ms | 368.0068 s² | 16.7 | 20.9 |
+| `gemini-4-hydrogen` | `full` | 8/8 (100.0%) | 13.41 s | 25.0% / 62.5% / 75.0% | 1,676.0 ms | 338.9 ms | 71.1787 s² | 24.5 | 12.8 |
+| **`gemini-4-neon`** | **`full`** | **8/8 (100.0%)** | **13.39 s** | **37.5% / 75.0% / 75.0%** | **1,674.1 ms** | **343.9 ms** | **31.2190 s²** | **26.0** | **12.1** |
 
-*Block-level CoW realism highlight:* Eliminating OverlayFS file-level copy-up cut DBA index-task
-session SQL from `14.8 s -> 3.25 s` (Hydrogen) and `6.71 s -> 2.71 s` (Neon) on the full 10.9M-row
-`prod.fct_product_events`, and every single model now achieves strictly lower total SQL latency with
-`context=full` (`Flash-Lite: 31.6 s -> 14.7 s`, `Hydrogen: 9.7 s -> 8.25 s` & `7/8 -> 8/8`,
-`Neon: 8.05 s -> 6.02 s`).
+*Un-hinted table-discovery highlight:* Even with **zero schema-qualified table names** in the 7
+non-DBA write prompts, both `gemini-4-hydrogen` (`6/8 -> 8/8`, median SQL `764.4 ms -> 338.9 ms`)
+and `gemini-4-neon` (`8/8 -> 8/8`, median SQL `1,009.1 ms -> 343.9 ms`, Pass@500ms `37.5% -> 75.0%`)
+reliably discover staging/production/quarantine tables via PostgreSQL catalog inspection or
+`./context/oltp_runbooks.md`.
 
 ### Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
 

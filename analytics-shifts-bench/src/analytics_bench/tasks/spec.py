@@ -212,13 +212,18 @@ def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: 
             else:
                 got = res.rows[0][0]
                 exp = pc.expected
-                if isinstance(exp, bool):
+                if got is None:
+                    ok = exp is None
+                elif isinstance(exp, bool):
                     ok = bool(got) == exp
                 elif isinstance(exp, (int, float)) and not isinstance(got, bool):
-                    got_f = float(got)
-                    exp_f = float(exp)
-                    tol = max(pc.abs_tol, abs(exp_f) * pc.rel_tol)
-                    ok = abs(got_f - exp_f) <= tol
+                    got_f = _to_float(got)
+                    if got_f is None:
+                        ok = False
+                    else:
+                        exp_f = float(exp)
+                        tol = max(pc.abs_tol, abs(exp_f) * pc.rel_tol)
+                        ok = abs(got_f - exp_f) <= tol
                 else:
                     ok = str(_norm_cell(got)) == str(_norm_cell(exp))
                 if ok:
