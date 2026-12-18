@@ -87,6 +87,7 @@ def main() -> int:
     # list-tasks
     p_list = sub.add_parser("list-tasks", help="Compile and print Shift-1 tasks and oracle SQL timings")
     p_list.add_argument("--seed", type=int, default=42)
+    p_list.add_argument("--json", action="store_true", dest="as_json", help="Output task catalog (including forum_reference sources) as JSON")
 
     # run
     p_run = sub.add_parser("run", help="Run Shift-1 benchmark tasks across models and context ablations")
@@ -140,10 +141,26 @@ def main() -> int:
             tasks += _compile_write_tasks(cfg)
         except Exception as exc:  # noqa: BLE001
             print(f"[warn] Could not compile shift_writes_oltp tasks (run setup-db): {exc}")
+        if args.as_json:
+            payload = [
+                {
+                    "task_id": t.task_id,
+                    "track": t.track,
+                    "shift": t.shift,
+                    "writable": t.writable,
+                    "title": t.title,
+                    "prompt": t.prompt,
+                    "forum_reference": t.metadata.get("forum_reference"),
+                }
+                for t in tasks
+            ]
+            print(json.dumps(payload, indent=2))
+            return 0
         for t in tasks:
             mode_tag = "RW" if t.writable else "RO"
+            src = (t.metadata.get("forum_reference") or {}).get("url", "")
             print(
-                f"{t.task_id:36s} | {mode_tag} | {t.track:18s} | oracle={t.oracle_sql_seconds*1000:6.1f}ms | expected={t.expected_dict()}"
+                f"{t.task_id:36s} | {mode_tag} | {t.track:18s} | oracle={t.oracle_sql_seconds*1000:6.1f}ms | source={src}"
             )
         return 0
 

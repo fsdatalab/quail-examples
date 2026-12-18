@@ -127,6 +127,7 @@ def run_single_task(
             "task_id": task.task_id,
             "track": task.track,
             "shift": task.shift,
+            "forum_reference": task.metadata.get("forum_reference"),
             "context_mode": context_mode,
             "trial": trial,
             "branch_mode": branch_mode,
