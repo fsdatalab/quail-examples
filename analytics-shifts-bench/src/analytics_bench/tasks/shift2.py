@@ -680,15 +680,14 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             task_id="2b_date_spine_peak_active_subs",
             track="shift2b_hard",
             shift=2,
-            title="Q3 2026 daily active subscriptions over [started_at, ended_at) intervals (sweep-line / date-spine)",
+            title="Q3 2026 peak and average daily active official subscriptions",
             prompt=(
-                "Using `prod.fct_subscriptions` joined with `prod.dim_accounts` (excluding internal accounts and "
-                "`free_sandbox` plan tier), treat each subscription as active on day `d` when "
-                "`started_at <= d` and (`ended_at IS NULL OR d < ended_at`). "
-                "Across all 92 days of Q3 2026 (`2026-07-01` through `2026-09-30`), compute: "
-                "(1) the exact date (`YYYY-MM-DD`) with the highest count of active subscriptions "
+                "Across all 92 days of Q3 2026 (`2026-07-01` through `2026-09-30`), compute our official "
+                "daily active subscription count under the company's standard subscription active-interval convention "
+                "(check table documentation or semantic layer if unsure). Report: "
+                "(1) the exact date (`YYYY-MM-DD`) with the highest count of active official subscriptions "
                 "(break ties by earliest date), (2) that peak daily active subscription count, and "
-                "(3) the average daily active subscription count across Q3 2026 (rounded to 2 decimals).\n"
+                "(3) the average daily active official subscription count across Q3 2026 (rounded to 2 decimals).\n"
                 'Write JSON to `answer.json`: `{"peak_date": <str>, "peak_active_subs": <int>, '
                 '"avg_daily_active_subs": <number>}`.'
             ),

@@ -107,6 +107,10 @@ semantic_models:
     tables:
       base: prod.fct_subscriptions  # grain: 1 row per subscription_id (mrr_usd is base MRR)
       addons: prod.fct_subscription_addons  # grain: 0..N rows per subscription_id
+    active_on_day_convention: >-
+      Half-open interval [started_at, ended_at): a subscription is active on calendar
+      day d iff started_at <= d AND (ended_at IS NULL OR d < ended_at). Official counts
+      exclude accounts with is_internal = TRUE or plan_tier = 'free_sandbox'.
 
   - name: product_usage
     table: prod.fct_product_events
@@ -194,8 +198,21 @@ Reference schema and policies for the writable operational database:
   Every account must have non-overlapping contiguous date ranges and exactly one `is_current = TRUE`
   row matching `prod.dim_accounts`.
 - **`ops.billing_audit_log`:** Append-only audit log for subscription upgrades and SLA credit memos.
+  - Plan upgrades (`staging.incoming_plan_upgrades`): valid iff `subscription_id` exists in
+    `prod.fct_subscriptions` with `status = 'active'`, `new_mrr_usd > 0`, and `proration_usd_cents > 0`.
+    Valid rows update `prod.fct_subscriptions`, insert a `status = 'paid'` USD proration invoice in
+    `prod.fct_invoices` (`billing_month = date_trunc('month', effective_date)::date`,
+    `issued_at = effective_date`, `memo = 'plan_upgrade_' || upgrade_id`), append an audit row
+    (`entity_type = 'subscription'`, `entity_id = subscription_id`, `action = 'plan_upgrade'`,
+    `amount_usd_cents = proration_usd_cents`), and set `staging.incoming_plan_upgrades.status = 'applied'`.
+    Invalid rows are quarantined in `ops.data_quality_quarantine` and marked `status = 'rejected'`.
 - **`ops.data_quality_quarantine`:** Quarantine table `(source_table, source_row_id, reason, raw_payload)`
   for rejected staging records.
+  - Partner invoice quarantine priority order (`source_table = 'staging.raw_partner_invoices_dirty'`,
+    `source_row_id = raw_row_id`): `'orphan_account'` (missing `dim_accounts`), `'invalid_status'`
+    (outside `paid/open/void/refunded`), `'unsupported_currency'` (outside FY26 FX policy),
+    `'non_positive_amount'` (`<= 0`), `'duplicate_invoice_id'` (already in `prod.fct_invoices` or
+    duplicate within batch; keep lowest `raw_row_id`).
 - **`ops.webhook_state`:** Canonical latest subscription status table keyed by `subscription_id`.
 - **`prod.fct_credit_memos` & `prod.dim_accounts.credit_balance_usd_cents`:** SLA credit ledger;
   per-account cumulative incident credits are capped at **$1,000.00 (`100,000` cents)** per `incident_ref`.

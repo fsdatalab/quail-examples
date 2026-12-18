@@ -7,7 +7,14 @@ import unittest
 import uuid
 
 from analytics_bench.engines.base import merge_intervals_seconds
-from analytics_bench.engines.postgres import PostgresEngine, clone_postgres_db, drop_postgres_db
+from analytics_bench.engines.postgres import (
+    DEFAULT_COW_BASE_DIR,
+    PostgresCoWBrancher,
+    PostgresEngine,
+    clone_postgres_db,
+    drop_postgres_db,
+    overlayfs_cow_available,
+)
 from analytics_bench.harness.bash_env import BashWorkspace
 from analytics_bench.harness.sql_proxy import MeteredSqlProxy
 from analytics_bench.tasks.spec import (
@@ -127,12 +134,55 @@ class TestNaturalTextLeakGuards(unittest.TestCase):
             "competitor_incumbent": re.compile(r"(incumbent|early-termination|dual-run|exclusivity|entrenched)", re.I),
         }
         for key, _label, snippets in OBJECTION_THEMES:
-            self.assertGreaterEqual(len(snippets), 5)
+            self.assertGreaterEqual(len(snippets), 10)
             for s in snippets:
                 self.assertNotIn("[", s)
                 self.assertNotIn("]", s)
                 matched = [k for k, pat in patterns.items() if pat.search(s)]
                 self.assertEqual(matched, [key], f"Snippet leaked/misclassified: {s!r} -> {matched}")
+
+    def test_slack_and_transcript_realism_in_db(self) -> None:
+        dsn = "host=127.0.0.1 dbname=asbench_saas user=analyst_ro password=asbench_readonly_pw"
+        engine = PostgresEngine(dsn)
+        try:
+            slack_cnt = int(engine.execute_readonly("SELECT COUNT(*) FROM ops.slack_messages").rows[0][0])
+            self.assertGreaterEqual(slack_cnt, 15_000)
+            sample = str(engine.execute_readonly("SELECT transcript FROM gtm.call_transcripts WHERE deal_outcome = 'closed_lost' LIMIT 1").rows[0][0])
+            self.assertIn("Prospect (", sample)
+            self.assertNotIn("[", sample)
+        finally:
+            engine.close()
+
+
+class TestOverlayFSCoWBranching(unittest.TestCase):
+    def test_cow_branch_fast_isolated_and_full_scale(self) -> None:
+        if not overlayfs_cow_available(DEFAULT_COW_BASE_DIR):
+            self.skipTest("OverlayFS CoW base not initialized on this host")
+        brancher = PostgresCoWBrancher(base_dir=DEFAULT_COW_BASE_DIR)
+        h1 = brancher.create_branch(db_name="asbench_saas")
+        h2 = brancher.create_branch(db_name="asbench_saas")
+        try:
+            self.assertLess(h1.branch_ms, 500.0)
+            self.assertLess(h2.branch_ms, 500.0)
+            e1 = PostgresEngine(h1.dsn, default_timeout_s=30.0)
+            e2 = PostgresEngine(h2.dsn, default_timeout_s=30.0)
+            try:
+                ev_cnt = int(e1.execute_readonly("SELECT COUNT(*) FROM prod.fct_product_events").rows[0][0])
+                self.assertGreater(ev_cnt, 10_000_000)
+                r = e1.execute_readwrite(
+                    "BEGIN; UPDATE ops.remediation_queue SET status = 'applied' WHERE remediation_id = 1; COMMIT;"
+                )
+                self.assertIsNone(r.error)
+                s1 = e1.execute_readonly("SELECT status FROM ops.remediation_queue WHERE remediation_id = 1").rows[0][0]
+                s2 = e2.execute_readonly("SELECT status FROM ops.remediation_queue WHERE remediation_id = 1").rows[0][0]
+                self.assertEqual(s1, "applied")
+                self.assertEqual(s2, "pending")
+            finally:
+                e1.close()
+                e2.close()
+        finally:
+            brancher.drop_branch(h1)
+            brancher.drop_branch(h2)
 
 
 class TestWritableCloneAndPostconditions(unittest.TestCase):

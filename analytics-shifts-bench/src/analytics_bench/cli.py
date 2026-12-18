@@ -6,7 +6,12 @@ import argparse
 import json
 from pathlib import Path
 
-from analytics_bench.engines.postgres import PostgresEngine
+from analytics_bench.engines.postgres import (
+    DEFAULT_COW_BASE_DIR,
+    PostgresCoWBrancher,
+    PostgresEngine,
+    overlayfs_cow_available,
+)
 from analytics_bench.tasks.runner import (
     format_summary_table,
     run_benchmark_suite,
@@ -20,7 +25,11 @@ from analytics_bench.tasks.shift2 import (
 )
 from analytics_bench.tasks.writes import build_write_oltp_tasks
 from analytics_bench.world.config import WorldConfig
-from analytics_bench.world.generator import build_oltp_template_warehouse, build_postgres_warehouse
+from analytics_bench.world.generator import (
+    build_cow_oltp_base,
+    build_oltp_template_warehouse,
+    build_postgres_warehouse,
+)
 
 
 DEFAULT_ADMIN_DSN = "dbname=postgres user=ubuntu"
@@ -38,15 +47,42 @@ def _rw_dsn(db_name: str, rw_user: str = DEFAULT_RW_USER, rw_pw: str = DEFAULT_R
     return f"host=127.0.0.1 dbname={db_name} user={rw_user} password={rw_pw}"
 
 
+def _compile_write_tasks(cfg: WorldConfig, cow_base_dir: Path = DEFAULT_COW_BASE_DIR) -> list:
+    """Compile all 8 write task specs from the FULL-scale CoW base when available, else template DB."""
+    if overlayfs_cow_available(cow_base_dir):
+        brancher = PostgresCoWBrancher(base_dir=cow_base_dir)
+        handle = brancher.create_branch(
+            db_name=cfg.db_name,
+            user=DEFAULT_RW_USER,
+            password=DEFAULT_RW_PW,
+            branch_id="compile_gt",
+        )
+        try:
+            eng = PostgresEngine(handle.dsn, default_timeout_s=60.0)
+            try:
+                return build_write_oltp_tasks(cfg, eng)
+            finally:
+                eng.close()
+        finally:
+            brancher.drop_branch(handle)
+    oltp_eng = PostgresEngine(_rw_dsn(cfg.oltp_template_db), default_timeout_s=60.0)
+    try:
+        return build_write_oltp_tasks(cfg, oltp_eng)
+    finally:
+        oltp_eng.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="asbench", description="Analytics Shifts Benchmark CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     # setup-db
-    p_setup = sub.add_parser("setup-db", help="Build the seeded PostgreSQL warehouse")
+    p_setup = sub.add_parser("setup-db", help="Build the seeded PostgreSQL warehouse + CoW OLTP base")
     p_setup.add_argument("--seed", type=int, default=42)
     p_setup.add_argument("--fast-scale", action="store_true")
     p_setup.add_argument("--admin-dsn", default=DEFAULT_ADMIN_DSN)
+    p_setup.add_argument("--cow-base-dir", type=Path, default=DEFAULT_COW_BASE_DIR)
+    p_setup.add_argument("--no-cow", action="store_true", help="Skip OverlayFS CoW base and build compact template DB instead")
 
     # list-tasks
     p_list = sub.add_parser("list-tasks", help="Compile and print Shift-1 tasks and oracle SQL timings")
@@ -87,8 +123,12 @@ def main() -> int:
     if args.cmd == "setup-db":
         cfg = WorldConfig.from_seed(args.seed, fast_scale=args.fast_scale)
         stats_ro = build_postgres_warehouse(cfg, admin_dsn=args.admin_dsn)
-        stats_rw = build_oltp_template_warehouse(cfg, admin_dsn=args.admin_dsn)
-        print(json.dumps({"warehouse": stats_ro, "oltp_template": stats_rw}, indent=2))
+        if not args.no_cow and overlayfs_cow_available():
+            stats_rw = build_cow_oltp_base(cfg, base_dir=str(args.cow_base_dir))
+            print(json.dumps({"warehouse": stats_ro, "cow_oltp_base": stats_rw}, indent=2))
+        else:
+            stats_rw = build_oltp_template_warehouse(cfg, admin_dsn=args.admin_dsn)
+            print(json.dumps({"warehouse": stats_ro, "oltp_template": stats_rw}, indent=2))
         return 0
 
     if args.cmd == "list-tasks":
@@ -97,9 +137,7 @@ def main() -> int:
         tasks = compile_shift1_tasks(cfg, engine) + compile_shift2b_hard_tasks(cfg, engine)
         engine.close()
         try:
-            oltp_eng = PostgresEngine(_rw_dsn(cfg.oltp_template_db))
-            tasks += build_write_oltp_tasks(cfg, oltp_eng)
-            oltp_eng.close()
+            tasks += _compile_write_tasks(cfg)
         except Exception as exc:  # noqa: BLE001
             print(f"[warn] Could not compile shift_writes_oltp tasks (run setup-db): {exc}")
         for t in tasks:
@@ -124,9 +162,7 @@ def main() -> int:
             tasks += compile_shift1_tasks(cfg, engine) + compile_shift2b_hard_tasks(cfg, engine)
             engine.close()
         if need_rw:
-            oltp_eng = PostgresEngine(_rw_dsn(cfg.oltp_template_db))
-            tasks += build_write_oltp_tasks(cfg, oltp_eng)
-            oltp_eng.close()
+            tasks += _compile_write_tasks(cfg)
         if requested_tracks:
             tasks = [t for t in tasks if t.track in requested_tracks]
         elif not args.task_ids:

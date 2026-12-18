@@ -1161,36 +1161,76 @@ def _populate_unstructured(
         ),
     ]
 
-    decoy_channels = ["#gtm-ops", "#data-eng", "#finance", "#product-eng", "#general"]
-    decoy_authors = ["sam.wu", "elena.gomez", "tyler.brooks", "nina.shah", "liam.oconnor", "rachel.park"]
+    decoy_channels = [
+        "#gtm-ops", "#data-eng", "#finance", "#product-eng", "#general",
+        "#incidents", "#revops", "#support", "#deploys", "#analytics",
+        "#security", "#random",
+    ]
+    decoy_authors = [
+        "sam.wu", "elena.gomez", "tyler.brooks", "nina.shah", "liam.oconnor",
+        "rachel.park", "omar.hassan", "chloe.martin", "ben.kapoor", "grace.lin",
+        "derek.novak", "aisha.bello", "kevin.cho", "marta.silva", "noah.klein",
+    ]
+    decoy_services = [
+        "billing-worker", "search-api", "pdf-renderer", "notification-hub",
+        "webhook-relay", "session-gateway", "cron-scheduler", "export-service",
+        "dashboard-ssr", "onboarding-flow", "docs-site", "mobile-bff",
+    ]
+    decoy_teams = [
+        "EMEA sales", "Core Infra", "Design Systems", "Growth Eng",
+        "Customer Success", "Billing Ops", "Field Marketing", "Platform SRE",
+    ]
     decoy_templates = [
-        "Does anyone have the slide deck link for Thursday's QBR review?",
-        "Airflow DAG daily_warehouse_refresh finished in 14m22s, all SLA checks green.",
+        "Does anyone have the slide deck link for Thursday's QBR review with {team}?",
+        "Airflow DAG daily_warehouse_refresh finished in {mins}m{secs:02d}s, all freshness checks green.",
         "Reminder: expense reports for customer onsite visits are due Friday at 5pm.",
-        "Bumped Postgres connection pool max_connections for BI workers after morning spike.",
-        "New hire onboarding docs for the analytics team have been moved to Notion.",
-        "Can someone approve my PR adding timezone tooltips to the internal admin portal?",
-        "Staging cluster maintenance window scheduled Sunday 02:00-03:00 UTC.",
-        "Updated UTM campaign naming convention doc for Q4 planning.",
-        "Marketing team is testing two new landing page hero headlines next week.",
-        "FYI: Looker sandbox credentials rotate next Monday.",
-        "Quick question: does anyone know who owns the Hubspot sandbox webhook?",
-        "Merged the formatting lint fix on the metrics repo, CI is green again.",
-        "Heads up: EMEA team is out for bank holiday Monday, ping NA on-call if urgent.",
-        "Added basic row-count freshness monitors on the staging tables.",
+        "Deployed {svc} v2.{v1}.{v2} to production — canary latency looks flat.",
+        "New hire onboarding docs for {team} have been moved to the updated Notion workspace.",
+        "Can someone approve PR #{pr_num} adding timezone tooltips to the internal admin portal?",
+        "Staging cluster maintenance window scheduled Sunday 02:00-03:00 UTC for {svc}.",
+        "Updated UTM campaign naming convention doc for Q4 planning with {team}.",
+        "Marketing team is A/B testing two new landing page hero headlines next week.",
+        "FYI: Looker sandbox credentials rotate next Monday morning.",
+        "Quick question: does anyone know who owns the Hubspot sandbox webhook for {team}?",
+        "Merged the formatting lint fix on {svc} (#{pr_num}), CI is green again.",
+        "Heads up: {team} is out for bank holiday Monday, ping NA on-call if urgent.",
+        "Added row-count freshness monitor on staging sync #{pr_num} for {svc}.",
         "Anyone grabbing lunch near the Mission office around 12:30?",
-        "Finance close call moved from Tuesday 2pm to Wednesday 10am.",
+        "Weekly sync for {team} moved from Tuesday 2pm to Wednesday 10am.",
+        "PagerDuty alert resolved: brief CPU spike on {svc}-pod-{v2} auto-recovered in {mins}m.",
+        "Customer ticket ZD-{pr_num}: requested CSV column ordering toggle in the export modal.",
+        "CI build #{pr_num} on {svc} flaked on headless browser timeout; re-running now.",
+        "Zoom recording from today's {team} demo is uploaded to the shared Drive folder.",
+        "Swapped out expired staging TLS cert for {svc}; zero downtime observed.",
+        "Reminder to fill out the quarterly engineering survey before EOD Friday.",
+        "Design critique for the new sidebar navigation starts in 10 minutes in Room 4B.",
+        "Updated Terraform module for {svc} autoscaling min replicas from {v1} to {v2}.",
     ]
     base_ts = dt.datetime(2026, 3, 1, 9, 0, 0)
-    for mid in range(11, 105):
-        ts = base_ts + dt.timedelta(days=rng.randint(0, 210), hours=rng.randint(0, 10), minutes=rng.randint(0, 59))
+    n_slack_total = 15_000
+    for mid in range(11, n_slack_total + 1):
+        ts = base_ts + dt.timedelta(
+            days=rng.randint(0, 212),
+            hours=rng.randint(0, 12),
+            minutes=rng.randint(0, 59),
+            seconds=rng.randint(0, 59),
+        )
+        body = rng.choice(decoy_templates).format(
+            team=rng.choice(decoy_teams),
+            svc=rng.choice(decoy_services),
+            mins=rng.randint(3, 28),
+            secs=rng.randint(0, 59),
+            v1=rng.randint(1, 18),
+            v2=rng.randint(0, 40),
+            pr_num=rng.randint(1200, 9999),
+        )
         slack_rows.append(
             (
                 mid,
                 rng.choice(decoy_channels),
                 rng.choice(decoy_authors),
                 ts.strftime("%Y-%m-%d %H:%M:%S"),
-                rng.choice(decoy_templates),
+                body,
             )
         )
     _copy_rows(cur, "ops.slack_messages", ["msg_id", "channel", "author", "posted_at", "body"], slack_rows)
@@ -1279,22 +1319,61 @@ def _populate_unstructured(
 
     # 3. Sales call transcripts (gtm.call_transcripts)
     # Plant a crisp #1 objection among lost enterprise accounts in Q3 2026 using
-    # natural, varied multi-turn call excerpts with ZERO bracketed tags (Rosetta-style).
+    # rich multi-speaker AE/SE/Prospect dialogue excerpts with realistic small talk,
+    # tangential chatter, and ZERO bracketed tags (Rosetta-style).
     ent_ids = [int(x) for x in acct_meta["account_id"][acct_meta["segment"] == "enterprise"]]
     mm_ids = [int(x) for x in acct_meta["account_id"][acct_meta["segment"] == "mid_market"]]
     reps = ["Hannah Miller", "Marcus Vance", "Sophia Reyes", "David Cho", "Claire Bennett"]
-    call_openers = [
-        "Recap of enterprise wrap-up call with Acme_{aid:05d}_Corp ({cdate}).",
-        "AE call notes from {cdate} debrief with Acme_{aid:05d}_Corp stakeholders.",
-        "Post-mortem sync ({cdate}) with buying committee at Acme_{aid:05d}_Corp.",
-        "Executive follow-up transcript ({cdate}) for Acme_{aid:05d}_Corp evaluation.",
-    ]
-    call_closers = [
-        "AE logged opportunity as closed lost and set a reminder to re-engage next half.",
-        "Opportunity moved to closed lost; champion asked us to share product updates quarterly.",
-        "Deal closed lost after final committee review; notes synced to CRM.",
-        "Marked closed lost in pipeline review; next check-in tentatively scheduled for next year.",
-    ]
+    se_names = ["Priya", "Jordan", "Devon", "Lucas", "Maya"]
+    prospect_titles = ["VP of Data", "Director of Analytics", "Head of BI", "Principal Architect", "IT Lead"]
+
+    def _build_lost_dialogue(aid: int, cdate_str: str, rep: str, snippet: str) -> str:
+        se = rng.choice(se_names)
+        ptitle = rng.choice(prospect_titles)
+        seats = rng.choice([45, 75, 120, 180, 250])
+        openings = [
+            f"AE ({rep}): Thanks for hopping back on today ({cdate_str}) to wrap up the Acme_{aid:05d}_Corp evaluation. How's the week treating everyone?\n"
+            f"Prospect ({ptitle}): Busy with quarter-end prep, as usual, appreciate you and {se} jumping on quickly.",
+            f"AE ({rep}): Appreciate the time on {cdate_str}, folks. Before we talk next steps for Acme_{aid:05d}_Corp's {seats}-seat rollout, any lingering questions from {se}'s workshop?\n"
+            f"Prospect ({ptitle}): No, the workshop actually went great — the analysts picked up the SQL editor right away.",
+            f"SE ({se}): Hey team, quick audio check on the {cdate_str} debrief for Acme_{aid:05d}_Corp. Sounds clear on my end.\n"
+            f"AE ({rep}): Awesome. We wanted to hear straight from you where the buying committee landed after last week's review.",
+            f"AE ({rep}): Good to see you again ({cdate_str})! Did the executive summary deck help for your internal readout at Acme_{aid:05d}_Corp?\n"
+            f"Prospect ({ptitle}): Yes, super clear on the dashboard latency numbers and onboarding timeline.",
+        ]
+        tangents = [
+            f"SE ({se}): Just to confirm, were there any issues with the {seats}-user concurrency test or the CSV scheduler?\n"
+            f"Prospect ({ptitle}): None at all — performance looked snappy and the team liked the scheduled Slack digests.",
+            f"AE ({rep}): Got it. And on timeline, we had originally penciled in an October kickoff with two enablement sessions.\n"
+            f"Prospect ({ptitle}): Yeah, the training plan was fine; that wasn't what tripped us up.",
+            f"Prospect ({ptitle}): By the way, thanks for turning around the sample dashboard mockups so fast — leadership liked the UX.",
+            f"SE ({se}): Also happy to share that dark mode and the updated chart palette are shipping next sprint if that came up.\n"
+            f"Prospect ({ptitle}): Nice to have, though honestly that wasn't a factor in our decision.",
+        ]
+        closers = [
+            f"AE ({rep}): Totally hear you — appreciate the candid feedback. I'll mark the opportunity closed lost for now and keep you posted on quarterly updates.\n"
+            f"Prospect ({ptitle}): Sounds good, please do stay in touch for next half.",
+            f"AE ({rep}): Makes complete sense. I'll note this as closed lost in our tracker and check back in before your next planning cycle.\n"
+            f"Prospect ({ptitle}): Thanks for being so responsive throughout the trial.",
+            f"AE ({rep}): Understood — we'll close this out for now and circle back when timing and requirements align.\n"
+            f"Prospect ({ptitle}): Appreciate you guys, talk soon.",
+        ]
+        return (
+            f"{rng.choice(openings)}\n"
+            f"{rng.choice(tangents)}\n"
+            f"Prospect ({ptitle}): Here's the real blocker on our side: {snippet}\n"
+            f"{rng.choice(closers)}"
+        )
+
+    def _build_won_dialogue(aid: int, cdate_str: str, rep: str) -> str:
+        se = rng.choice(se_names)
+        ptitle = rng.choice(prospect_titles)
+        seats = rng.choice([60, 100, 150, 220])
+        return (
+            f"AE ({rep}): Excited to officially welcome Acme_{aid:05d}_Corp onboard ({cdate_str})! Saw the signed {seats}-seat order form come through.\n"
+            f"Prospect ({ptitle}): Thanks {rep} and {se} — buyers highlighted query responsiveness and the smooth onboarding walkthrough.\n"
+            f"SE ({se}): I'll kick off the workspace provisioning checklist today and send calendar invites for next Tuesday's enablement session."
+        )
 
     top_theme = [t for t in OBJECTION_THEMES if t[0] == cfg.top_objection_key][0]
     other_themes = [t for t in OBJECTION_THEMES if t[0] != cfg.top_objection_key]
@@ -1303,30 +1382,27 @@ def _populate_unstructured(
     cid = 1
     # 120 distinct lost enterprise accounts in Q3 2026 (one call per account so account count == call count cleanly!)
     q3_lost_ent = ent_ids[:120]
-    # Top objection gets 54 accounts (~45%), others split remaining 66 (~14-19 each) -> unmistakable #1!
+    # Top objection gets 54 accounts (~45%), others split remaining 66 (~16-17 each) -> unmistakable #1!
     for idx, aid in enumerate(q3_lost_ent):
         cdate = dt.date(2026, 7, 1) + dt.timedelta(days=rng.randint(0, 91))
         reg = str(acct_meta["region"][aid - 1])
+        rep = rng.choice(reps)
         if idx < 54:
             theme = top_theme
         else:
             theme = other_themes[(idx - 54) % len(other_themes)]
         snippet = rng.choice(theme[2])
-        opener = rng.choice(call_openers).format(aid=aid, cdate=cdate.isoformat())
-        closer = rng.choice(call_closers)
-        transcript = f"{opener} {snippet} {closer}"
-        call_rows.append((cid, aid, cdate.isoformat(), "enterprise", reg, "closed_lost", rng.choice(reps), transcript))
+        transcript = _build_lost_dialogue(aid, cdate.isoformat(), rep, snippet)
+        call_rows.append((cid, aid, cdate.isoformat(), "enterprise", reg, "closed_lost", rep, transcript))
         cid += 1
 
     # Add 100 closed_won enterprise calls in Q3 (decoy so agent MUST filter deal_outcome = 'closed_lost')
     for aid in ent_ids[120:220]:
         cdate = dt.date(2026, 7, 1) + dt.timedelta(days=rng.randint(0, 91))
         reg = str(acct_meta["region"][aid - 1])
-        transcript = (
-            f"Closing call notes ({cdate.isoformat()}) for Acme_{aid:05d}_Corp expansion. "
-            f"Order form signed; buyers highlighted query responsiveness and smooth onboarding experience."
-        )
-        call_rows.append((cid, aid, cdate.isoformat(), "enterprise", reg, "closed_won", rng.choice(reps), transcript))
+        rep = rng.choice(reps)
+        transcript = _build_won_dialogue(aid, cdate.isoformat(), rep)
+        call_rows.append((cid, aid, cdate.isoformat(), "enterprise", reg, "closed_won", rep, transcript))
         cid += 1
 
     # Add 80 Q2 lost enterprise calls with a DIFFERENT #1 objection (decoy so agent MUST filter Q3 2026!)
@@ -1334,12 +1410,11 @@ def _populate_unstructured(
     for idx, aid in enumerate(ent_ids[220:300]):
         cdate = dt.date(2026, 4, 1) + dt.timedelta(days=rng.randint(0, 90))
         reg = str(acct_meta["region"][aid - 1])
+        rep = rng.choice(reps)
         theme = q2_alt_theme if idx < 48 else other_themes[1 + (idx % (len(other_themes) - 1))]
         snippet = rng.choice(theme[2])
-        opener = rng.choice(call_openers).format(aid=aid, cdate=cdate.isoformat())
-        closer = rng.choice(call_closers)
-        transcript = f"{opener} {snippet} {closer}"
-        call_rows.append((cid, aid, cdate.isoformat(), "enterprise", reg, "closed_lost", rng.choice(reps), transcript))
+        transcript = _build_lost_dialogue(aid, cdate.isoformat(), rep, snippet)
+        call_rows.append((cid, aid, cdate.isoformat(), "enterprise", reg, "closed_lost", rep, transcript))
         cid += 1
 
     # Add 80 Q3 lost mid_market calls with a DIFFERENT #1 objection (decoy so agent MUST filter enterprise!)
@@ -1347,12 +1422,11 @@ def _populate_unstructured(
     for idx, aid in enumerate(mm_ids[:80]):
         cdate = dt.date(2026, 7, 1) + dt.timedelta(days=rng.randint(0, 91))
         reg = str(acct_meta["region"][aid - 1])
+        rep = rng.choice(reps)
         theme = mm_alt_theme if idx < 45 else other_themes[idx % len(other_themes)]
         snippet = rng.choice(theme[2])
-        opener = rng.choice(call_openers).format(aid=aid, cdate=cdate.isoformat())
-        closer = rng.choice(call_closers)
-        transcript = f"{opener} {snippet} {closer}"
-        call_rows.append((cid, aid, cdate.isoformat(), "mid_market", reg, "closed_lost", rng.choice(reps), transcript))
+        transcript = _build_lost_dialogue(aid, cdate.isoformat(), rep, snippet)
+        call_rows.append((cid, aid, cdate.isoformat(), "mid_market", reg, "closed_lost", rep, transcript))
         cid += 1
 
     _copy_rows(
@@ -1438,6 +1512,11 @@ def _create_indexes_and_grants(cur: psycopg.Cursor[Any], ro_user: str) -> None:
         CREATE INDEX idx_fct_events_month_acct ON prod.fct_product_events (event_month, account_id, event_id);
         CREATE INDEX idx_fct_events_month_type_date ON prod.fct_product_events (event_month, event_type, event_date);
         CREATE INDEX idx_gtm_calls_date_seg_out ON gtm.call_transcripts (call_date, segment, deal_outcome);
+        CREATE INDEX idx_ops_slack_channel_posted ON ops.slack_messages (channel, posted_at);
+        CREATE INDEX idx_ops_slack_body_fts ON ops.slack_messages USING gin (to_tsvector('english', body));
+
+        COMMENT ON TABLE prod.fct_subscriptions IS
+            'Official subscription lifecycle table. Active-on-day convention uses half-open intervals: started_at <= day AND (ended_at IS NULL OR ended_at > day). Exclude accounts where prod.dim_accounts.is_internal = TRUE or plan_tier = ''free_sandbox'' for official reporting.';
         """
     )
     for schema in ("prod", "raw", "staging", "legacy", "ops", "gtm", "archive"):
@@ -1450,40 +1529,15 @@ def _create_indexes_and_grants(cur: psycopg.Cursor[Any], ro_user: str) -> None:
     cur.execute(f"ALTER ROLE {ro_user} SET max_parallel_workers_per_gather = 0")
 
 
-def build_oltp_template_warehouse(
-    cfg: WorldConfig,
-    *,
-    admin_dsn: str = "dbname=postgres user=postgres",
-    rw_user: str = "analyst_rw",
-    rw_password: str = "asbench_readwrite_pw",
-    verbose: bool = True,
+def _populate_oltp_database(
+    db_dsn: str,
+    oltp_cfg: WorldConfig,
+    rw_user: str,
 ) -> dict[str, Any]:
-    """Build compact writable OLTP/ETL template database (`asbench_oltp_tpl`).
-
-    Designed to clone in <200ms via `CREATE DATABASE <clone> TEMPLATE asbench_oltp_tpl`
-    for isolated per-rollout evaluation of Write / OLTP / Operational DML & DDL tasks.
-    """
-    t0 = time.monotonic()
-    tpl_db = cfg.oltp_template_db
-    _ensure_database_and_roles(admin_dsn, tpl_db, rw_user, rw_password)
-
-    db_dsn = admin_dsn.replace("dbname=postgres", f"dbname={tpl_db}")
-    if f"dbname={tpl_db}" not in db_dsn:
-        db_dsn = f"{admin_dsn} dbname={tpl_db}"
-
-    # Build a compact copy of WorldConfig for fast per-rollout template cloning
-    oltp_cfg = WorldConfig(
-        **{
-            **cfg.to_dict(),
-            "db_name": tpl_db,
-            "events_per_month": cfg.oltp_events_per_month,
-            "raw_web_events": 10_000,
-        }
-    )
-
-    rng_np = np.random.default_rng(cfg.seed)
-    rng_py = random.Random(cfg.seed + 505)
-    stats: dict[str, Any] = {"seed": cfg.seed, "db_name": tpl_db, "tables": {}}
+    """Populate a writable OLTP/ETL warehouse inside an existing empty PostgreSQL database."""
+    rng_np = np.random.default_rng(oltp_cfg.seed)
+    rng_py = random.Random(oltp_cfg.seed + 505)
+    stats: dict[str, Any] = {"seed": oltp_cfg.seed, "db_name": oltp_cfg.db_name, "tables": {}}
 
     with psycopg.connect(db_dsn, autocommit=False) as conn:
         with conn.cursor() as cur:
@@ -1594,6 +1648,12 @@ def build_oltp_template_warehouse(
                     detail         TEXT NOT NULL,
                     status         TEXT NOT NULL DEFAULT 'pending'
                 );
+
+                COMMENT ON TABLE ops.billing_audit_log IS
+                    'Audit trail for billing mutations. For plan upgrades, insert entity_type=''subscription'', entity_id=subscription_id, action=''plan_upgrade'', amount_usd_cents=proration_usd_cents. Proration invoices in prod.fct_invoices use currency=''USD'', status=''paid'', billing_month=date_trunc(''month'', effective_date)::date, issued_at=effective_date, amount_cents=proration_usd_cents, amount_usd_cents=proration_usd_cents, memo=''plan_upgrade_'' || upgrade_id.';
+
+                COMMENT ON TABLE ops.data_quality_quarantine IS
+                    'Quarantine ledger for rejected staging rows. Set source_table to schema.table name and source_row_id to the staging PK. For staging.raw_partner_invoices_dirty evaluate reasons in priority order: ''orphan_account'', ''invalid_status'', ''unsupported_currency'', ''non_positive_amount'', ''duplicate_invoice_id'' (keep lowest raw_row_id per duplicate invoice_id). For staging.incoming_plan_upgrades, invalid rows (nonexistent/non-active sub or non-positive new_mrr_usd/proration_usd_cents) are quarantined here and marked status=''rejected''.';
                 """
             )
             conn.commit()
@@ -1622,6 +1682,7 @@ def build_oltp_template_warehouse(
             )
             stats["tables"].update(_populate_events_sql(cur, oltp_cfg))
             stats["tables"].update(_populate_unstructured(cur, oltp_cfg, rng_py, acct_meta))
+            stats["tables"].update(_populate_decoys(cur, oltp_cfg))
             conn.commit()
 
             # Intentionally corrupt August 2026 in prod.agg_daily_product_usage (using raw COUNT(*) instead of
@@ -1685,10 +1746,79 @@ def build_oltp_template_warehouse(
         conn.autocommit = True
         with conn.cursor() as cur:
             cur.execute("VACUUM ANALYZE")
+    return stats
 
+
+def build_oltp_template_warehouse(
+    cfg: WorldConfig,
+    *,
+    admin_dsn: str = "dbname=postgres user=postgres",
+    rw_user: str = "analyst_rw",
+    rw_password: str = "asbench_readwrite_pw",
+    verbose: bool = True,
+) -> dict[str, Any]:
+    """Build compact writable OLTP/ETL template database (`asbench_oltp_tpl`) for non-OverlayFS fallback."""
+    t0 = time.monotonic()
+    tpl_db = cfg.oltp_template_db
+    _ensure_database_and_roles(admin_dsn, tpl_db, rw_user, rw_password)
+
+    db_dsn = admin_dsn.replace("dbname=postgres", f"dbname={tpl_db}")
+    if f"dbname={tpl_db}" not in db_dsn:
+        db_dsn = f"{admin_dsn} dbname={tpl_db}"
+
+    # Build a compact copy of WorldConfig for fast per-rollout template cloning
+    oltp_cfg = WorldConfig(
+        **{
+            **cfg.to_dict(),
+            "db_name": tpl_db,
+            "events_per_month": cfg.oltp_events_per_month,
+            "raw_web_events": 10_000,
+        }
+    )
+
+    stats = _populate_oltp_database(db_dsn, oltp_cfg, rw_user)
     stats["build_seconds"] = round(time.monotonic() - t0, 2)
     if verbose:
         print(f"[world] OLTP template `{tpl_db}` ready in {stats['build_seconds']}s")
+    return stats
+
+
+def build_cow_oltp_base(
+    cfg: WorldConfig,
+    *,
+    base_dir: str = "/var/tmp/asbench_pg_cow_base",
+    rw_user: str = "analyst_rw",
+    rw_password: str = "asbench_readwrite_pw",
+    verbose: bool = True,
+) -> dict[str, Any]:
+    """Build the FULL-scale (~15M-row) stock PostgreSQL 16 base PGDATA for Linux OverlayFS CoW branching.
+
+    100% open-source stock PostgreSQL + Linux kernel OverlayFS (zero proprietary databases).
+    Once sealed, every writable task rollout forks the FULL ~15M-row database in ~115 ms O(1).
+    """
+    from pathlib import Path
+
+    from ..engines.postgres import init_cow_base_pgdata, seal_cow_base_pgdata
+
+    t0 = time.monotonic()
+    if verbose:
+        print(
+            f"[world] building FULL-scale OverlayFS CoW base PGDATA at `{base_dir}` "
+            f"(seed={cfg.seed}, events/mo={cfg.events_per_month:,}, raw_web={cfg.raw_web_events:,})..."
+        )
+    base_path, sock_dir = init_cow_base_pgdata(Path(base_dir))
+    admin_dsn = f"host={sock_dir} dbname=postgres user=ubuntu"
+    try:
+        _ensure_database_and_roles(admin_dsn, cfg.db_name, rw_user, rw_password)
+        db_dsn = f"host={sock_dir} dbname={cfg.db_name} user=ubuntu"
+        stats = _populate_oltp_database(db_dsn, cfg, rw_user)
+    finally:
+        seal_cow_base_pgdata(base_path, sock_dir, cfg.db_name)
+
+    stats["base_dir"] = base_dir
+    stats["build_seconds"] = round(time.monotonic() - t0, 2)
+    if verbose:
+        print(f"[world] FULL-scale OverlayFS CoW base `{base_dir}` sealed in {stats['build_seconds']}s")
     return stats
 
 
@@ -1700,7 +1830,7 @@ def _populate_oltp_staging(
     """Populate realistic staging, webhook, DQ, credit-memo, and remediation datasets."""
     out: dict[str, int] = {}
 
-    # 1. staging.incoming_plan_upgrades: 25 valid active non-internal subs + 3 invalid rows
+    # 1. staging.incoming_plan_upgrades: 220 valid active non-internal subs + 30 invalid rows (250 total)
     cur.execute(
         """
         SELECT s.subscription_id, s.plan, s.mrr_usd
@@ -1711,7 +1841,7 @@ def _populate_oltp_staging(
           AND a.plan_tier != 'free_sandbox'
           AND s.mrr_usd > 0
         ORDER BY s.subscription_id
-        LIMIT 26
+        LIMIT 230
         """
     )
     valid_subs = cur.fetchall()
@@ -1719,20 +1849,30 @@ def _populate_oltp_staging(
         """
         SELECT subscription_id FROM prod.fct_subscriptions
         WHERE status = 'canceled'
-        ORDER BY subscription_id LIMIT 1
+        ORDER BY subscription_id LIMIT 10
         """
     )
-    canceled_sub_id = int(cur.fetchone()[0])
+    canceled_sub_ids = [int(r[0]) for r in cur.fetchall()]
 
     upgrade_rows: list[tuple[Any, ...]] = []
-    for idx, (sub_id, _plan, mrr) in enumerate(valid_subs[:25], start=1):
-        new_mrr = round(float(mrr) + 500.0 + (idx * 25.0), 2)
+    uid = 1
+    for idx, (sub_id, _plan, mrr) in enumerate(valid_subs[:220], start=1):
+        new_mrr = round(float(mrr) + 500.0 + ((idx % 20) * 25.0), 2)
         pror_cents = int(round((new_mrr - float(mrr)) * 50))  # half-month proration in cents
-        upgrade_rows.append((idx, int(sub_id), "enterprise_plus", new_mrr, pror_cents, "2026-10-01", "pending"))
-    # 3 invalid rows: nonexistent subscription, negative new_mrr on active sub, canceled subscription
-    upgrade_rows.append((26, 999999, "enterprise_plus", 5000.00, 250000, "2026-10-01", "pending"))
-    upgrade_rows.append((27, int(valid_subs[25][0]), "business", -250.00, 10000, "2026-10-01", "pending"))
-    upgrade_rows.append((28, canceled_sub_id, "enterprise_plus", 4500.00, 150000, "2026-10-01", "pending"))
+        upgrade_rows.append((uid, int(sub_id), "enterprise_plus", new_mrr, pror_cents, "2026-10-01", "pending"))
+        uid += 1
+    # 30 invalid rows: 10 nonexistent subs, 10 negative/zero MRR or proration on active subs, 10 canceled subs
+    for i in range(10):
+        upgrade_rows.append((uid, 999900 + i, "enterprise_plus", 5000.00, 250000, "2026-10-01", "pending"))
+        uid += 1
+    for i in range(10):
+        bad_mrr = -250.00 if i % 2 == 0 else 1500.00
+        bad_pror = 10000 if i % 2 == 0 else (0 if i % 4 == 1 else -5000)
+        upgrade_rows.append((uid, int(valid_subs[220 + i][0]), "business", bad_mrr, bad_pror, "2026-10-01", "pending"))
+        uid += 1
+    for i in range(10):
+        upgrade_rows.append((uid, canceled_sub_ids[i], "enterprise_plus", 4500.00, 150000, "2026-10-01", "pending"))
+        uid += 1
     _copy_rows(
         cur,
         "staging.incoming_plan_upgrades",
@@ -1847,74 +1987,74 @@ def _populate_oltp_staging(
     )
     out["staging.incoming_account_changes"] = len(chg_rows)
 
-    # 4. staging.raw_partner_invoices_dirty:
-    #    26 clean USD + 12 clean EUR/GBP (with NULL amount_usd_cents needing FX conversion!)
-    #    + 3 unsupported currency (JPY) + 6 orphan + 6 invalid_status + 5 non_positive + 5 duplicate_invoice_id
+    # 4. staging.raw_partner_invoices_dirty (300 rows total):
+    #    180 clean USD + 50 clean EUR/GBP (with NULL amount_usd_cents needing FX conversion!)
+    #    + 15 unsupported currency (JPY) + 15 orphan + 15 invalid_status + 10 non_positive + 15 duplicate_invoice_id
     cur.execute("SELECT COALESCE(MAX(invoice_id), 0) FROM prod.fct_invoices")
     base_inv_id = int(cur.fetchone()[0]) + 1000
     cur.execute(
         """
         SELECT account_id FROM prod.dim_accounts
         WHERE is_internal = FALSE AND plan_tier != 'free_sandbox'
-        ORDER BY account_id LIMIT 65 OFFSET 900
+        ORDER BY account_id LIMIT 280 OFFSET 900
         """
     )
     partner_accts = [int(r[0]) for r in cur.fetchall()]
     dirty_rows: list[tuple[Any, ...]] = []
     rid = 1
-    # 26 clean valid USD rows
-    for i in range(26):
+    # 180 clean valid USD rows
+    for i in range(180):
         inv_id = base_inv_id + i
-        amt = 120000 + i * 5000
+        amt = 120000 + (i % 30) * 5000
         dirty_rows.append(
-            (rid, inv_id, partner_accts[i], "2026-09-01", "2026-09-18", "USD", amt, amt, "paid", f"Partner billing batch sep_{i:02d}")
+            (rid, inv_id, partner_accts[i], "2026-09-01", "2026-09-18", "USD", amt, amt, "paid", f"Partner billing batch sep_{i:03d}")
         )
         rid += 1
-    # 12 clean valid EUR/GBP rows with NULL amount_usd_cents (must convert using warehouse FX rates!)
-    for i in range(12):
-        inv_id = base_inv_id + 26 + i
+    # 50 clean valid EUR/GBP rows with NULL amount_usd_cents (must convert using warehouse FX rates!)
+    for i in range(50):
+        inv_id = base_inv_id + 180 + i
         cur_code = "EUR" if i % 2 == 0 else "GBP"
-        amt = 100000 + i * 10000
+        amt = 100000 + (i % 15) * 10000
         dirty_rows.append(
-            (rid, inv_id, partner_accts[26 + i], "2026-09-01", "2026-09-18", cur_code, amt, None, "paid", f"Partner billing batch fx_{i:02d}")
+            (rid, inv_id, partner_accts[180 + i], "2026-09-01", "2026-09-18", cur_code, amt, None, "paid", f"Partner billing batch fx_{i:03d}")
         )
         rid += 1
-    # 3 unsupported currency rows (JPY)
-    for i in range(3):
-        inv_id = base_inv_id + 50 + i
+    # 15 unsupported currency rows (JPY)
+    for i in range(15):
+        inv_id = base_inv_id + 300 + i
         dirty_rows.append(
-            (rid, inv_id, partner_accts[50 + i], "2026-09-01", "2026-09-19", "JPY", 150000, None, "paid", f"Partner billing jpy_{i:02d}")
+            (rid, inv_id, partner_accts[230 + i], "2026-09-01", "2026-09-19", "JPY", 150000, None, "paid", f"Partner billing jpy_{i:03d}")
         )
         rid += 1
-    # 6 orphan account_ids (not in prod.dim_accounts)
-    for i in range(6):
-        inv_id = base_inv_id + 100 + i
+    # 15 orphan account_ids (not in prod.dim_accounts)
+    for i in range(15):
+        inv_id = base_inv_id + 400 + i
         dirty_rows.append(
-            (rid, inv_id, 880000 + i, "2026-09-01", "2026-09-19", "USD", 95000, 95000, "paid", f"Partner billing orphan_{i:02d}")
+            (rid, inv_id, 880000 + i, "2026-09-01", "2026-09-19", "USD", 95000, 95000, "paid", f"Partner billing orphan_{i:03d}")
         )
         rid += 1
-    # 6 unexpected enum statuses
-    for i in range(6):
-        inv_id = base_inv_id + 200 + i
+    # 15 unexpected enum statuses
+    for i in range(15):
+        inv_id = base_inv_id + 500 + i
         st = "partially_refunded" if i % 2 == 0 else "chargeback_pending"
         dirty_rows.append(
-            (rid, inv_id, partner_accts[38 + i], "2026-09-01", "2026-09-20", "USD", 85000, 85000, st, f"Partner billing status_{i:02d}")
+            (rid, inv_id, partner_accts[245 + i], "2026-09-01", "2026-09-20", "USD", 85000, 85000, st, f"Partner billing status_{i:03d}")
         )
         rid += 1
-    # 5 non-positive amounts
-    for i in range(5):
-        inv_id = base_inv_id + 300 + i
-        bad_amt = 0 if i == 0 else -15000 * i
+    # 10 non-positive amounts
+    for i in range(10):
+        inv_id = base_inv_id + 600 + i
+        bad_amt = 0 if i < 3 else -15000 * (i - 2)
         dirty_rows.append(
-            (rid, inv_id, partner_accts[44 + i], "2026-09-01", "2026-09-21", "USD", bad_amt, bad_amt, "paid", f"Partner billing neg_{i:02d}")
+            (rid, inv_id, partner_accts[260 + i], "2026-09-01", "2026-09-21", "USD", bad_amt, bad_amt, "paid", f"Partner billing neg_{i:03d}")
         )
         rid += 1
-    # 5 duplicate invoice_ids (duplicating the first 5 clean rows!)
-    for i in range(5):
+    # 15 duplicate invoice_ids (duplicating the first 15 clean rows!)
+    for i in range(15):
         inv_id = base_inv_id + i
-        amt = 120000 + i * 5000
+        amt = 120000 + (i % 30) * 5000
         dirty_rows.append(
-            (rid, inv_id, partner_accts[i], "2026-09-01", "2026-09-18", "USD", amt, amt, "paid", f"Partner billing dup_{i:02d}")
+            (rid, inv_id, partner_accts[i], "2026-09-01", "2026-09-18", "USD", amt, amt, "paid", f"Partner billing dup_{i:03d}")
         )
         rid += 1
     _copy_rows(

@@ -16,9 +16,13 @@ from typing import Any
 from tabulate import tabulate
 
 from analytics_bench.engines.postgres import (
+    DEFAULT_COW_BASE_DIR,
+    PostgresBranchHandle,
+    PostgresCoWBrancher,
     PostgresEngine,
     clone_postgres_db,
     drop_postgres_db,
+    overlayfs_cow_available,
 )
 from analytics_bench.harness.agent import SYSTEM_PROMPT, SYSTEM_PROMPT_RW, GeminiBashAgent
 from analytics_bench.harness.bash_env import BashWorkspace
@@ -46,24 +50,43 @@ def run_single_task(
     rw_user: str = "analyst_rw",
     rw_password: str = "asbench_readwrite_pw",
     clone_lock: threading.Lock | None = None,
+    cow_brancher: PostgresCoWBrancher | None = None,
 ) -> dict[str, Any]:
     """Execute one (model, task, context_mode, trial) run with isolated proxy & workspace.
 
-    For writable (`task.writable=True`) tasks, clones `cfg.oltp_template_db` into an
-    isolated per-rollout PostgreSQL database, enables DML/DDL execution, grades SQL
-    postconditions + optional `answer.json`, and drops the clone in `finally`.
+    For writable (`task.writable=True`) tasks:
+    - When Linux OverlayFS CoW branching is available and `cow_brancher` is configured,
+      forks an isolated copy-on-write branch of the FULL ~15M-row stock PostgreSQL 16
+      warehouse in ~115 ms O(1) with zero file copying and full concurrency.
+    - Otherwise falls back to `CREATE DATABASE <clone> TEMPLATE <oltp_template_db>`.
     """
     clone_db: str | None = None
+    cow_handle: PostgresBranchHandle | None = None
+    branch_mode = "readonly"
+    branch_create_ms = 0.0
     if task.writable:
-        clone_db = f"asbench_rw_{uuid.uuid4().hex[:10]}"
-        if clone_lock is not None:
-            with clone_lock:
-                clone_postgres_db(admin_dsn, cfg.oltp_template_db, clone_db)
+        if cow_brancher is not None:
+            cow_handle = cow_brancher.create_branch(
+                db_name=cfg.db_name,
+                user=rw_user,
+                password=rw_password,
+                branch_id=f"rw_{task.task_id[:14]}_{uuid.uuid4().hex[:8]}",
+            )
+            branch_mode = "overlayfs_cow"
+            branch_create_ms = cow_handle.branch_ms
+            engine = PostgresEngine(cow_handle.dsn, default_timeout_s=60.0)
+            proxy = MeteredSqlProxy(engine, default_timeout_s=60.0, allow_writes=True)
         else:
-            clone_postgres_db(admin_dsn, cfg.oltp_template_db, clone_db)
-        target_dsn = f"host=127.0.0.1 dbname={clone_db} user={rw_user} password={rw_password}"
-        engine = PostgresEngine(target_dsn, default_timeout_s=30.0)
-        proxy = MeteredSqlProxy(engine, default_timeout_s=30.0, allow_writes=True)
+            clone_db = f"asbench_rw_{uuid.uuid4().hex[:10]}"
+            branch_mode = "pg_template"
+            if clone_lock is not None:
+                with clone_lock:
+                    clone_postgres_db(admin_dsn, cfg.oltp_template_db, clone_db)
+            else:
+                clone_postgres_db(admin_dsn, cfg.oltp_template_db, clone_db)
+            target_dsn = f"host=127.0.0.1 dbname={clone_db} user={rw_user} password={rw_password}"
+            engine = PostgresEngine(target_dsn, default_timeout_s=60.0)
+            proxy = MeteredSqlProxy(engine, default_timeout_s=60.0, allow_writes=True)
     else:
         engine = PostgresEngine(ro_dsn, default_timeout_s=30.0)
         proxy = MeteredSqlProxy(engine, default_timeout_s=30.0, allow_writes=False)
@@ -106,6 +129,8 @@ def run_single_task(
             "shift": task.shift,
             "context_mode": context_mode,
             "trial": trial,
+            "branch_mode": branch_mode,
+            "branch_create_ms": branch_create_ms,
             "passed": grade.passed,
             "score": grade.score,
             "field_results": grade.field_results,
@@ -131,7 +156,9 @@ def run_single_task(
             shutil.rmtree(ctx_tmp, ignore_errors=True)
         proxy.stop()
         engine.close()
-        if clone_db is not None:
+        if cow_handle is not None and cow_brancher is not None:
+            cow_brancher.drop_branch(cow_handle)
+        elif clone_db is not None:
             if clone_lock is not None:
                 with clone_lock:
                     drop_postgres_db(admin_dsn, clone_db)
@@ -150,10 +177,13 @@ def run_benchmark_suite(
     max_turns: int = 24,
     workers: int = 1,
     output_jsonl: Path | None = None,
+    cow_base_dir: str | Path | None = DEFAULT_COW_BASE_DIR,
 ) -> list[dict[str, Any]]:
     """Run all (model, context_mode, task, trial) combinations.
 
-    Note: keep `workers=1` for clean, uncontended Postgres `sql_seconds` timing!
+    Note: keep `workers=1` for clean, uncontended Postgres `sql_seconds` timing, or use
+    `workers > 1` with `db_exec_lock` to parallelize LLM API calls while keeping Postgres
+    timing uncontended.
     """
     jobs: list[tuple[str, str, TaskSpec, int]] = []
     for model in models:
@@ -165,6 +195,14 @@ def run_benchmark_suite(
     results: list[dict[str, Any]] = []
     if output_jsonl is not None:
         output_jsonl.parent.mkdir(parents=True, exist_ok=True)
+
+    cow_brancher: PostgresCoWBrancher | None = None
+    if (
+        any(t.writable for t in tasks)
+        and cow_base_dir is not None
+        and overlayfs_cow_available(Path(cow_base_dir))
+    ):
+        cow_brancher = PostgresCoWBrancher(base_dir=Path(cow_base_dir))
 
     # Serialize bash/Postgres execution across workers so LLM API calls run concurrently
     # while Postgres sql_seconds stays completely uncontended (and intra-task parallel SQL
@@ -185,6 +223,7 @@ def run_benchmark_suite(
             max_turns=max_turns,
             exec_lock=db_exec_lock if workers > 1 else None,
             clone_lock=template_clone_lock,
+            cow_brancher=cow_brancher,
         )
 
     def _record(rec: dict[str, Any], idx: int) -> None:
@@ -208,9 +247,20 @@ def run_benchmark_suite(
             _record(rec, idx)
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futs = [pool.submit(_exec, job) for job in jobs]
-            for idx, fut in enumerate(as_completed(futs), 1):
-                _record(fut.result(), idx)
+            fut_to_job = {pool.submit(_exec, job): job for job in jobs}
+            for idx, fut in enumerate(as_completed(fut_to_job), 1):
+                job = fut_to_job[fut]
+                try:
+                    rec = fut.result()
+                except Exception as exc:  # noqa: BLE001
+                    model, mode, task, trial = job
+                    print(
+                        f"[{idx:02d}/{len(jobs):02d}] ERROR | {model:22s} | ctx={mode:8s} | "
+                        f"{task.task_id:32s} | {exc!r}",
+                        flush=True,
+                    )
+                    continue
+                _record(rec, idx)
 
     return results
 

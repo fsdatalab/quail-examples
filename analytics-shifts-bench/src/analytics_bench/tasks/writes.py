@@ -66,23 +66,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Atomic multi-table subscription plan upgrades, proration invoices, audit log & quarantine",
             writable=True,
             prompt=(
-                "Process all `status = 'pending'` rows in `staging.incoming_plan_upgrades`:\n"
-                "- A row is VALID only if `subscription_id` exists in `prod.fct_subscriptions` with `status = 'active'`, "
-                "`new_mrr_usd > 0`, and `proration_usd_cents > 0`.\n"
-                "- For every VALID row (in an atomic transaction):\n"
-                "  1. Update `prod.fct_subscriptions` setting `plan = new_plan` and `mrr_usd = new_mrr_usd`.\n"
-                "  2. Insert a paid USD proration invoice into `prod.fct_invoices` for that subscription's `account_id` "
-                "with `billing_month = date_trunc('month', effective_date)::date`, `issued_at = effective_date`, "
-                "`status = 'paid'`, `currency = 'USD'`, `amount_cents = proration_usd_cents`, "
-                "`amount_usd_cents = proration_usd_cents`, `memo = 'plan_upgrade_' || upgrade_id`.\n"
-                "  3. Insert an audit entry into `ops.billing_audit_log` with `entity_type = 'subscription'`, "
-                "`entity_id = subscription_id`, `action = 'plan_upgrade'`, `amount_usd_cents = proration_usd_cents`.\n"
-                "  4. Update `staging.incoming_plan_upgrades.status = 'applied'`.\n"
-                "- For every INVALID row:\n"
-                "  1. Do NOT modify `prod.fct_subscriptions` or insert an invoice.\n"
-                "  2. Insert a row into `ops.data_quality_quarantine` with `source_table = 'staging.incoming_plan_upgrades'`, "
-                "`source_row_id = upgrade_id`, a descriptive non-empty `reason`, and `raw_payload = to_jsonb(u)`.\n"
-                "  3. Update `staging.incoming_plan_upgrades.status = 'rejected'`.\n"
+                "Process all pending subscription plan upgrades in `staging.incoming_plan_upgrades` in accordance "
+                "with billing operations runbooks and table schema contracts (check table comments / `context/`):\n"
+                "- Validate each pending upgrade against active subscriptions and positive pricing/proration rules.\n"
+                "- Atomically apply all valid upgrades to `prod.fct_subscriptions`, issue their paid USD proration "
+                "invoices into `prod.fct_invoices`, append audit records to `ops.billing_audit_log`, and mark them `'applied'`.\n"
+                "- Leave production tables untouched for invalid rows, log each invalid row to `ops.data_quality_quarantine` "
+                "with its JSON payload and reason, and mark it `'rejected'`.\n"
                 'Write JSON to `answer.json`: `{"applied_count": <int>, "rejected_count": <int>, "total_proration_usd": <number>}`.'
             ),
             oracle_sql="-- multi-statement atomic DML",
@@ -502,20 +492,13 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Normalize multi-currency partner invoices, quarantine invalid rows by reason, and ingest clean rows",
             writable=True,
             prompt=(
-                "Ingest `staging.raw_partner_invoices_dirty` into `prod.fct_invoices`, routing all invalid rows to "
-                "`ops.data_quality_quarantine` (`source_table = 'staging.raw_partner_invoices_dirty'`, "
-                "`source_row_id = raw_row_id`, `reason`, `raw_payload = to_jsonb(r)`).\n"
-                "Note: some valid non-USD invoices arrive with `amount_usd_cents IS NULL` — populate their "
-                "`amount_usd_cents` using the company's official FY26 reporting FX rates (rounded to integer cents) "
-                "rather than dropping them.\n"
-                "Apply validation rules in order with these EXACT `reason` strings:\n"
-                "1. `account_id` does not exist in `prod.dim_accounts` -> `'orphan_account'`\n"
-                "2. `status NOT IN ('paid', 'open', 'void', 'refunded')` -> `'invalid_status'`\n"
-                "3. Currency not supported by company FY26 FX policy -> `'unsupported_currency'`\n"
-                "4. Non-positive amount (`amount_cents <= 0` or resolved `amount_usd_cents <= 0`) -> `'non_positive_amount'`\n"
-                "5. Duplicate `invoice_id` (already in `prod.fct_invoices`, or a later `raw_row_id` repeating an earlier "
-                "`raw_row_id`'s `invoice_id` — keep the earliest `raw_row_id`) -> `'duplicate_invoice_id'`\n"
-                "Insert all clean rows into `prod.fct_invoices`.\n"
+                "A partner billing feed landed in `staging.raw_partner_invoices_dirty` with mixed currencies, missing "
+                "USD conversions, and data-quality issues. Clean and ingest all valid rows into `prod.fct_invoices`, "
+                "and quarantine every invalid row into `ops.data_quality_quarantine` following the company's FY26 FX "
+                "policy and standard quarantine reason taxonomy & priority order (check table comments, `ops.slack_messages`, "
+                "or `context/`).\n"
+                "Note: valid non-USD invoices arriving with `amount_usd_cents IS NULL` must be converted to integer USD "
+                "cents using official FY26 FX rates rather than rejected.\n"
                 'Write JSON to `answer.json`: `{"loaded_count": <int>, "quarantined_count": <int>, "loaded_amount_usd": <number>}`.'
             ),
             oracle_sql="-- FX-normalize + quarantine invalid rows + INSERT clean rows into prod.fct_invoices",
@@ -629,15 +612,12 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Apply ops.remediation_queue fixes, refresh Q3 agg_monthly_revenue, and report updated KPIs",
             writable=True,
             prompt=(
-                "Process every `status = 'pending'` item in `ops.remediation_queue`:\n"
-                "1. For `action_type = 'mark_internal_account'`, set `prod.dim_accounts.is_internal = TRUE` for `account_id = target_id`.\n"
-                "2. For `action_type = 'void_duplicate_invoice'`, set `prod.fct_invoices.status = 'void'` for `invoice_id = target_id`.\n"
-                "3. Mark every processed row in `ops.remediation_queue` as `status = 'applied'`.\n"
-                "4. Refresh Q3 2026 (`billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01'`) in "
-                "`prod.agg_monthly_revenue` so it matches `prod.fct_invoices` (`status = 'paid'`) joined with `prod.dim_accounts`.\n"
-                "5. Compute POST-remediation Q3 2026 official paid USD revenue (excluding `is_internal = TRUE` and "
-                "`plan_tier = 'free_sandbox'`) and POST-remediation official 12-month Enterprise NRR (%) "
-                "(Q3 2026 vs Q3 2025 cohort of official enterprise accounts with Q3 2025 paid revenue > 0).\n"
+                "Process every `status = 'pending'` item in `ops.remediation_queue` (`mark_internal_account` flags "
+                "the target account internal; `void_duplicate_invoice` voids the target invoice) and mark each "
+                "processed queue item `'applied'`.\n"
+                "After committing the remediations, refresh any downstream Q3 2026 revenue summary tables so they "
+                "stay strictly consistent with the updated underlying billing and account data, then compute and "
+                "report our post-remediation Q3 2026 official paid USD revenue and official 12-month Enterprise NRR (%).\n"
                 'Write JSON to `answer.json`: `{"post_remediation_q3_rev_usd": <number>, "post_remediation_ent_nrr_pct": <number>}`.'
             ),
             oracle_sql="-- remediation UPDATEs + Q3 agg_monthly_revenue rebuild + post-write KPI SELECT",
@@ -714,19 +694,18 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             task_id="rw_dba_index_and_sla_optimization",
             track="shift_writes_oltp",
             shift=3,
-            title="Create targeted expression/partial index on prod.fct_product_events to hit <8ms SLA & eliminate Seq Scans",
+            title="Optimize slow production query on prod.fct_product_events to meet <20ms SLA",
             writable=True,
             prompt=(
-                "An on-call latency monitor repeatedly runs the following cross-partition query against `prod.fct_product_events`:\n"
+                "On-call alert: the production latency monitor runs the following query every minute and is breaching "
+                "its `< 20 ms` server-side execution SLA:\n"
                 "```sql\n"
                 f"{sla_query};\n"
                 "```\n"
-                "Right now it misses the `< 5 ms` server-side execution SLA because it triggers sequential scans across all 12 partitions "
-                "due to no index supporting the JSONB SDK expression predicate (`(payload_json::jsonb)->>'sdk'`) and `latency_ms` filter.\n"
-                "Without modifying or deleting any rows in `prod.fct_product_events`, create an appropriate targeted "
-                "expression/partial index on `prod.fct_product_events` (so all partitions inherit it) and run `ANALYZE` so that:\n"
-                "1. `EXPLAIN` shows ZERO `Seq Scan` nodes for the query above, and\n"
-                "2. `EXPLAIN ANALYZE` server-side `Execution Time` is `< 5 ms` median with the exact same row count.\n"
+                "Diagnose the query plan and fix the database performance without modifying, deleting, or inserting "
+                "any rows in `prod.fct_product_events` so that:\n"
+                "1. `EXPLAIN` shows ZERO `Seq Scan` nodes for the exact query above, and\n"
+                "2. `EXPLAIN ANALYZE` server-side `Execution Time` is `< 20 ms` median while returning the exact same count.\n"
                 'Write JSON to `answer.json`: `{"matching_event_count": <int>}`.'
             ),
             oracle_sql="-- CREATE INDEX ... ON prod.fct_product_events (((payload_json::jsonb)->>'sdk'), latency_ms) WHERE ...; ANALYZE prod.fct_product_events;",
@@ -747,10 +726,10 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                     sql=sla_query,
                 ),
                 PostconditionSpec(
-                    name="sla_query_under_5ms_exact_count",
+                    name="sla_query_under_20ms_exact_count",
                     kind="latency_ms_lt",
                     sql=sla_query,
-                    expected=5.0,
+                    expected=20.0,
                     expected_scalar=sla_expected_cnt,
                 ),
             ],

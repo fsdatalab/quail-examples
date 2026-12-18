@@ -396,11 +396,12 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             task_id="1b_simpsons_paradox_conversion",
             track="shift1b_consensus",
             shift=1,
-            title="Simpson's paradox in Q2->Q3 trial-to-paid conversion",
+            title="Diagnose Q2->Q3 trial-to-paid conversion rate change",
             prompt=(
-                "Did trial-to-paid conversion rate actually worsen in Q3 2026 compared to Q2 2026, "
-                "or is the overall drop a segment mix shift? Report whether it is a mix shift, "
-                "overall Q2 and Q3 conversion rates (%), and each segment's Q2->Q3 change in percentage points.\n"
+                "Leadership noticed that overall trial-to-paid conversion rate dropped from Q2 2026 to Q3 2026. "
+                "Investigate why overall conversion changed: report overall Q2 and Q3 conversion rates (%), "
+                "each customer segment's Q2->Q3 change in percentage points, and whether the overall drop "
+                "occurred despite every segment improving (`is_mix_shift`).\n"
                 'Write your final answer to `answer.json` with keys: `{"is_mix_shift": <bool>, "overall_q2_pct": <number>, '
                 '"overall_q3_pct": <number>, "enterprise_delta_pp": <number>, "mid_market_delta_pp": <number>, "smb_delta_pp": <number>}`.'
             ),
@@ -629,13 +630,13 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             task_id="1b_scd2_q1_enterprise_revenue",
             track="shift1b_consensus",
             shift=1,
-            title="SCD Type 2 point-in-time Q1 2026 enterprise revenue vs current-segment overcount",
+            title="Point-in-time Q1 2026 enterprise revenue vs current-segment attribution discrepancy",
             prompt=(
-                "For Q1 2026 (billing months Jan–Mar 2026), compute total paid USD invoice revenue "
-                "and distinct paying account count for accounts that were in the `enterprise` segment "
-                "AT THE TIME of each invoice's billing month (excluding internal and `free_sandbox` accounts). "
-                "Also report by how many USD a naive join to current `prod.dim_accounts.segment` overstates "
-                "Q1 2026 enterprise paid revenue due to mid-year segment upgrades.\n"
+                "For Q1 2026 (billing months Jan–Mar 2026), compute official paid USD invoice revenue "
+                "and distinct paying account count for accounts that belonged to the `enterprise` segment "
+                "at the time of each invoice's billing month. "
+                "Also report the USD discrepancy (`current_segment_overcount_usd`, signed: current minus point-in-time) "
+                "if Q1 2026 enterprise paid revenue were instead attributed using each account's current segment.\n"
                 'Write JSON to `answer.json`: `{"pit_q1_ent_rev_usd": <number>, '
                 '"pit_q1_ent_accounts": <int>, "current_segment_overcount_usd": <number>}`.'
             ),

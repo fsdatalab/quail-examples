@@ -93,7 +93,10 @@ class GeminiBashAgent:
         key = api_key or os.environ.get("GEMINI_API_KEY")
         if not key:
             raise ValueError("GEMINI_API_KEY is required")
-        self.client = genai.Client(api_key=key)
+        self.client = genai.Client(
+            api_key=key,
+            http_options=types.HttpOptions(timeout=180_000),
+        )
         self._tool = types.Tool(
             function_declarations=[
                 types.FunctionDeclaration(
@@ -114,8 +117,10 @@ class GeminiBashAgent:
         )
 
     def _call_model(self, contents: list[Any], system_prompt: str) -> Any:
+        import random
+
         last_exc: Exception | None = None
-        for attempt in range(5):
+        for attempt in range(7):
             try:
                 return self.client.models.generate_content(
                     model=self.model,
@@ -129,8 +134,11 @@ class GeminiBashAgent:
             except Exception as exc:  # noqa: BLE001
                 last_exc = exc
                 msg = str(exc)
-                if any(code in msg for code in ("429", "500", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE")):
-                    time.sleep(min(20.0, 2.0 * (2**attempt)))
+                if any(
+                    code in msg
+                    for code in ("429", "500", "502", "503", "504", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE", "timeout", "Timeout")
+                ):
+                    time.sleep(min(30.0, 2.0 * (2**attempt)) + random.uniform(0.0, 1.5))
                     continue
                 raise
         assert last_exc is not None
