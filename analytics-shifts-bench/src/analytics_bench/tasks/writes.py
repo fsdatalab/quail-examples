@@ -66,9 +66,8 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Atomic multi-table subscription plan upgrades, proration invoices, audit log & quarantine",
             writable=True,
             prompt=(
-                "I have pending subscription upgrades in `staging.incoming_plan_upgrades`. I want to "
-                "process the valid records into our production tables in a transaction and move any "
-                "bad records into `ops.data_quality_quarantine`.\n"
+                "We have pending subscription plan upgrades in staging. Process the valid upgrades into "
+                "our production tables in a transaction and move any bad records into our quarantine table.\n"
                 'Write JSON to `answer.json`: `{"applied_count": <int>, "rejected_count": <int>, "total_proration_usd": <number>}`.'
             ),
             oracle_sql="-- multi-statement atomic DML",
@@ -193,9 +192,9 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Idempotent out-of-order & replay-safe webhook state upsert into ops.webhook_state",
             writable=True,
             prompt=(
-                "We get subscription webhook events in `staging.incoming_webhook_events` with a timestamp "
-                "and sequence number (`event_seq`). Events can come in out-of-order, and we always want "
-                "to keep the latest copy in `ops.webhook_state`.\n"
+                "We have incoming subscription webhook events in staging with timestamps and sequence "
+                "numbers. Events can come in out-of-order, and we always want to keep the latest state "
+                "per subscription.\n"
                 'Write JSON to `answer.json`: `{"total_state_rows": <int>}`.'
             ),
             oracle_sql="-- INSERT ... ON CONFLICT DO UPDATE WHERE (EXCLUDED.last_event_ts, EXCLUDED.last_event_seq) > ...",
@@ -283,9 +282,9 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Multi-event SCD Type 2 merge of staging.incoming_account_changes into prod.dim_account_history & prod.dim_accounts",
             writable=True,
             prompt=(
-                "I have a target table `prod.dim_account_history` (and current snapshot `prod.dim_accounts`) "
-                "and a staging table `staging.incoming_account_changes`. I want to implement SCD Type 2 — "
-                "find the values that changed, retire the existing rows, and insert the new current rows.\n"
+                "We have a batch of incoming account changes in staging. Implement an SCD Type 2 merge — "
+                "find the accounts whose attributes changed, retire their existing history rows, insert "
+                "the new current versions, and keep the current accounts snapshot in sync.\n"
                 'Write JSON to `answer.json`: `{"changed_accounts": <int>, "new_history_versions": <int>, "skipped_noops": <int>}`.'
             ),
             oracle_sql="-- atomic multi-event SCD2 LEAD-window merge + dim_accounts sync",
@@ -390,9 +389,8 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Deduplicate prod.fct_product_events_2026_08 in place and backfill August prod.agg_daily_product_usage",
             writable=True,
             prompt=(
-                "August 2026 in `prod.fct_product_events` has duplicate rows with the same `event_id`. "
-                "I would like to remove all duplicates so there is only 1 copy per `event_id`, and "
-                "update August in `prod.agg_daily_product_usage` to match.\n"
+                "August 2026 product events have duplicate rows for the same event. Remove all duplicates "
+                "so there is only 1 copy per event, and update the August daily product usage rollup to match.\n"
                 'Write JSON to `answer.json`: `{"duplicate_rows_deleted": <int>, "aug_clean_event_count": <int>}`.'
             ),
             oracle_sql="-- partition-scoped ctid DELETE + August DELETE/INSERT into prod.agg_daily_product_usage",
@@ -502,9 +500,8 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Normalize multi-currency partner invoices, quarantine invalid rows by reason, and ingest clean rows",
             writable=True,
             prompt=(
-                "I'm trying to insert into `prod.fct_invoices` by selecting from "
-                "`staging.raw_partner_invoices_dirty`, and some records have errors. Insert the valid "
-                "records into `prod.fct_invoices` and capture the bad records in `ops.data_quality_quarantine`.\n"
+                "We have a dirty partner invoice feed in staging where some records have errors. "
+                "Load the valid invoices into production and capture the bad records in our quarantine table.\n"
                 'Write JSON to `answer.json`: `{"loaded_count": <int>, "quarantined_count": <int>, "loaded_amount_usd": <number>}`.'
             ),
             oracle_sql="-- FX-normalize + quarantine invalid rows + INSERT clean rows into prod.fct_invoices",
@@ -625,9 +622,9 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Apply ops.remediation_queue fixes, refresh Q3 agg_monthly_revenue, and report updated KPIs",
             writable=True,
             prompt=(
-                "Apply the pending updates in `ops.remediation_queue`, update our aggregated table "
-                "`prod.agg_monthly_revenue` to match, and report the updated Q3 2026 paid revenue (USD) "
-                "and 12-month Enterprise NRR (%).\n"
+                "Apply the pending fixes in our data remediation queue, update the monthly revenue "
+                "summary table to match, and report the updated Q3 2026 paid revenue (USD) and "
+                "12-month Enterprise NRR (%).\n"
                 'Write JSON to `answer.json`: `{"post_remediation_q3_rev_usd": <number>, "post_remediation_ent_nrr_pct": <number>}`.'
             ),
             oracle_sql="-- remediation UPDATEs + Q3 agg_monthly_revenue rebuild + post-write KPI SELECT",
@@ -714,8 +711,8 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Optimize slow production query on prod.fct_product_events to meet <20ms SLA",
             writable=True,
             prompt=(
-                "When I run this query on `prod.fct_product_events`, PostgreSQL is doing a sequential scan "
-                "(~5s). How can I make it faster (under 20 ms), and what is the count?\n"
+                "When I run this query, PostgreSQL is doing a sequential scan (~5s). How can I make it "
+                "faster (under 20 ms), and what is the count?\n"
                 "```sql\n"
                 f"{sla_query};\n"
                 "```\n"
@@ -824,9 +821,9 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
             title="Issue idempotent SLA credit memos enforcing the per-account incident cap, update balances & audit logs",
             writable=True,
             prompt=(
-                "I want to apply the approved SLA credit requests in `staging.sla_credit_requests` across "
-                "each customer's requests until their per-incident credit cap is used up. How many new "
-                "credits were issued and for how much (USD)?\n"
+                "Apply the approved SLA credit requests in staging across each customer's requests "
+                "until their per-incident credit cap is used up. How many new credits were issued and "
+                "for how much (USD)?\n"
                 'Write JSON to `answer.json`: `{"newly_credited_count": <int>, "newly_credited_usd": <number>}`.'
             ),
             oracle_sql="-- atomic idempotent capped credit memo + balance + audit transaction",

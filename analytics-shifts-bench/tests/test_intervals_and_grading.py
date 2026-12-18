@@ -302,6 +302,10 @@ class TestPromptRealismAndForumReferences(unittest.TestCase):
                         lower_prompt,
                         f"Schema spoiler 'payload_json' leaked into {task.task_id}",
                     )
+                    self.assertIsNone(
+                        re.search(r"\b(prod|staging|ops|raw|legacy|gtm)\.[a-z_]+", lower_prompt),
+                        f"Schema-qualified table name leaked into {task.task_id}: {task.prompt}",
+                    )
         finally:
             eng_read.close()
             eng_write.close()

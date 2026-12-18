@@ -496,9 +496,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="September 2026 query_run 30-minute user sessionization (gaps & islands)",
             prompt=(
-                "I want to divide September 2026 `query_run` events into user sessions (per `account_id`, "
-                "`user_id`) where more than 30 minutes of inactivity starts a new session. How many total "
-                "sessions were there and what was the average events per session?\n"
+                "I want to divide September 2026 `query_run` events into user sessions (per user within "
+                "each account) where more than 30 minutes of inactivity starts a new session. How many "
+                "total sessions were there and what was the average events per session?\n"
                 'Write JSON to `answer.json`: `{"total_sessions": <int>, "avg_events_per_session": <number>}`.'
             ),
             oracle_sql=sql_2b5_sess.strip(),
