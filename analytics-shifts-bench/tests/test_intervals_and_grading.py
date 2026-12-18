@@ -284,6 +284,7 @@ class TestPromptRealismAndForumReferences(unittest.TestCase):
                 fr = task.metadata.get("forum_reference")
                 self.assertIsInstance(fr, dict, f"Missing forum_reference on {task.task_id}")
                 self.assertTrue(fr.get("title"), f"Empty forum title on {task.task_id}")
+                self.assertTrue(fr.get("excerpt"), f"Empty forum excerpt on {task.task_id}")
                 self.assertTrue(
                     str(fr.get("url", "")).startswith("https://"),
                     f"Invalid forum url on {task.task_id}: {fr}",

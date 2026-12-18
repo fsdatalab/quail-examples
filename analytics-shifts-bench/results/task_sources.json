@@ -5,10 +5,11 @@
     "shift": 1,
     "writable": false,
     "title": "August 2026 api_call product events (rollup + dedup)",
-    "prompt": "How many `api_call` product events did customers run in August 2026?\nWrite JSON to `answer.json`: `{\"total_events\": <int>}`.",
+    "prompt": "I need to count unique `api_call` product events for August 2026.\nWrite JSON to `answer.json`: `{\"total_events\": <int>}`.",
     "forum_reference": {
-      "title": "[PostgreSQL] Counting events in a column when table has duplicate rows (r/SQL)",
-      "url": "https://www.reddit.com/r/SQL/comments/hnty94/postgresql_counting_events_in_a_column_when_table/"
+      "title": "Postgres count unique result in GROUP BY (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/39226184/postgres-count-unique-result-in-group-by",
+      "excerpt": "I need to count unique 'parent_id' for each month."
     }
   },
   {
@@ -17,10 +18,11 @@
     "shift": 1,
     "writable": false,
     "title": "Q3 2026 non-internal paid invoice revenue in USD (rollup + currency/status)",
-    "prompt": "What was our total paid revenue in USD for Q3 2026, excluding internal accounts?\nWrite JSON to `answer.json`: `{\"paid_revenue_usd\": <number>}`.",
+    "prompt": "I would like the sum of every paid invoice amount converted to USD for Q3 2026 (excluding internal accounts).\nWrite JSON to `answer.json`: `{\"paid_revenue_usd\": <number>}`.",
     "forum_reference": {
       "title": "Sum of multiple invoices amount converted to a currency (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/34292347/sum-of-multiple-invoices-amount-converted-to-a-currency"
+      "url": "https://stackoverflow.com/questions/34292347/sum-of-multiple-invoices-amount-converted-to-a-currency",
+      "excerpt": "I would like to make a sum of every payment amount converted to USD grouped by month/year."
     }
   },
   {
@@ -29,10 +31,11 @@
     "shift": 1,
     "writable": false,
     "title": "Active subscription base vs add-on MRR (fan-out join trap)",
-    "prompt": "For active subscriptions that have at least one active add-on, what is their total base MRR and total active add-on MRR in USD?\nWrite JSON to `answer.json`: `{\"base_mrr_usd\": <number>, \"addon_mrr_usd\": <number>}`.",
+    "prompt": "For active subscriptions that have at least one active add-on, I want to see the total base MRR and the total active add-on MRR (USD).\nWrite JSON to `answer.json`: `{\"base_mrr_usd\": <number>, \"addon_mrr_usd\": <number>}`.",
     "forum_reference": {
       "title": "Avoiding double counting values when aggregating tables used in joins (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/75475917/avoiding-double-counting-values-when-aggregating-tables-used-in-joins"
+      "url": "https://stackoverflow.com/questions/75475917/avoiding-double-counting-values-when-aggregating-tables-used-in-joins",
+      "excerpt": "I have two tables that have a parent/child relationship. Both tables have an amount column that I want to aggregate in one query, so I can see the total amount for the parent and the children."
     }
   },
   {
@@ -41,10 +44,11 @@
     "shift": 1,
     "writable": false,
     "title": "Top account by distinct product events in September 2026 (partition pruning)",
-    "prompt": "Which account had the most distinct product events in September 2026, and how many did they have?\nWrite JSON to `answer.json`: `{\"top_account_id\": <int>, \"distinct_events\": <int>}`.",
+    "prompt": "How can I find which account had the most distinct product events in September 2026, and how many events they had?\nWrite JSON to `answer.json`: `{\"top_account_id\": <int>, \"distinct_events\": <int>}`.",
     "forum_reference": {
-      "title": "Getting data for a user in a month \u2014 find which user had the most events (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/27919685/getting-data-for-a-user-in-a-month"
+      "title": "Getting data for a user in a month (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/27919685/getting-data-for-a-user-in-a-month",
+      "excerpt": "How can I find for each month which user played the most?"
     }
   },
   {
@@ -53,10 +57,11 @@
     "shift": 1,
     "writable": false,
     "title": "Lowest Q3 2026 paid_search CAC by region",
-    "prompt": "For Q3 2026 `paid_search`, which region had the lowest cost per paid acquisition (total ad spend divided by valid paid conversions), and what was it in USD?\nWrite JSON to `answer.json`: `{\"region\": <str>, \"cac_usd\": <number>}`.",
+    "prompt": "For Q3 2026 `paid_search`, I want to calculate the cost of paid acquisition by dividing ad spend by paid leads per region \u2014 which region had the lowest cost (USD) and what was it?\nWrite JSON to `answer.json`: `{\"region\": <str>, \"cac_usd\": <number>}`.",
     "forum_reference": {
-      "title": "SUM multiplied by number of rows \u2014 cost of acquisition from ad spend & leads (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/47821078/sum-multiplied-by-number-of-rows-query-with-joins"
+      "title": "SUM multiplied by number of rows (query with joins) (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/47821078/sum-multiplied-by-number-of-rows-query-with-joins",
+      "excerpt": "I want to calculate the cost of lead acquisition by dividing spend for ads in this campaign by number of leads generated."
     }
   },
   {
@@ -65,10 +70,11 @@
     "shift": 1,
     "writable": false,
     "title": "Top enterprise industry by Q2->Q3 USD revenue increase",
-    "prompt": "Which industry had the largest dollar increase in non-internal enterprise paid revenue between Q2 and Q3 2026, and by how much (USD)?\nWrite JSON to `answer.json`: `{\"industry\": <str>, \"revenue_increase_usd\": <number>}`.",
+    "prompt": "Which industry had the highest dollar growth in non-internal enterprise paid revenue between Q2 2026 and Q3 2026? How much (USD)?\nWrite JSON to `answer.json`: `{\"industry\": <str>, \"revenue_increase_usd\": <number>}`.",
     "forum_reference": {
-      "title": "Highest growth between two periods per segment/category (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/46149996/highest-percentage-growth"
+      "title": "highest percentage growth (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/46149996/highest-percentage-growth",
+      "excerpt": "Which segment had the highest growth between 2014 and 2015? How much?"
     }
   },
   {
@@ -77,10 +83,11 @@
     "shift": 1,
     "writable": false,
     "title": "Sep 2026 paid-invoice rate for Aug 2026 alert vs non-alert active accounts",
-    "prompt": "For non-internal accounts active in the product in August 2026, what % paid an invoice in September 2026 among accounts that used `alert_trigger` in August vs those that didn't?\nWrite JSON to `answer.json`: `{\"alert_paid_pct\": <number>, \"no_alert_paid_pct\": <number>}`.",
+    "prompt": "Among non-internal accounts active in August 2026, what % paid an invoice in September 2026 for accounts with an `alert_trigger` event in August vs accounts without one?\nWrite JSON to `answer.json`: `{\"alert_paid_pct\": <number>, \"no_alert_paid_pct\": <number>}`.",
     "forum_reference": {
-      "title": "Conditional retention rate for users who triggered a specific event vs didn't (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/69963926/how-to-get-a-conditional-calculation-that-i-want-with-sql"
+      "title": "How to get a conditional calculation that I want with SQL (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/69963926/how-to-get-a-conditional-calculation-that-i-want-with-sql",
+      "excerpt": "Conditional percentage calculation splitting users who triggered a specific event_name vs those who did not."
     }
   },
   {
@@ -89,10 +96,11 @@
     "shift": 1,
     "writable": false,
     "title": "Q3 2026 Enterprise MQLs under current official definition",
-    "prompt": "How many enterprise MQLs did we generate in Q3 2026 under our current official definition?\nWrite JSON to `answer.json`: `{\"enterprise_mqls\": <int>}`.",
+    "prompt": "How many qualified enterprise leads (MQLs) did we have in Q3 2026?\nWrite JSON to `answer.json`: `{\"enterprise_mqls\": <int>}`.",
     "forum_reference": {
-      "title": "How to define and count qualified B2B leads from CRM scoring rules (r/analytics)",
-      "url": "https://www.reddit.com/r/analytics/comments/1xgl9dl/how_can_data_analytics_and_ai_be_used_to_improve/"
+      "title": "To pull out data using superset sqllab from same column twice using different conditions (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/73453936/to-pull-out-data-using-superset-sqllab-from-same-column-twice-using-different-co",
+      "excerpt": "My table schema consists of Source of lead, Qualified (yes/no). What I want is to pull out Count(Qualified)."
     }
   },
   {
@@ -101,10 +109,11 @@
     "shift": 1,
     "writable": false,
     "title": "Q2->Q3 enterprise signups controlling for Aug 12 scoring break",
-    "prompt": "Enterprise signups looked like they dropped from Q2 to Q3 2026, but I want to make sure we're comparing apples-to-apples under our current definition. What are the true Q2 vs Q3 counts and % change?\nWrite JSON to `answer.json`: `{\"q2_signups\": <int>, \"q3_signups\": <int>, \"pct_change\": <number>}`.",
+    "prompt": "I want to calculate the change in qualified enterprise signups from Q2 2026 to Q3 2026 (Q2 count, Q3 count, and % change).\nWrite JSON to `answer.json`: `{\"q2_signups\": <int>, \"q3_signups\": <int>, \"pct_change\": <number>}`.",
     "forum_reference": {
-      "title": "Before explaining why a number moved, how do you rule out that only the measurement moved? (r/analytics)",
-      "url": "https://www.reddit.com/r/analytics/comments/1v7tzte/before_explaining_why_a_number_moved_how_do_you/"
+      "title": "How to calculate difference from one month to another in SQL? (postgres) (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/69091814/how-to-calculate-difference-from-one-month-to-another-in-sql-postgres",
+      "excerpt": "I want to calculate the difference of leads from one period to another (percentage change)."
     }
   },
   {
@@ -113,10 +122,11 @@
     "shift": 1,
     "writable": false,
     "title": "Diagnose Q2->Q3 trial-to-paid conversion rate change",
-    "prompt": "Overall trial-to-paid conversion dropped from Q2 to Q3 2026 \u2014 why? Report overall Q2 and Q3 conversion rates (%), each segment's Q2->Q3 change in percentage points, and what drove the drop (`\"mix_shift\"`, `\"broad_decline\"`, or `\"single_segment_drop\"`).\nWrite JSON to `answer.json`: `{\"driver\": <str>, \"overall_q2_pct\": <number>, \"overall_q3_pct\": <number>, \"enterprise_delta_pp\": <number>, \"mid_market_delta_pp\": <number>, \"smb_delta_pp\": <number>}`.",
+    "prompt": "I'm looking at trial-to-paid conversion from Q2 to Q3 2026 and need both the overall headline rates (%) and the Q2->Q3 breakdown by segment (in percentage points), plus whether the headline move is a `\"mix_shift\"`, `\"broad_decline\"`, or `\"single_segment_drop\"`.\nWrite JSON to `answer.json`: `{\"driver\": <str>, \"overall_q2_pct\": <number>, \"overall_q3_pct\": <number>, \"enterprise_delta_pp\": <number>, \"mid_market_delta_pp\": <number>, \"smb_delta_pp\": <number>}`.",
     "forum_reference": {
-      "title": "How do I know if I'm seeing Simpson's paradox in subgroup conversion breakdowns? (Cross Validated)",
-      "url": "https://stats.stackexchange.com/questions/624698/how-do-i-know-if-im-seeing-simpsons-paradox"
+      "title": "How do I know if I'm seeing Simpson's paradox? (Cross Validated)",
+      "url": "https://stats.stackexchange.com/questions/624698/how-do-i-know-if-im-seeing-simpsons-paradox",
+      "excerpt": "I need an analysis on (1) the overall headline results and (2) the breakdowns by relevant dimensions \u2014 the broken-down groups look wildly different from the headline results."
     }
   },
   {
@@ -125,10 +135,11 @@
     "shift": 1,
     "writable": false,
     "title": "Isolate localized September checkout breakage and estimate lost paid conversions",
-    "prompt": "Trial-to-paid conversions fell off sharply in early September 2026. Can you isolate which region and browser broke, what date (`YYYY-MM-DD`) it started, how much its conversion rate dropped relative to its August-to-breakage baseline (%, negative), and roughly how many paid conversions we lost through September 30?\nWrite JSON to `answer.json`: `{\"region\": <str>, \"browser\": <str>, \"start_date\": <str>, \"relative_pct_change\": <number>, \"lost_paid_conversions\": <number>}`.",
+    "prompt": "I noticed our trial-to-paid conversions made a drastic drop in September 2026 compared to before September. Which region and browser caused it, what date (`YYYY-MM-DD`) did it start, what was the % change vs prior baseline, and roughly how many paid conversions were lost through Sep 30?\nWrite JSON to `answer.json`: `{\"region\": <str>, \"browser\": <str>, \"start_date\": <str>, \"relative_pct_change\": <number>, \"lost_paid_conversions\": <number>}`.",
     "forum_reference": {
-      "title": "Is this a possible tracking issue? Big drop isolated to one browser & location (r/analytics)",
-      "url": "https://www.reddit.com/r/analytics/comments/1hhq779/is_this_a_possible_tracking_issue/"
+      "title": "Google Analytics: My paid search conversion fall over 15% from september and on? (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/60757320/google-analytics-my-paid-search-conversion-fall-over-15-from-september-and-on",
+      "excerpt": "I noticed that my conversions made a drastic change in September and on compared to before September. Any suggestions on what this could be?"
     }
   },
   {
@@ -137,10 +148,11 @@
     "shift": 1,
     "writable": false,
     "title": "Official Q3 2025 -> Q3 2026 Enterprise NRR (%)",
-    "prompt": "What was our official 12-month Net Revenue Retention (NRR %) for the Q3 2025 enterprise cohort measured in Q3 2026?\nWrite JSON to `answer.json`: `{\"nrr_pct\": <number>}`.",
+    "prompt": "What is our 12-month Net Revenue Retention (NRR %) for the Q3 2025 enterprise cohort measured in Q3 2026?\nWrite JSON to `answer.json`: `{\"nrr_pct\": <number>}`.",
     "forum_reference": {
-      "title": "Postgres code to calculate customer revenue retention by cohort (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/76650737/postgres-code-to-calculate-customer-revenue-retention-by-month"
+      "title": "Postgres code to calculate customer revenue retention by month (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/76650737/postgres-code-to-calculate-customer-revenue-retention-by-month",
+      "excerpt": "Calculate customer revenue retention (%) for one year grouped by cohort."
     }
   },
   {
@@ -149,10 +161,11 @@
     "shift": 1,
     "writable": false,
     "title": "Q1 2026 official enterprise cohort active MRR (w/ addons) and Q3 paid revenue",
-    "prompt": "For official enterprise accounts created in Q1 2026, how many accounts are in the cohort, what is their total active MRR (base + active add-ons) in USD, and how much paid revenue did they bring in during Q3 2026?\nWrite JSON to `answer.json`: `{\"cohort_accounts\": <int>, \"active_total_mrr_usd\": <number>, \"q3_paid_revenue_usd\": <number>}`.",
+    "prompt": "For enterprise accounts created in Q1 2026 (excluding internal/sandbox accounts), how many accounts are in that cohort, what is their current active MRR (including add-ons, USD), and how much paid revenue did they generate in Q3 2026?\nWrite JSON to `answer.json`: `{\"cohort_accounts\": <int>, \"active_total_mrr_usd\": <number>, \"q3_paid_revenue_usd\": <number>}`.",
     "forum_reference": {
-      "title": "LTV analysis in SQL: group users by creation period then sum revenue (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/49151232/ltv-analysis-in-sql-group-users-by-month-of-user-creation-then-sum-their-all-ti"
+      "title": "LTV analysis in SQL, group users by month of user creation then sum their all-time revenue (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/49151232/ltv-analysis-in-sql-group-users-by-month-of-user-creation-then-sum-their-all-ti",
+      "excerpt": "I'm trying to create a query that buckets users by their creation period, counts them, and sums their revenue."
     }
   },
   {
@@ -161,10 +174,11 @@
     "shift": 1,
     "writable": false,
     "title": "Point-in-time Q1 2026 enterprise revenue vs current-segment attribution discrepancy",
-    "prompt": "How much official paid revenue (USD) and how many distinct paying accounts came from customers who were in the `enterprise` segment at the time of each Q1 2026 billing month (Jan\u2013Mar)? Also, how far off in USD (signed: current minus historical) would Q1 enterprise revenue be if we attributed invoices using each account's current segment instead?\nWrite JSON to `answer.json`: `{\"pit_q1_ent_rev_usd\": <number>, \"pit_q1_ent_accounts\": <int>, \"current_segment_overcount_usd\": <number>}`.",
+    "prompt": "For Q1 2026 paid invoices, how much revenue (USD) and how many paying accounts belonged to customers who were in the `enterprise` segment at that time (excluding internal/sandbox), and what is the USD difference (current minus historical) if we used their current segment instead?\nWrite JSON to `answer.json`: `{\"pit_q1_ent_rev_usd\": <number>, \"pit_q1_ent_accounts\": <int>, \"current_segment_overcount_usd\": <number>}`.",
     "forum_reference": {
-      "title": "Join Fact table to SCD Type 2 \u2014 attribute facts to historical dimension state (DBA Stack Exchange)",
-      "url": "https://dba.stackexchange.com/questions/184639/join-fact-table-to-scd-type-2-how-to-write-query-sql-server"
+      "title": "Join Fact table to SCD Type 2 ... how to write query? (DBA Stack Exchange)",
+      "url": "https://dba.stackexchange.com/questions/184639/join-fact-table-to-scd-type-2-how-to-write-query-sql-server",
+      "excerpt": "I have a fact table and a type 2 dimension table. How would I join the fact to the dimension table so I know which company it belonged to at that date?"
     }
   },
   {
@@ -173,10 +187,11 @@
     "shift": 2,
     "writable": false,
     "title": "Official Q2->Q3 2026 account-level paid USD revenue waterfall",
-    "prompt": "I need a Q2 -> Q3 2026 official paid revenue breakdown (USD) split into the four waterfall buckets: new business, expansion, contraction (positive USD), and churn (positive USD).\nWrite JSON to `answer.json`: `{\"new_usd\": <number>, \"expansion_usd\": <number>, \"contraction_usd\": <number>, \"churn_usd\": <number>}`.",
+    "prompt": "I need a SQL breakdown of Q2 -> Q3 2026 paid revenue (USD, excluding internal/sandbox) into four buckets: New Business, Expansion, Contraction, and Churn (all positive USD).\nWrite JSON to `answer.json`: `{\"new_usd\": <number>, \"expansion_usd\": <number>, \"contraction_usd\": <number>, \"churn_usd\": <number>}`.",
     "forum_reference": {
-      "title": "SQL queries that show detailed MRR breakdowns (New, Expansion, Contraction, Churn) (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/56136278/sql-queries-that-show-detailed-mrr-breakdowns"
+      "title": "SQL Queries that show detailed MRR breakdowns (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/56136278/sql-queries-that-show-detailed-mrr-breakdowns",
+      "excerpt": "I need to build a SQL query that will break down Total revenue/MRR into the different buckets: New Business, Expansion, Contraction, Churn."
     }
   },
   {
@@ -185,10 +200,11 @@
     "shift": 2,
     "writable": false,
     "title": "14-day api_call activation rate for May 2026 enterprise leads (cross-partition temporal join)",
-    "prompt": "Out of valid May 2026 enterprise leads (non-internal accounts), how many \u2014 and what % \u2014 ran an `api_call` within 14 days of signing up as a lead?\nWrite JSON to `answer.json`: `{\"total_leads\": <int>, \"activated_leads\": <int>, \"activation_pct\": <number>}`.",
+    "prompt": "What count and percentage of valid May 2026 enterprise leads (non-internal accounts) ran an `api_call` within 14 days of signing up?\nWrite JSON to `answer.json`: `{\"total_leads\": <int>, \"activated_leads\": <int>, \"activation_pct\": <number>}`.",
     "forum_reference": {
-      "title": "N-day engagement/activation relative to signup date in Postgres (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/67270556/create-an-engagement-table-relative-to-signup-date"
+      "title": "Create an engagement table relative to signup date (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/67270556/create-an-engagement-table-relative-to-signup-date",
+      "excerpt": "I'm looking for a SQL query which will tell me what percentage of users were engaged within relative days since they signed up."
     }
   },
   {
@@ -197,10 +213,11 @@
     "shift": 2,
     "writable": false,
     "title": "Jan 2026 first-paid cohort M1/M3/M6 logo retention (%)",
-    "prompt": "For the official January 2026 first-paid customer cohort (accounts whose first ever paid invoice was in Jan 2026), how big is the cohort and what is its Month 1 (Feb), Month 3 (Apr), and Month 6 (Jul) paid retention rate (%)?\nWrite JSON to `answer.json`: `{\"cohort_size\": <int>, \"m1_retention_pct\": <number>, \"m3_retention_pct\": <number>, \"m6_retention_pct\": <number>}`.",
+    "prompt": "For the January 2026 first-paid customer cohort (excluding internal/sandbox), what is the cohort size and monthly paid retention (%) in Month 1 (Feb), Month 3 (Apr), and Month 6 (Jul)?\nWrite JSON to `answer.json`: `{\"cohort_size\": <int>, \"m1_retention_pct\": <number>, \"m3_retention_pct\": <number>, \"m6_retention_pct\": <number>}`.",
     "forum_reference": {
-      "title": "SQL Retention Cohort Analysis by first transaction month (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/55649275/sql-retention-cohort-analysis"
+      "title": "SQL Retention Cohort Analysis (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/55649275/sql-retention-cohort-analysis",
+      "excerpt": "I am trying to write a query for monthly retention, to calculate percentage of users returning from their initial start month and moving forward."
     }
   },
   {
@@ -209,10 +226,11 @@
     "shift": 2,
     "writable": false,
     "title": "Top Q3 lost enterprise objection and active MRR (base + add-ons) of affected accounts",
-    "prompt": "Looking through our Q3 2026 closed-lost enterprise sales call transcripts, what was the #1 buyer objection, how many lost enterprise accounts brought it up, and how much active MRR (base + add-ons, USD) do those accounts represent compared to lost enterprise accounts with other objections?\nWrite JSON to `answer.json`: `{\"objection_category\": <str>, \"account_count\": <int>, \"top_obj_mrr_usd\": <number>, \"other_obj_mrr_usd\": <number>}`.",
+    "prompt": "Grouping our Q3 2026 closed-lost enterprise sales call transcripts by objection theme, which objection came up for the most accounts, how many accounts raised it, and what is the total active MRR (including add-ons, USD) for those accounts vs the other closed-lost enterprise accounts?\nWrite JSON to `answer.json`: `{\"objection_category\": <str>, \"account_count\": <int>, \"top_obj_mrr_usd\": <number>, \"other_obj_mrr_usd\": <number>}`.",
     "forum_reference": {
-      "title": "Exploring solutions for analyzing free-text call transcripts in PostgreSQL (r/SQL)",
-      "url": "https://www.reddit.com/r/SQL/comments/1ade07q/exploring_solutions_for_analyzing_free_text_data/"
+      "title": "Group rows with similar strings (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/31487583/group-rows-with-similar-strings",
+      "excerpt": "I want to get total sales by grouping similar strings ... I cannot change the data in the table."
     }
   },
   {
@@ -221,10 +239,11 @@
     "shift": 2,
     "writable": false,
     "title": "September 2026 query_run 30-minute user sessionization (gaps & islands)",
-    "prompt": "I want to group September 2026 `query_run` events into user sessions per `(account_id, user_id)`, where a new session starts after more than 30 minutes of inactivity. How many sessions were there in September and what was the average number of `query_run` events per session?\nWrite JSON to `answer.json`: `{\"total_sessions\": <int>, \"avg_events_per_session\": <number>}`.",
+    "prompt": "I want to divide September 2026 `query_run` events into user sessions (per `account_id`, `user_id`) where more than 30 minutes of inactivity starts a new session. How many total sessions were there and what was the average events per session?\nWrite JSON to `answer.json`: `{\"total_sessions\": <int>, \"avg_events_per_session\": <number>}`.",
     "forum_reference": {
-      "title": "Creating a session id based on a timestamp and a 30-minute inactivity timeout (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/73452375/creating-a-session-id-based-on-a-timestamp-and-an-activity-window-timeout"
+      "title": "Creating a session id based on a timestamp and an activity window (timeout) (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/73452375/creating-a-session-id-based-on-a-timestamp-and-an-activity-window-timeout",
+      "excerpt": "I have a hit dataset, and I want to divide this into sessions where inactivity for 30 minutes indicates the end of a session."
     }
   },
   {
@@ -233,10 +252,11 @@
     "shift": 2,
     "writable": false,
     "title": "Share of Q2->Q3 expanding enterprise accounts with higher deduplicated product usage",
-    "prompt": "Among official enterprise accounts whose paid revenue grew from Q2 to Q3 2026 (paying in both quarters), how many accounts expanded and what % of them also had more distinct product events in Q3 than Q2?\nWrite JSON to `answer.json`: `{\"expanding_accounts\": <int>, \"pct_higher_usage\": <number>}`.",
+    "prompt": "For enterprise accounts (non-internal, non-sandbox) whose paid revenue increased from Q2 to Q3 2026 (paying in both quarters), how many accounts expanded and what % also had an increase in distinct product events from Q2 to Q3?\nWrite JSON to `answer.json`: `{\"expanding_accounts\": <int>, \"pct_higher_usage\": <number>}`.",
     "forum_reference": {
-      "title": "Calculate period-over-period usage increase per customer in SQL (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/38521881/get-month-over-month-increase-in-usage-for-each-customer"
+      "title": "Get month over month increase in usage for each customer (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/38521881/get-month-over-month-increase-in-usage-for-each-customer",
+      "excerpt": "Get period-over-period increase in usage for each customer."
     }
   },
   {
@@ -245,10 +265,11 @@
     "shift": 2,
     "writable": false,
     "title": "Isolate Sep query_run SDK latency regression and quantify impacted enterprise MRR",
-    "prompt": "P95 latency on `query_run` events spiked in September 2026. Which SDK regressed, what date (`YYYY-MM-DD`) did it start, what was its post-regression p95 latency (ms) through Sep 30, and how many official enterprise accounts (and how much active MRR, base + add-ons) hit at least one 2s+ query during the regression?\nWrite JSON to `answer.json`: `{\"sdk\": <str>, \"start_date\": <str>, \"post_p95_ms\": <number>, \"impacted_enterprise_accounts\": <int>, \"impacted_mrr_usd\": <number>}`.",
+    "prompt": "Looking at daily p95 latency on September 2026 `query_run` events by SDK, which SDK spiked, what date (`YYYY-MM-DD`) did it start, what was its p95 latency (ms) from that date through Sep 30, and how many enterprise accounts (and active MRR including add-ons, USD) hit at least one >=2000 ms query during that period?\nWrite JSON to `answer.json`: `{\"sdk\": <str>, \"start_date\": <str>, \"post_p95_ms\": <number>, \"impacted_enterprise_accounts\": <int>, \"impacted_mrr_usd\": <number>}`.",
     "forum_reference": {
-      "title": "Running percentile/median aggregates over JSONB grouped by date in Postgres (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/70279638/running-a-median-aggregate-over-jsonb-and-grouping-by-day-month-year-etc"
+      "title": "Running a median aggregate over jsonb and grouping by day/month/year etc (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/70279638/running-a-median-aggregate-over-jsonb-and-grouping-by-day-month-year-etc",
+      "excerpt": "I'm trying to run a median/percentile aggregation over some jsonb, grouped by day."
     }
   },
   {
@@ -257,10 +278,11 @@
     "shift": 2,
     "writable": false,
     "title": "Q3 2026 peak and average daily active official subscriptions",
-    "prompt": "I'm trying to get a daily count of active official subscriptions across Q3 2026 (`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`, earliest if tied) had the peak count, what was that peak, and what was the average daily active count for the quarter?\nWrite JSON to `answer.json`: `{\"peak_date\": <str>, \"peak_active_subs\": <int>, \"avg_daily_active_subs\": <number>}`.",
+    "prompt": "Using Postgres, I'm trying to get a count of active subscriptions (excluding internal/sandbox) by day across Q3 2026 (`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`, earliest if tied) had the peak count, what was that peak, and what was the average daily count?\nWrite JSON to `answer.json`: `{\"peak_date\": <str>, \"peak_active_subs\": <int>, \"avg_daily_active_subs\": <number>}`.",
     "forum_reference": {
-      "title": "Count active entities by day between start_date and end_date in Postgres (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/51862294/count-entities-by-date-that-fall-between-start-date-and-end-date-postgres"
+      "title": "Count entities by date that fall between start date and end date (postgres) (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/51862294/count-entities-by-date-that-fall-between-start-date-and-end-date-postgres",
+      "excerpt": "Using Postgres, I'm trying to get a count of active entities by day. For each entity I have a start date, an end date."
     }
   },
   {
@@ -269,10 +291,11 @@
     "shift": 3,
     "writable": true,
     "title": "Atomic multi-table subscription plan upgrades, proration invoices, audit log & quarantine",
-    "prompt": "We have a batch of pending subscription upgrades sitting in `staging.incoming_plan_upgrades`. Apply all valid upgrades atomically (updating `prod.fct_subscriptions`, creating paid USD proration invoices in `prod.fct_invoices`, logging to `ops.billing_audit_log`, and marking them `'applied'`), and route any invalid rows to `ops.data_quality_quarantine` (marked `'rejected'`).\nWrite JSON to `answer.json`: `{\"applied_count\": <int>, \"rejected_count\": <int>, \"total_proration_usd\": <number>}`.",
+    "prompt": "I have pending subscription upgrades in `staging.incoming_plan_upgrades`. I want to process the valid records into our production tables in a transaction and move any bad records into `ops.data_quality_quarantine`.\nWrite JSON to `answer.json`: `{\"applied_count\": <int>, \"rejected_count\": <int>, \"total_proration_usd\": <number>}`.",
     "forum_reference": {
-      "title": "PostgreSQL: moving staging rows to multiple target tables in a transaction and catching errors (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/73111676/cause-of-failure-bad-record-in-transaction"
+      "title": "Cause of failure/Bad record in transaction (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/73111676/cause-of-failure-bad-record-in-transaction",
+      "excerpt": "I have a source table in stage1. I want to process those and move records to multiple different tables in stage2 in a transaction, and insert failed rows into stage2.errors."
     }
   },
   {
@@ -281,10 +304,11 @@
     "shift": 3,
     "writable": true,
     "title": "Idempotent out-of-order & replay-safe webhook state upsert into ops.webhook_state",
-    "prompt": "We receive subscription webhooks into `staging.incoming_webhook_events` and need to upsert them into `ops.webhook_state`. Events can arrive out of order or replay duplicates (break timestamp ties by higher `event_seq`), and we always want to keep the latest state \u2014 never overwrite a newer row already in `ops.webhook_state` with an older event.\nWrite JSON to `answer.json`: `{\"total_state_rows\": <int>}`.",
+    "prompt": "We get subscription webhook events in `staging.incoming_webhook_events` with a timestamp and sequence number (`event_seq`). Events can come in out-of-order, and we always want to keep the latest copy in `ops.webhook_state`.\nWrite JSON to `answer.json`: `{\"total_state_rows\": <int>}`.",
     "forum_reference": {
-      "title": "Conditionally keeping the latest copy of a row with ON CONFLICT when events arrive out-of-order (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/70719002/conditionally-keeping-the-latest-copy-of-a-row-with-on-conflict"
+      "title": "Conditionally keeping the latest copy of a row with ON CONFLICT (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/70719002/conditionally-keeping-the-latest-copy-of-a-row-with-on-conflict",
+      "excerpt": "We get readings that provide a timestamp or version number. However, readings can come in out-of-order, and we always want to keep the latest one."
     }
   },
   {
@@ -293,10 +317,11 @@
     "shift": 3,
     "writable": true,
     "title": "Multi-event SCD Type 2 merge of staging.incoming_account_changes into prod.dim_account_history & prod.dim_accounts",
-    "prompt": "We have a catch-up CDC batch of account changes in `staging.incoming_account_changes`. Merge them into `prod.dim_account_history` as SCD Type 2 history (matching the existing table's date-range and current-row conventions, skipping unchanged rows) and bring `prod.dim_accounts` up to date in one transaction.\nWrite JSON to `answer.json`: `{\"changed_accounts\": <int>, \"new_history_versions\": <int>, \"skipped_noops\": <int>}`.",
+    "prompt": "I have a target table `prod.dim_account_history` (and current snapshot `prod.dim_accounts`) and a staging table `staging.incoming_account_changes`. I want to implement SCD Type 2 \u2014 find the values that changed, retire the existing rows, and insert the new current rows.\nWrite JSON to `answer.json`: `{\"changed_accounts\": <int>, \"new_history_versions\": <int>, \"skipped_noops\": <int>}`.",
     "forum_reference": {
-      "title": "Designing a slowly changing dimension type 2 script with PostgreSQL (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/56623502/designing-a-slowly-changing-dimension-type-2-script-with-postgresql"
+      "title": "Designing a slowly changing dimension type 2 script with postgresql (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/56623502/designing-a-slowly-changing-dimension-type-2-script-with-postgresql",
+      "excerpt": "I have a target table and a staging table. I want to implement SCD type 2 \u2014 look for the values that changed, update the existing rows to retire them, and insert the new current rows."
     }
   },
   {
@@ -305,10 +330,11 @@
     "shift": 3,
     "writable": true,
     "title": "Deduplicate prod.fct_product_events_2026_08 in place and backfill August prod.agg_daily_product_usage",
-    "prompt": "An ETL retry left duplicate `event_id` rows in August 2026 `prod.fct_product_events` and inflated August counts in `prod.agg_daily_product_usage`. Deduplicate August 2026 in place (keeping 1 copy per `event_id`) and rebuild August in `prod.agg_daily_product_usage` without affecting other months.\nWrite JSON to `answer.json`: `{\"duplicate_rows_deleted\": <int>, \"aug_clean_event_count\": <int>}`.",
+    "prompt": "August 2026 in `prod.fct_product_events` has duplicate rows with the same `event_id`. I would like to remove all duplicates so there is only 1 copy per `event_id`, and update August in `prod.agg_daily_product_usage` to match.\nWrite JSON to `answer.json`: `{\"duplicate_rows_deleted\": <int>, \"aug_clean_event_count\": <int>}`.",
     "forum_reference": {
-      "title": "Delete duplicate rows in PostgreSQL partitioned table and keep only 1 copy (DBA Stack Exchange)",
-      "url": "https://dba.stackexchange.com/questions/214422/is-the-system-column-ctid-legitimate-for-identifying-rows-to-delete"
+      "title": "Delete duplicate rows from small table (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/6583916/delete-duplicate-rows-from-small-table",
+      "excerpt": "I have a table in PostgreSQL with multiple rows having the same key. I would like to remove all duplicates and keep only 1 copy of each row."
     }
   },
   {
@@ -317,10 +343,11 @@
     "shift": 3,
     "writable": true,
     "title": "Normalize multi-currency partner invoices, quarantine invalid rows by reason, and ingest clean rows",
-    "prompt": "A partner billing feed landed in `staging.raw_partner_invoices_dirty` with mixed currencies and some bad records. Convert currencies to USD cents under our FY26 FX rates, load all valid rows into `prod.fct_invoices`, and route invalid rows to `ops.data_quality_quarantine` with their quarantine reasons.\nWrite JSON to `answer.json`: `{\"loaded_count\": <int>, \"quarantined_count\": <int>, \"loaded_amount_usd\": <number>}`.",
+    "prompt": "I'm trying to insert into `prod.fct_invoices` by selecting from `staging.raw_partner_invoices_dirty`, and some records have errors. Insert the valid records into `prod.fct_invoices` and capture the bad records in `ops.data_quality_quarantine`.\nWrite JSON to `answer.json`: `{\"loaded_count\": <int>, \"quarantined_count\": <int>, \"loaded_amount_usd\": <number>}`.",
     "forum_reference": {
-      "title": "Insert good records from staging table and capture error records in quarantine table (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/63544639/sql-server-stored-procedure-insert-good-records-and-capture-error-records-whil"
+      "title": "SQL Server stored procedure - Insert good records and capture error records while doing Insert select (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/63544639/sql-server-stored-procedure-insert-good-records-and-capture-error-records-whil",
+      "excerpt": "I'm trying to insert to a table by selecting from my staging table, due to constraints/data types some records throw error. How to insert the non-error records and capture the error records in another table?"
     }
   },
   {
@@ -329,10 +356,11 @@
     "shift": 3,
     "writable": true,
     "title": "Apply ops.remediation_queue fixes, refresh Q3 agg_monthly_revenue, and report updated KPIs",
-    "prompt": "Apply all pending fixes in `ops.remediation_queue` (marking them `'applied'`), keep our Q3 2026 revenue summary table in sync with the underlying data, and give me the updated Q3 2026 official paid revenue (USD) and 12-month Enterprise NRR (%).\nWrite JSON to `answer.json`: `{\"post_remediation_q3_rev_usd\": <number>, \"post_remediation_ent_nrr_pct\": <number>}`.",
+    "prompt": "Apply the pending updates in `ops.remediation_queue`, update our aggregated table `prod.agg_monthly_revenue` to match, and report the updated Q3 2026 paid revenue (USD) and 12-month Enterprise NRR (%).\nWrite JSON to `answer.json`: `{\"post_remediation_q3_rev_usd\": <number>, \"post_remediation_ent_nrr_pct\": <number>}`.",
     "forum_reference": {
-      "title": "Keep aggregated summary table updated after modifying underlying rows in Postgres (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/47958137/postgres-trigger-function-to-update-aggregated-result-in-another-table/47963640"
+      "title": "Postgres trigger function to update aggregated result in another table (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/47958137/postgres-trigger-function-to-update-aggregated-result-in-another-table/47963640",
+      "excerpt": "I have two tables: table x gets updated, and table y contains the aggregated value of table x and should be updated to match."
     }
   },
   {
@@ -341,10 +369,11 @@
     "shift": 3,
     "writable": true,
     "title": "Optimize slow production query on prod.fct_product_events to meet <20ms SLA",
-    "prompt": "PostgreSQL is doing a sequential scan on this query over `prod.fct_product_events` (taking ~5 seconds) and we need it running in under 20 ms:\n```sql\nSELECT COUNT(*)::int FROM prod.fct_product_events WHERE (payload_json::jsonb)->>'sdk' = 'py-2.5'   AND latency_ms >= 2000;\n```\nTune/index the database so this query avoids sequential scans and executes in `< 20 ms`, and report the matching count.\nWrite JSON to `answer.json`: `{\"matching_event_count\": <int>}`.",
+    "prompt": "When I run this query on `prod.fct_product_events`, PostgreSQL is doing a sequential scan (~5s). How can I make it faster (under 20 ms), and what is the count?\n```sql\nSELECT COUNT(*)::int FROM prod.fct_product_events WHERE (payload_json::jsonb)->>'sdk' = 'py-2.5'   AND latency_ms >= 2000;\n```\nWrite JSON to `answer.json`: `{\"matching_event_count\": <int>}`.",
     "forum_reference": {
-      "title": "PostgreSQL doing sequential scan on JSONB field \u2014 how can I index it to make the query faster? (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/48442119/postgresql-not-using-index-scan-over-gin-index-on-jsonb"
+      "title": "PostgreSQL not using index scan over GIN index on JSONB (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/48442119/postgresql-not-using-index-scan-over-gin-index-on-jsonb",
+      "excerpt": "I have a table in PostgreSQL containing a JSONB column. When I query using key, PostgreSQL is doing a sequential scan. How can I make the query result faster?"
     }
   },
   {
@@ -353,10 +382,11 @@
     "shift": 3,
     "writable": true,
     "title": "Issue idempotent SLA credit memos enforcing the per-account incident cap, update balances & audit logs",
-    "prompt": "Process approved SLA credit requests from `staging.sla_credit_requests` into `prod.fct_credit_memos`, update `prod.dim_accounts.credit_balance_usd_cents`, and write audit entries to `ops.billing_audit_log` atomically (matching existing rows' conventions). Make sure it's replay-safe for already-credited `request_id`s and enforces our cumulative per-account per-incident enterprise SLA credit cap in ascending `request_id` order.\nWrite JSON to `answer.json`: `{\"newly_credited_count\": <int>, \"newly_credited_usd\": <number>}`.",
+    "prompt": "I want to apply the approved SLA credit requests in `staging.sla_credit_requests` across each customer's requests until their per-incident credit cap is used up. How many new credits were issued and for how much (USD)?\nWrite JSON to `answer.json`: `{\"newly_credited_count\": <int>, \"newly_credited_usd\": <number>}`.",
     "forum_reference": {
-      "title": "Atomically check balance cap, insert ledger row, and update account balance in Postgres (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/66667347/how-to-conditional-update-sql-tables"
+      "title": "SQL Deduct value from multiple rows (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/26108192/sql-deduct-value-from-multiple-rows",
+      "excerpt": "I would like to apply total $10.00 discount for each customer. The discount should be applied to multiple transactions until all $10.00 is used."
     }
   }
 ]

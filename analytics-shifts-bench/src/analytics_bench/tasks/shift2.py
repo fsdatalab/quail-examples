@@ -214,8 +214,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Official Q2->Q3 2026 account-level paid USD revenue waterfall",
             prompt=(
-                "I need a Q2 -> Q3 2026 official paid revenue breakdown (USD) split into the four waterfall "
-                "buckets: new business, expansion, contraction (positive USD), and churn (positive USD).\n"
+                "I need a SQL breakdown of Q2 -> Q3 2026 paid revenue (USD, excluding internal/sandbox) "
+                "into four buckets: New Business, Expansion, Contraction, and Churn (all positive USD).\n"
                 'Write JSON to `answer.json`: `{"new_usd": <number>, "expansion_usd": <number>, '
                 '"contraction_usd": <number>, "churn_usd": <number>}`.'
             ),
@@ -230,8 +230,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             metadata={
                 "tests": ["revenue_waterfall", "official_exclusions", "currency_status"],
                 "forum_reference": {
-                    "title": "SQL queries that show detailed MRR breakdowns (New, Expansion, Contraction, Churn) (Stack Overflow)",
+                    "title": "SQL Queries that show detailed MRR breakdowns (Stack Overflow)",
                     "url": "https://stackoverflow.com/questions/56136278/sql-queries-that-show-detailed-mrr-breakdowns",
+                    "excerpt": "I need to build a SQL query that will break down Total revenue/MRR into the different buckets: New Business, Expansion, Contraction, Churn.",
                 },
             },
         )
@@ -286,8 +287,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="14-day api_call activation rate for May 2026 enterprise leads (cross-partition temporal join)",
             prompt=(
-                "Out of valid May 2026 enterprise leads (non-internal accounts), how many — and what % — "
-                "ran an `api_call` within 14 days of signing up as a lead?\n"
+                "What count and percentage of valid May 2026 enterprise leads (non-internal accounts) "
+                "ran an `api_call` within 14 days of signing up?\n"
                 'Write JSON to `answer.json`: `{"total_leads": <int>, "activated_leads": <int>, "activation_pct": <number>}`.'
             ),
             oracle_sql=sql_2b3.strip(),
@@ -300,8 +301,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             metadata={
                 "tests": ["cross_partition_temporal_join", "fanout_exists_dedup"],
                 "forum_reference": {
-                    "title": "N-day engagement/activation relative to signup date in Postgres (Stack Overflow)",
+                    "title": "Create an engagement table relative to signup date (Stack Overflow)",
                     "url": "https://stackoverflow.com/questions/67270556/create-an-engagement-table-relative-to-signup-date",
+                    "excerpt": "I'm looking for a SQL query which will tell me what percentage of users were engaged within relative days since they signed up.",
                 },
             },
         )
@@ -353,9 +355,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Jan 2026 first-paid cohort M1/M3/M6 logo retention (%)",
             prompt=(
-                "For the official January 2026 first-paid customer cohort (accounts whose first ever paid invoice "
-                "was in Jan 2026), how big is the cohort and what is its Month 1 (Feb), Month 3 (Apr), and "
-                "Month 6 (Jul) paid retention rate (%)?\n"
+                "For the January 2026 first-paid customer cohort (excluding internal/sandbox), what is the "
+                "cohort size and monthly paid retention (%) in Month 1 (Feb), Month 3 (Apr), and Month 6 (Jul)?\n"
                 'Write JSON to `answer.json`: `{"cohort_size": <int>, "m1_retention_pct": <number>, '
                 '"m3_retention_pct": <number>, "m6_retention_pct": <number>}`.'
             ),
@@ -370,8 +371,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             metadata={
                 "tests": ["global_first_event_cohort", "logo_retention"],
                 "forum_reference": {
-                    "title": "SQL Retention Cohort Analysis by first transaction month (Stack Overflow)",
+                    "title": "SQL Retention Cohort Analysis (Stack Overflow)",
                     "url": "https://stackoverflow.com/questions/55649275/sql-retention-cohort-analysis",
+                    "excerpt": "I am trying to write a query for monthly retention, to calculate percentage of users returning from their initial start month and moving forward.",
                 },
             },
         )
@@ -437,9 +439,10 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Top Q3 lost enterprise objection and active MRR (base + add-ons) of affected accounts",
             prompt=(
-                "Looking through our Q3 2026 closed-lost enterprise sales call transcripts, what was the #1 "
-                "buyer objection, how many lost enterprise accounts brought it up, and how much active MRR "
-                "(base + add-ons, USD) do those accounts represent compared to lost enterprise accounts with other objections?\n"
+                "Grouping our Q3 2026 closed-lost enterprise sales call transcripts by objection theme, "
+                "which objection came up for the most accounts, how many accounts raised it, and what is "
+                "the total active MRR (including add-ons, USD) for those accounts vs the other closed-lost "
+                "enterprise accounts?\n"
                 'Write JSON to `answer.json`: `{"objection_category": <str>, "account_count": <int>, '
                 '"top_obj_mrr_usd": <number>, "other_obj_mrr_usd": <number>}`.'
             ),
@@ -454,8 +457,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             metadata={
                 "tests": ["cross_modal_join", "fanout_avoidance"],
                 "forum_reference": {
-                    "title": "Exploring solutions for analyzing free-text call transcripts in PostgreSQL (r/SQL)",
-                    "url": "https://www.reddit.com/r/SQL/comments/1ade07q/exploring_solutions_for_analyzing_free_text_data/",
+                    "title": "Group rows with similar strings (Stack Overflow)",
+                    "url": "https://stackoverflow.com/questions/31487583/group-rows-with-similar-strings",
+                    "excerpt": "I want to get total sales by grouping similar strings ... I cannot change the data in the table.",
                 },
             },
         )
@@ -492,9 +496,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="September 2026 query_run 30-minute user sessionization (gaps & islands)",
             prompt=(
-                "I want to group September 2026 `query_run` events into user sessions per `(account_id, user_id)`, "
-                "where a new session starts after more than 30 minutes of inactivity. How many sessions were there "
-                "in September and what was the average number of `query_run` events per session?\n"
+                "I want to divide September 2026 `query_run` events into user sessions (per `account_id`, "
+                "`user_id`) where more than 30 minutes of inactivity starts a new session. How many total "
+                "sessions were there and what was the average events per session?\n"
                 'Write JSON to `answer.json`: `{"total_sessions": <int>, "avg_events_per_session": <number>}`.'
             ),
             oracle_sql=sql_2b5_sess.strip(),
@@ -506,8 +510,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             metadata={
                 "tests": ["gaps_and_islands", "window_functions", "partition_pruning"],
                 "forum_reference": {
-                    "title": "Creating a session id based on a timestamp and a 30-minute inactivity timeout (Stack Overflow)",
+                    "title": "Creating a session id based on a timestamp and an activity window (timeout) (Stack Overflow)",
                     "url": "https://stackoverflow.com/questions/73452375/creating-a-session-id-based-on-a-timestamp-and-an-activity-window-timeout",
+                    "excerpt": "I have a hit dataset, and I want to divide this into sessions where inactivity for 30 minutes indicates the end of a session.",
                 },
             },
         )
@@ -556,9 +561,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Share of Q2->Q3 expanding enterprise accounts with higher deduplicated product usage",
             prompt=(
-                "Among official enterprise accounts whose paid revenue grew from Q2 to Q3 2026 (paying in both "
-                "quarters), how many accounts expanded and what % of them also had more distinct product events "
-                "in Q3 than Q2?\n"
+                "For enterprise accounts (non-internal, non-sandbox) whose paid revenue increased from "
+                "Q2 to Q3 2026 (paying in both quarters), how many accounts expanded and what % also had "
+                "an increase in distinct product events from Q2 to Q3?\n"
                 'Write JSON to `answer.json`: `{"expanding_accounts": <int>, "pct_higher_usage": <number>}`.'
             ),
             oracle_sql=sql_2b6_exp.strip(),
@@ -570,8 +575,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             metadata={
                 "tests": ["multi_partition_indexed_probe", "august_dedup", "official_exclusions"],
                 "forum_reference": {
-                    "title": "Calculate period-over-period usage increase per customer in SQL (Stack Overflow)",
+                    "title": "Get month over month increase in usage for each customer (Stack Overflow)",
                     "url": "https://stackoverflow.com/questions/38521881/get-month-over-month-increase-in-usage-for-each-customer",
+                    "excerpt": "Get period-over-period increase in usage for each customer.",
                 },
             },
         )
@@ -643,10 +649,10 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Isolate Sep query_run SDK latency regression and quantify impacted enterprise MRR",
             prompt=(
-                "P95 latency on `query_run` events spiked in September 2026. Which SDK regressed, what date "
-                "(`YYYY-MM-DD`) did it start, what was its post-regression p95 latency (ms) through Sep 30, "
-                "and how many official enterprise accounts (and how much active MRR, base + add-ons) hit "
-                "at least one 2s+ query during the regression?\n"
+                "Looking at daily p95 latency on September 2026 `query_run` events by SDK, which SDK spiked, "
+                "what date (`YYYY-MM-DD`) did it start, what was its p95 latency (ms) from that date through "
+                "Sep 30, and how many enterprise accounts (and active MRR including add-ons, USD) hit at "
+                "least one >=2000 ms query during that period?\n"
                 'Write JSON to `answer.json`: `{"sdk": <str>, "start_date": <str>, "post_p95_ms": <number>, '
                 '"impacted_enterprise_accounts": <int>, "impacted_mrr_usd": <number>}`.'
             ),
@@ -662,8 +668,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             metadata={
                 "tests": ["jsonb_extraction", "percentile_cont", "partition_pruning", "fanout_mrr_blast_radius"],
                 "forum_reference": {
-                    "title": "Running percentile/median aggregates over JSONB grouped by date in Postgres (Stack Overflow)",
+                    "title": "Running a median aggregate over jsonb and grouping by day/month/year etc (Stack Overflow)",
                     "url": "https://stackoverflow.com/questions/70279638/running-a-median-aggregate-over-jsonb-and-grouping-by-day-month-year-etc",
+                    "excerpt": "I'm trying to run a median/percentile aggregation over some jsonb, grouped by day.",
                 },
             },
         )
@@ -720,9 +727,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Q3 2026 peak and average daily active official subscriptions",
             prompt=(
-                "I'm trying to get a daily count of active official subscriptions across Q3 2026 "
-                "(`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`, earliest if tied) had the peak "
-                "count, what was that peak, and what was the average daily active count for the quarter?\n"
+                "Using Postgres, I'm trying to get a count of active subscriptions (excluding internal/sandbox) "
+                "by day across Q3 2026 (`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`, earliest if tied) "
+                "had the peak count, what was that peak, and what was the average daily count?\n"
                 'Write JSON to `answer.json`: `{"peak_date": <str>, "peak_active_subs": <int>, '
                 '"avg_daily_active_subs": <number>}`.'
             ),
@@ -736,8 +743,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             metadata={
                 "tests": ["date_spining_interval_sweep", "half_open_boundary", "official_exclusions"],
                 "forum_reference": {
-                    "title": "Count active entities by day between start_date and end_date in Postgres (Stack Overflow)",
+                    "title": "Count entities by date that fall between start date and end date (postgres) (Stack Overflow)",
                     "url": "https://stackoverflow.com/questions/51862294/count-entities-by-date-that-fall-between-start-date-and-end-date-postgres",
+                    "excerpt": "Using Postgres, I'm trying to get a count of active entities by day. For each entity I have a start date, an end date.",
                 },
             },
         )

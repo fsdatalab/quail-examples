@@ -215,7 +215,9 @@ Reference schema and policies for the writable operational database:
     duplicate within batch; keep lowest `raw_row_id`).
 - **`ops.webhook_state`:** Canonical latest subscription status table keyed by `subscription_id`.
 - **`prod.fct_credit_memos` & `prod.dim_accounts.credit_balance_usd_cents`:** SLA credit ledger;
-  per-account cumulative incident credits are capped at **$1,000.00 (`100,000` cents)** per `incident_ref`.
+  per-account cumulative incident credits are capped at **$1,000.00 (`100,000` cents)** per `incident_ref`
+  (including pre-issued memos), applied in ascending `request_id` order, updating `credit_balance_usd_cents`
+  and logging each issued memo to `ops.billing_audit_log` (`action = 'sla_credit_issued'`).
 """
 
 
