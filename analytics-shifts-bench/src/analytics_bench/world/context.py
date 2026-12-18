@@ -173,8 +173,8 @@ def _operational_notes_full(cfg: WorldConfig) -> str:
   (`USD`, `EUR`, `GBP`) with fixed FY26 finance reporting FX rates (`EUR -> USD`: {cfg.eur_to_usd},
   `GBP -> USD`: {cfg.gbp_to_usd}). Always use `amount_usd_cents / 100.0` and filter `status = 'paid'`
   for USD revenue.
-- **Official NRR exclusions:** Exclude `prod.dim_accounts.is_internal = TRUE` and
-  `plan_tier = 'free_sandbox'` from official NRR calculations.
+- **Company-wide customer reporting exclusions:** All customer, revenue, subscription, cohort,
+  and NRR reporting excludes `prod.dim_accounts.is_internal = TRUE` and `plan_tier = 'free_sandbox'`.
 - **SCD Type 2 historical segment attribution:** `prod.dim_accounts` (and
   `prod.agg_monthly_revenue`) store only each account's CURRENT segment and plan tier.
   Because accounts upgrade segments mid-year, point-in-time historical revenue attribution

@@ -18,7 +18,7 @@
     "shift": 1,
     "writable": false,
     "title": "Q3 2026 non-internal paid invoice revenue in USD (rollup + currency/status)",
-    "prompt": "I would like the sum of every paid invoice amount converted to USD for Q3 2026 (excluding internal accounts).\nWrite JSON to `answer.json`: `{\"paid_revenue_usd\": <number>}`.",
+    "prompt": "I would like the sum of every paid invoice amount converted to USD for Q3 2026.\nWrite JSON to `answer.json`: `{\"paid_revenue_usd\": <number>}`.",
     "forum_reference": {
       "title": "Sum of multiple invoices amount converted to a currency (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/34292347/sum-of-multiple-invoices-amount-converted-to-a-currency",
@@ -70,7 +70,7 @@
     "shift": 1,
     "writable": false,
     "title": "Top enterprise industry by Q2->Q3 USD revenue increase",
-    "prompt": "Which industry had the highest dollar growth in non-internal enterprise paid revenue between Q2 2026 and Q3 2026? How much (USD)?\nWrite JSON to `answer.json`: `{\"industry\": <str>, \"revenue_increase_usd\": <number>}`.",
+    "prompt": "Which industry had the highest dollar growth in enterprise paid revenue between Q2 2026 and Q3 2026? How much (USD)?\nWrite JSON to `answer.json`: `{\"industry\": <str>, \"revenue_increase_usd\": <number>}`.",
     "forum_reference": {
       "title": "highest percentage growth (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/46149996/highest-percentage-growth",
@@ -83,7 +83,7 @@
     "shift": 1,
     "writable": false,
     "title": "Sep 2026 paid-invoice rate for Aug 2026 alert vs non-alert active accounts",
-    "prompt": "Among non-internal accounts active in August 2026, what % paid an invoice in September 2026 for accounts with an `alert_trigger` event in August vs accounts without one?\nWrite JSON to `answer.json`: `{\"alert_paid_pct\": <number>, \"no_alert_paid_pct\": <number>}`.",
+    "prompt": "Among customer accounts active in August 2026, what % paid an invoice in September 2026 for accounts with an `alert_trigger` event in August vs accounts without one?\nWrite JSON to `answer.json`: `{\"alert_paid_pct\": <number>, \"no_alert_paid_pct\": <number>}`.",
     "forum_reference": {
       "title": "How to get a conditional calculation that I want with SQL (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/69963926/how-to-get-a-conditional-calculation-that-i-want-with-sql",
@@ -161,7 +161,7 @@
     "shift": 1,
     "writable": false,
     "title": "Q1 2026 official enterprise cohort active MRR (w/ addons) and Q3 paid revenue",
-    "prompt": "For enterprise accounts created in Q1 2026 (excluding internal/sandbox accounts), how many accounts are in that cohort, what is their current active MRR (including add-ons, USD), and how much paid revenue did they generate in Q3 2026?\nWrite JSON to `answer.json`: `{\"cohort_accounts\": <int>, \"active_total_mrr_usd\": <number>, \"q3_paid_revenue_usd\": <number>}`.",
+    "prompt": "For enterprise accounts created in Q1 2026, how many accounts are in that cohort, what is their current active MRR (including add-ons, USD), and how much paid revenue did they generate in Q3 2026?\nWrite JSON to `answer.json`: `{\"cohort_accounts\": <int>, \"active_total_mrr_usd\": <number>, \"q3_paid_revenue_usd\": <number>}`.",
     "forum_reference": {
       "title": "LTV analysis in SQL, group users by month of user creation then sum their all-time revenue (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/49151232/ltv-analysis-in-sql-group-users-by-month-of-user-creation-then-sum-their-all-ti",
@@ -174,7 +174,7 @@
     "shift": 1,
     "writable": false,
     "title": "Point-in-time Q1 2026 enterprise revenue vs current-segment attribution discrepancy",
-    "prompt": "For Q1 2026 paid invoices, how much revenue (USD) and how many paying accounts belonged to customers who were in the `enterprise` segment at that time (excluding internal/sandbox), and what is the USD difference (current minus historical) if we used their current segment instead?\nWrite JSON to `answer.json`: `{\"pit_q1_ent_rev_usd\": <number>, \"pit_q1_ent_accounts\": <int>, \"current_segment_overcount_usd\": <number>}`.",
+    "prompt": "For Q1 2026 paid invoices, how much revenue (USD) and how many paying accounts belonged to customers who were in the `enterprise` segment at that time, and how much would using each account's current segment overstate it (USD)?\nWrite JSON to `answer.json`: `{\"pit_q1_ent_rev_usd\": <number>, \"pit_q1_ent_accounts\": <int>, \"current_segment_overcount_usd\": <number>}`.",
     "forum_reference": {
       "title": "Join Fact table to SCD Type 2 ... how to write query? (DBA Stack Exchange)",
       "url": "https://dba.stackexchange.com/questions/184639/join-fact-table-to-scd-type-2-how-to-write-query-sql-server",
@@ -187,7 +187,7 @@
     "shift": 2,
     "writable": false,
     "title": "Official Q2->Q3 2026 account-level paid USD revenue waterfall",
-    "prompt": "I need a SQL breakdown of Q2 -> Q3 2026 paid revenue (USD, excluding internal/sandbox) into four buckets: New Business, Expansion, Contraction, and Churn (all positive USD).\nWrite JSON to `answer.json`: `{\"new_usd\": <number>, \"expansion_usd\": <number>, \"contraction_usd\": <number>, \"churn_usd\": <number>}`.",
+    "prompt": "I need a breakdown of Q2 -> Q3 2026 paid revenue (USD) into four buckets: New Business, Expansion, Contraction, and Churn.\nWrite JSON to `answer.json`: `{\"new_usd\": <number>, \"expansion_usd\": <number>, \"contraction_usd\": <number>, \"churn_usd\": <number>}`.",
     "forum_reference": {
       "title": "SQL Queries that show detailed MRR breakdowns (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/56136278/sql-queries-that-show-detailed-mrr-breakdowns",
@@ -200,7 +200,7 @@
     "shift": 2,
     "writable": false,
     "title": "14-day api_call activation rate for May 2026 enterprise leads (cross-partition temporal join)",
-    "prompt": "What count and percentage of valid May 2026 enterprise leads (non-internal accounts) ran an `api_call` within 14 days of signing up?\nWrite JSON to `answer.json`: `{\"total_leads\": <int>, \"activated_leads\": <int>, \"activation_pct\": <number>}`.",
+    "prompt": "What count and percentage of May 2026 enterprise leads ran an `api_call` within 14 days of signing up?\nWrite JSON to `answer.json`: `{\"total_leads\": <int>, \"activated_leads\": <int>, \"activation_pct\": <number>}`.",
     "forum_reference": {
       "title": "Create an engagement table relative to signup date (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/67270556/create-an-engagement-table-relative-to-signup-date",
@@ -213,7 +213,7 @@
     "shift": 2,
     "writable": false,
     "title": "Jan 2026 first-paid cohort M1/M3/M6 logo retention (%)",
-    "prompt": "For the January 2026 first-paid customer cohort (excluding internal/sandbox), what is the cohort size and monthly paid retention (%) in Month 1 (Feb), Month 3 (Apr), and Month 6 (Jul)?\nWrite JSON to `answer.json`: `{\"cohort_size\": <int>, \"m1_retention_pct\": <number>, \"m3_retention_pct\": <number>, \"m6_retention_pct\": <number>}`.",
+    "prompt": "For the January 2026 first-paid customer cohort, what is the cohort size and monthly paid retention (%) in Month 1 (Feb), Month 3 (Apr), and Month 6 (Jul)?\nWrite JSON to `answer.json`: `{\"cohort_size\": <int>, \"m1_retention_pct\": <number>, \"m3_retention_pct\": <number>, \"m6_retention_pct\": <number>}`.",
     "forum_reference": {
       "title": "SQL Retention Cohort Analysis (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/55649275/sql-retention-cohort-analysis",
@@ -252,7 +252,7 @@
     "shift": 2,
     "writable": false,
     "title": "Share of Q2->Q3 expanding enterprise accounts with higher deduplicated product usage",
-    "prompt": "For enterprise accounts (non-internal, non-sandbox) whose paid revenue increased from Q2 to Q3 2026 (paying in both quarters), how many accounts expanded and what % also had an increase in distinct product events from Q2 to Q3?\nWrite JSON to `answer.json`: `{\"expanding_accounts\": <int>, \"pct_higher_usage\": <number>}`.",
+    "prompt": "For enterprise accounts whose paid revenue increased from Q2 to Q3 2026, how many accounts expanded and what % also had an increase in distinct product events from Q2 to Q3?\nWrite JSON to `answer.json`: `{\"expanding_accounts\": <int>, \"pct_higher_usage\": <number>}`.",
     "forum_reference": {
       "title": "Get month over month increase in usage for each customer (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/38521881/get-month-over-month-increase-in-usage-for-each-customer",
@@ -265,7 +265,7 @@
     "shift": 2,
     "writable": false,
     "title": "Isolate Sep query_run SDK latency regression and quantify impacted enterprise MRR",
-    "prompt": "Looking at daily p95 latency on September 2026 `query_run` events by SDK, which SDK spiked, what date (`YYYY-MM-DD`) did it start, what was its p95 latency (ms) from that date through Sep 30, and how many enterprise accounts (and active MRR including add-ons, USD) hit at least one >=2000 ms query during that period?\nWrite JSON to `answer.json`: `{\"sdk\": <str>, \"start_date\": <str>, \"post_p95_ms\": <number>, \"impacted_enterprise_accounts\": <int>, \"impacted_mrr_usd\": <number>}`.",
+    "prompt": "Looking at daily p95 latency on September 2026 `query_run` events by SDK, which SDK spiked, what date (`YYYY-MM-DD`) did it start, what was its p95 latency (ms) from that date through Sep 30, and how many enterprise accounts (and active MRR including add-ons, USD) hit at least one slow (2s+) query during that period?\nWrite JSON to `answer.json`: `{\"sdk\": <str>, \"start_date\": <str>, \"post_p95_ms\": <number>, \"impacted_enterprise_accounts\": <int>, \"impacted_mrr_usd\": <number>}`.",
     "forum_reference": {
       "title": "Running a median aggregate over jsonb and grouping by day/month/year etc (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/70279638/running-a-median-aggregate-over-jsonb-and-grouping-by-day-month-year-etc",
@@ -278,7 +278,7 @@
     "shift": 2,
     "writable": false,
     "title": "Q3 2026 peak and average daily active official subscriptions",
-    "prompt": "Using Postgres, I'm trying to get a count of active subscriptions (excluding internal/sandbox) by day across Q3 2026 (`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`, earliest if tied) had the peak count, what was that peak, and what was the average daily count?\nWrite JSON to `answer.json`: `{\"peak_date\": <str>, \"peak_active_subs\": <int>, \"avg_daily_active_subs\": <number>}`.",
+    "prompt": "Using Postgres, I'm trying to get a count of active subscriptions by day across Q3 2026 (`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`) had the peak count, what was that peak, and what was the average daily count?\nWrite JSON to `answer.json`: `{\"peak_date\": <str>, \"peak_active_subs\": <int>, \"avg_daily_active_subs\": <number>}`.",
     "forum_reference": {
       "title": "Count entities by date that fall between start date and end date (postgres) (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/51862294/count-entities-by-date-that-fall-between-start-date-and-end-date-postgres",

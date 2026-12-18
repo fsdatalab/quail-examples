@@ -214,8 +214,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Official Q2->Q3 2026 account-level paid USD revenue waterfall",
             prompt=(
-                "I need a SQL breakdown of Q2 -> Q3 2026 paid revenue (USD, excluding internal/sandbox) "
-                "into four buckets: New Business, Expansion, Contraction, and Churn (all positive USD).\n"
+                "I need a breakdown of Q2 -> Q3 2026 paid revenue (USD) into four buckets: "
+                "New Business, Expansion, Contraction, and Churn.\n"
                 'Write JSON to `answer.json`: `{"new_usd": <number>, "expansion_usd": <number>, '
                 '"contraction_usd": <number>, "churn_usd": <number>}`.'
             ),
@@ -224,8 +224,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             fields={
                 "new_usd": FieldSpec("float", float(rows[0][0]), rel_tol=0.005, abs_tol=5.0),
                 "expansion_usd": FieldSpec("float", float(rows[0][1]), rel_tol=0.005, abs_tol=5.0),
-                "contraction_usd": FieldSpec("float", float(rows[0][2]), rel_tol=0.005, abs_tol=5.0),
-                "churn_usd": FieldSpec("float", float(rows[0][3]), rel_tol=0.005, abs_tol=5.0),
+                "contraction_usd": FieldSpec("float", float(rows[0][2]), rel_tol=0.005, abs_tol=5.0, abs_match=True),
+                "churn_usd": FieldSpec("float", float(rows[0][3]), rel_tol=0.005, abs_tol=5.0, abs_match=True),
             },
             metadata={
                 "tests": ["revenue_waterfall", "official_exclusions", "currency_status"],
@@ -287,8 +287,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="14-day api_call activation rate for May 2026 enterprise leads (cross-partition temporal join)",
             prompt=(
-                "What count and percentage of valid May 2026 enterprise leads (non-internal accounts) "
-                "ran an `api_call` within 14 days of signing up?\n"
+                "What count and percentage of May 2026 enterprise leads ran an `api_call` within "
+                "14 days of signing up?\n"
                 'Write JSON to `answer.json`: `{"total_leads": <int>, "activated_leads": <int>, "activation_pct": <number>}`.'
             ),
             oracle_sql=sql_2b3.strip(),
@@ -355,8 +355,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Jan 2026 first-paid cohort M1/M3/M6 logo retention (%)",
             prompt=(
-                "For the January 2026 first-paid customer cohort (excluding internal/sandbox), what is the "
-                "cohort size and monthly paid retention (%) in Month 1 (Feb), Month 3 (Apr), and Month 6 (Jul)?\n"
+                "For the January 2026 first-paid customer cohort, what is the cohort size and monthly "
+                "paid retention (%) in Month 1 (Feb), Month 3 (Apr), and Month 6 (Jul)?\n"
                 'Write JSON to `answer.json`: `{"cohort_size": <int>, "m1_retention_pct": <number>, '
                 '"m3_retention_pct": <number>, "m6_retention_pct": <number>}`.'
             ),
@@ -561,9 +561,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Share of Q2->Q3 expanding enterprise accounts with higher deduplicated product usage",
             prompt=(
-                "For enterprise accounts (non-internal, non-sandbox) whose paid revenue increased from "
-                "Q2 to Q3 2026 (paying in both quarters), how many accounts expanded and what % also had "
-                "an increase in distinct product events from Q2 to Q3?\n"
+                "For enterprise accounts whose paid revenue increased from Q2 to Q3 2026, how many "
+                "accounts expanded and what % also had an increase in distinct product events from Q2 to Q3?\n"
                 'Write JSON to `answer.json`: `{"expanding_accounts": <int>, "pct_higher_usage": <number>}`.'
             ),
             oracle_sql=sql_2b6_exp.strip(),
@@ -652,7 +651,7 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
                 "Looking at daily p95 latency on September 2026 `query_run` events by SDK, which SDK spiked, "
                 "what date (`YYYY-MM-DD`) did it start, what was its p95 latency (ms) from that date through "
                 "Sep 30, and how many enterprise accounts (and active MRR including add-ons, USD) hit at "
-                "least one >=2000 ms query during that period?\n"
+                "least one slow (2s+) query during that period?\n"
                 'Write JSON to `answer.json`: `{"sdk": <str>, "start_date": <str>, "post_p95_ms": <number>, '
                 '"impacted_enterprise_accounts": <int>, "impacted_mrr_usd": <number>}`.'
             ),
@@ -727,9 +726,9 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=2,
             title="Q3 2026 peak and average daily active official subscriptions",
             prompt=(
-                "Using Postgres, I'm trying to get a count of active subscriptions (excluding internal/sandbox) "
-                "by day across Q3 2026 (`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`, earliest if tied) "
-                "had the peak count, what was that peak, and what was the average daily count?\n"
+                "Using Postgres, I'm trying to get a count of active subscriptions by day across Q3 2026 "
+                "(`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`) had the peak count, what was "
+                "that peak, and what was the average daily count?\n"
                 'Write JSON to `answer.json`: `{"peak_date": <str>, "peak_active_subs": <int>, '
                 '"avg_daily_active_subs": <number>}`.'
             ),

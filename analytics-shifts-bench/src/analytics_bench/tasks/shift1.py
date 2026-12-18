@@ -83,8 +83,7 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Q3 2026 non-internal paid invoice revenue in USD (rollup + currency/status)",
             prompt=(
-                "I would like the sum of every paid invoice amount converted to USD for Q3 2026 "
-                "(excluding internal accounts).\n"
+                "I would like the sum of every paid invoice amount converted to USD for Q3 2026.\n"
                 'Write JSON to `answer.json`: `{"paid_revenue_usd": <number>}`.'
             ),
             oracle_sql=sql_1a2.strip(),
@@ -261,8 +260,8 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Top enterprise industry by Q2->Q3 USD revenue increase",
             prompt=(
-                "Which industry had the highest dollar growth in non-internal enterprise paid revenue "
-                "between Q2 2026 and Q3 2026? How much (USD)?\n"
+                "Which industry had the highest dollar growth in enterprise paid revenue between "
+                "Q2 2026 and Q3 2026? How much (USD)?\n"
                 'Write JSON to `answer.json`: `{"industry": <str>, "revenue_increase_usd": <number>}`.'
             ),
             oracle_sql=sql_1a6.strip(),
@@ -316,7 +315,7 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Sep 2026 paid-invoice rate for Aug 2026 alert vs non-alert active accounts",
             prompt=(
-                "Among non-internal accounts active in August 2026, what % paid an invoice in September 2026 "
+                "Among customer accounts active in August 2026, what % paid an invoice in September 2026 "
                 "for accounts with an `alert_trigger` event in August vs accounts without one?\n"
                 'Write JSON to `answer.json`: `{"alert_paid_pct": <number>, "no_alert_paid_pct": <number>}`.'
             ),
@@ -659,9 +658,9 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Q1 2026 official enterprise cohort active MRR (w/ addons) and Q3 paid revenue",
             prompt=(
-                "For enterprise accounts created in Q1 2026 (excluding internal/sandbox accounts), how many "
-                "accounts are in that cohort, what is their current active MRR (including add-ons, USD), "
-                "and how much paid revenue did they generate in Q3 2026?\n"
+                "For enterprise accounts created in Q1 2026, how many accounts are in that cohort, "
+                "what is their current active MRR (including add-ons, USD), and how much paid revenue "
+                "did they generate in Q3 2026?\n"
                 'Write JSON to `answer.json`: `{"cohort_accounts": <int>, '
                 '"active_total_mrr_usd": <number>, "q3_paid_revenue_usd": <number>}`.'
             ),
@@ -726,8 +725,8 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             title="Point-in-time Q1 2026 enterprise revenue vs current-segment attribution discrepancy",
             prompt=(
                 "For Q1 2026 paid invoices, how much revenue (USD) and how many paying accounts belonged "
-                "to customers who were in the `enterprise` segment at that time (excluding internal/sandbox), "
-                "and what is the USD difference (current minus historical) if we used their current segment instead?\n"
+                "to customers who were in the `enterprise` segment at that time, and how much would using "
+                "each account's current segment overstate it (USD)?\n"
                 'Write JSON to `answer.json`: `{"pit_q1_ent_rev_usd": <number>, '
                 '"pit_q1_ent_accounts": <int>, "current_segment_overcount_usd": <number>}`.'
             ),

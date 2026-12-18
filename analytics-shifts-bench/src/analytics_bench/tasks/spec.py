@@ -17,6 +17,7 @@ class FieldSpec:
     rel_tol: float = 0.01  # 1% relative tolerance for float/derived metrics
     abs_tol: float = 0.15  # absolute tolerance fallback (e.g. for small pp deltas)
     aliases: list[str] = field(default_factory=list)
+    abs_match: bool = False  # if True, compare abs(actual) vs abs(expected) (e.g. contraction/churn sign)
 
 
 @dataclass
@@ -109,6 +110,8 @@ def _grade_field(spec: FieldSpec, actual: Any) -> tuple[bool, str]:
         if num is None:
             return False, f"expected float, got {actual!r}"
         exp = float(spec.expected)
+        if spec.abs_match:
+            num, exp = abs(num), abs(exp)
         tol = max(spec.abs_tol, abs(exp) * spec.rel_tol)
         ok = abs(num - exp) <= tol
         return ok, f"got={num:.4f}, expected={exp:.4f} (tol={tol:.4f})"

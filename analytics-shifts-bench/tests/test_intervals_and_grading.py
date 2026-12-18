@@ -279,6 +279,9 @@ class TestPromptRealismAndForumReferences(unittest.TestCase):
                 "#finance",
                 "ops.slack_messages",
                 "context/",
+                "excluding internal",
+                "non-internal",
+                "non-sandbox",
             ]
             for task in tasks:
                 fr = task.metadata.get("forum_reference")
