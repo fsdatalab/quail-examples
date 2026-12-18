@@ -10,7 +10,7 @@ from analytics_bench.engines.postgres import (
     DEFAULT_COW_BASE_DIR,
     PostgresCoWBrancher,
     PostgresEngine,
-    overlayfs_cow_available,
+    reflink_cow_available,
 )
 from analytics_bench.tasks.runner import (
     format_summary_table,
@@ -49,7 +49,7 @@ def _rw_dsn(db_name: str, rw_user: str = DEFAULT_RW_USER, rw_pw: str = DEFAULT_R
 
 def _compile_write_tasks(cfg: WorldConfig, cow_base_dir: Path = DEFAULT_COW_BASE_DIR) -> list:
     """Compile all 8 write task specs from the FULL-scale CoW base when available, else template DB."""
-    if overlayfs_cow_available(cow_base_dir):
+    if reflink_cow_available(cow_base_dir):
         brancher = PostgresCoWBrancher(base_dir=cow_base_dir)
         handle = brancher.create_branch(
             db_name=cfg.db_name,
@@ -123,7 +123,7 @@ def main() -> int:
     if args.cmd == "setup-db":
         cfg = WorldConfig.from_seed(args.seed, fast_scale=args.fast_scale)
         stats_ro = build_postgres_warehouse(cfg, admin_dsn=args.admin_dsn)
-        if not args.no_cow and overlayfs_cow_available():
+        if not args.no_cow and reflink_cow_available():
             stats_rw = build_cow_oltp_base(cfg, base_dir=str(args.cow_base_dir))
             print(json.dumps({"warehouse": stats_ro, "cow_oltp_base": stats_rw}, indent=2))
         else:

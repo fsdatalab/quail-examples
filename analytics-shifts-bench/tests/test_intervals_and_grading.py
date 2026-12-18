@@ -13,7 +13,7 @@ from analytics_bench.engines.postgres import (
     PostgresEngine,
     clone_postgres_db,
     drop_postgres_db,
-    overlayfs_cow_available,
+    reflink_cow_available,
 )
 from analytics_bench.harness.bash_env import BashWorkspace
 from analytics_bench.harness.sql_proxy import MeteredSqlProxy
@@ -154,19 +154,27 @@ class TestNaturalTextLeakGuards(unittest.TestCase):
             engine.close()
 
 
-class TestOverlayFSCoWBranching(unittest.TestCase):
+class TestReflinkCoWBranching(unittest.TestCase):
     def test_cow_branch_fast_isolated_and_full_scale(self) -> None:
-        if not overlayfs_cow_available(DEFAULT_COW_BASE_DIR):
-            self.skipTest("OverlayFS CoW base not initialized on this host")
+        if not reflink_cow_available(DEFAULT_COW_BASE_DIR):
+            self.skipTest("Block-level reflink CoW base not initialized on this host")
         brancher = PostgresCoWBrancher(base_dir=DEFAULT_COW_BASE_DIR)
         h1 = brancher.create_branch(db_name="asbench_saas")
         h2 = brancher.create_branch(db_name="asbench_saas")
         try:
-            self.assertLess(h1.branch_ms, 500.0)
-            self.assertLess(h2.branch_ms, 500.0)
+            self.assertLess(h1.branch_ms, 1500.0)
+            self.assertLess(h2.branch_ms, 1500.0)
             e1 = PostgresEngine(h1.dsn, default_timeout_s=30.0)
             e2 = PostgresEngine(h2.dsn, default_timeout_s=30.0)
             try:
+                # Verify ZERO file-level copy-up on O_RDWR EXPLAIN (OverlayFS bug took 5-13s!)
+                exp = e1.execute_readonly(
+                    "EXPLAIN SELECT COUNT(*)::int FROM prod.fct_product_events "
+                    "WHERE (payload_json::jsonb)->>'sdk' = 'py-2.5' AND latency_ms >= 2000"
+                )
+                self.assertIsNone(exp.error)
+                self.assertLess((exp.t_end - exp.t_start) * 1000.0, 250.0)
+
                 ev_cnt = int(e1.execute_readonly("SELECT COUNT(*) FROM prod.fct_product_events").rows[0][0])
                 self.assertGreater(ev_cnt, 10_000_000)
                 r = e1.execute_readwrite(

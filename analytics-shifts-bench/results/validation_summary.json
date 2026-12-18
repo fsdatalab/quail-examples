@@ -1,15 +1,15 @@
 {
-  "version": "v6",
+  "version": "v7",
   "total_tasks": 30,
   "total_rollouts": 180,
   "cow_branching": {
-    "engine": "stock PostgreSQL 16 + Linux kernel OverlayFS (100% open-source)",
+    "engine": "stock PostgreSQL 16 + Linux XFS reflink=1 block-level CoW (100% open-source, zero copy-up on O_RDWR)",
     "base_db_rows": "~15M (10.88M prod.fct_product_events, 2.4M raw.web_events_v1, 15k ops.slack_messages)",
     "base_pgdata_size_gb": 4.3,
-    "branches_measured": 48,
-    "branch_create_median_ms": 116.1,
-    "branch_create_mean_ms": 122.3,
-    "branch_create_max_ms": 163.0
+    "branches_measured": 10,
+    "branch_create_median_ms": 156.2,
+    "branch_create_mean_ms": 156.8,
+    "branch_create_max_ms": 164.2
   },
   "models": [
     "gemini-3.1-flash-lite",
@@ -35,42 +35,48 @@
         "pass_at_250ms": 0.1,
         "pass_at_500ms": 0.1667,
         "pass_at_1000ms": 0.2,
-        "passed_session_sql_mean_ms": 3429.8,
+        "sum_session_sql_all_s": 71.36,
+        "sum_session_sql_passed_s": 41.39,
+        "passed_session_sql_mean_ms": 4139.3,
         "passed_session_sql_median_ms": 402.9,
-        "passed_sum_sq_latency_mean_s2": 17.5266,
+        "passed_sum_sq_latency_mean_s2": 22.6718,
         "passed_sum_sq_latency_median_s2": 0.0273,
-        "passed_queries_per_session_mean": 11,
-        "turns_per_session_mean": 18.7
+        "passed_queries_per_session_mean": 12.9,
+        "turns_per_session_mean": 19.5
       },
       "full": {
         "n": 30,
         "passed": 12,
         "pass_rate": 0.4,
-        "pass_at_250ms": 0.1667,
-        "pass_at_500ms": 0.2333,
-        "pass_at_1000ms": 0.3,
-        "passed_session_sql_mean_ms": 3933.6,
-        "passed_session_sql_median_ms": 351.9,
-        "passed_sum_sq_latency_mean_s2": 13.7445,
-        "passed_sum_sq_latency_median_s2": 0.0222,
-        "passed_queries_per_session_mean": 15.9,
-        "turns_per_session_mean": 18.9
+        "pass_at_250ms": 0.2,
+        "pass_at_500ms": 0.2667,
+        "pass_at_1000ms": 0.3333,
+        "sum_session_sql_all_s": 45.36,
+        "sum_session_sql_passed_s": 7.98,
+        "passed_session_sql_mean_ms": 665.2,
+        "passed_session_sql_median_ms": 254.4,
+        "passed_sum_sq_latency_mean_s2": 0.3438,
+        "passed_sum_sq_latency_median_s2": 0.0133,
+        "passed_queries_per_session_mean": 11.2,
+        "turns_per_session_mean": 18.6
       }
     },
     "gemini-4-hydrogen": {
       "none": {
         "n": 30,
-        "passed": 29,
-        "pass_rate": 0.9667,
-        "pass_at_250ms": 0.2333,
-        "pass_at_500ms": 0.3333,
-        "pass_at_1000ms": 0.6,
-        "passed_session_sql_mean_ms": 1300.4,
-        "passed_session_sql_median_ms": 654.0,
-        "passed_sum_sq_latency_mean_s2": 2.3618,
-        "passed_sum_sq_latency_median_s2": 0.2082,
-        "passed_queries_per_session_mean": 25.8,
-        "turns_per_session_mean": 12.7
+        "passed": 28,
+        "pass_rate": 0.9333,
+        "pass_at_250ms": 0.2667,
+        "pass_at_500ms": 0.4,
+        "pass_at_1000ms": 0.6333,
+        "sum_session_sql_all_s": 31.26,
+        "sum_session_sql_passed_s": 27.73,
+        "passed_session_sql_mean_ms": 990.2,
+        "passed_session_sql_median_ms": 612.8,
+        "passed_sum_sq_latency_mean_s2": 2.1915,
+        "passed_sum_sq_latency_median_s2": 0.0841,
+        "passed_queries_per_session_mean": 24.8,
+        "turns_per_session_mean": 12.4
       },
       "full": {
         "n": 30,
@@ -79,11 +85,13 @@
         "pass_at_250ms": 0.4333,
         "pass_at_500ms": 0.5333,
         "pass_at_1000ms": 0.6667,
-        "passed_session_sql_mean_ms": 2897.3,
+        "sum_session_sql_all_s": 71.26,
+        "sum_session_sql_passed_s": 70.82,
+        "passed_session_sql_mean_ms": 2441.9,
         "passed_session_sql_median_ms": 440.4,
-        "passed_sum_sq_latency_mean_s2": 45.8829,
-        "passed_sum_sq_latency_median_s2": 0.0866,
-        "passed_queries_per_session_mean": 16.1,
+        "passed_sum_sq_latency_mean_s2": 41.2469,
+        "passed_sum_sq_latency_median_s2": 0.0609,
+        "passed_queries_per_session_mean": 15.9,
         "turns_per_session_mean": 10.6
       }
     },
@@ -92,29 +100,33 @@
         "n": 30,
         "passed": 30,
         "pass_rate": 1.0,
-        "pass_at_250ms": 0.1667,
-        "pass_at_500ms": 0.5333,
+        "pass_at_250ms": 0.2,
+        "pass_at_500ms": 0.5667,
         "pass_at_1000ms": 0.6667,
-        "passed_session_sql_mean_ms": 900.5,
-        "passed_session_sql_median_ms": 467.0,
-        "passed_sum_sq_latency_mean_s2": 1.2212,
-        "passed_sum_sq_latency_median_s2": 0.0882,
-        "passed_queries_per_session_mean": 22.8,
-        "turns_per_session_mean": 10.9
+        "sum_session_sql_all_s": 22.54,
+        "sum_session_sql_passed_s": 22.54,
+        "passed_session_sql_mean_ms": 751.2,
+        "passed_session_sql_median_ms": 362.6,
+        "passed_sum_sq_latency_mean_s2": 0.4854,
+        "passed_sum_sq_latency_median_s2": 0.0582,
+        "passed_queries_per_session_mean": 23.1,
+        "turns_per_session_mean": 11.0
       },
       "full": {
         "n": 30,
         "passed": 30,
         "pass_rate": 1.0,
         "pass_at_250ms": 0.5,
-        "pass_at_500ms": 0.7333,
+        "pass_at_500ms": 0.8,
         "pass_at_1000ms": 0.9,
-        "passed_session_sql_mean_ms": 636.4,
-        "passed_session_sql_median_ms": 262.0,
-        "passed_sum_sq_latency_mean_s2": 1.1247,
-        "passed_sum_sq_latency_median_s2": 0.0233,
-        "passed_queries_per_session_mean": 14.2,
-        "turns_per_session_mean": 9.2
+        "sum_session_sql_all_s": 12.87,
+        "sum_session_sql_passed_s": 12.87,
+        "passed_session_sql_mean_ms": 428.9,
+        "passed_session_sql_median_ms": 247.1,
+        "passed_sum_sq_latency_mean_s2": 1.6953,
+        "passed_sum_sq_latency_median_s2": 0.0188,
+        "passed_queries_per_session_mean": 14.9,
+        "turns_per_session_mean": 9.4
       }
     }
   },
@@ -128,6 +140,8 @@
           "pass_at_250ms": 0.2857,
           "pass_at_500ms": 0.4286,
           "pass_at_1000ms": 0.5714,
+          "sum_session_sql_all_s": 5.87,
+          "sum_session_sql_passed_s": 4.45,
           "passed_session_sql_mean_ms": 889.1,
           "passed_session_sql_median_ms": 294.9,
           "passed_sum_sq_latency_mean_s2": 0.4548,
@@ -142,6 +156,8 @@
           "pass_at_250ms": 0.0,
           "pass_at_500ms": 0.1429,
           "pass_at_1000ms": 0.1429,
+          "sum_session_sql_all_s": 3.24,
+          "sum_session_sql_passed_s": 0.27,
           "passed_session_sql_mean_ms": 271.5,
           "passed_session_sql_median_ms": 271.5,
           "passed_sum_sq_latency_mean_s2": 0.0116,
@@ -156,6 +172,8 @@
           "pass_at_250ms": 0.0,
           "pass_at_500ms": 0.0,
           "pass_at_1000ms": 0.0,
+          "sum_session_sql_all_s": 30.64,
+          "sum_session_sql_passed_s": 6.35,
           "passed_session_sql_mean_ms": 6350.4,
           "passed_session_sql_median_ms": 6350.4,
           "passed_sum_sq_latency_mean_s2": 18.2965,
@@ -170,12 +188,14 @@
           "pass_at_250ms": 0.125,
           "pass_at_500ms": 0.125,
           "pass_at_1000ms": 0.125,
-          "passed_session_sql_mean_ms": 7743.5,
-          "passed_session_sql_median_ms": 5843.5,
-          "passed_sum_sq_latency_mean_s2": 51.5615,
-          "passed_sum_sq_latency_median_s2": 7.8273,
-          "passed_queries_per_session_mean": 11,
-          "turns_per_session_mean": 17.6
+          "sum_session_sql_all_s": 31.6,
+          "sum_session_sql_passed_s": 30.33,
+          "passed_session_sql_mean_ms": 10108.5,
+          "passed_session_sql_median_ms": 3527.8,
+          "passed_sum_sq_latency_mean_s2": 68.7119,
+          "passed_sum_sq_latency_median_s2": 3.1894,
+          "passed_queries_per_session_mean": 17.3,
+          "turns_per_session_mean": 20.6
         }
       },
       "full": {
@@ -186,6 +206,8 @@
           "pass_at_250ms": 0.2857,
           "pass_at_500ms": 0.5714,
           "pass_at_1000ms": 0.5714,
+          "sum_session_sql_all_s": 4.17,
+          "sum_session_sql_passed_s": 3.19,
           "passed_session_sql_mean_ms": 638.7,
           "passed_session_sql_median_ms": 332.1,
           "passed_sum_sq_latency_mean_s2": 0.1646,
@@ -200,6 +222,8 @@
           "pass_at_250ms": 0.2857,
           "pass_at_500ms": 0.2857,
           "pass_at_1000ms": 0.2857,
+          "sum_session_sql_all_s": 2.27,
+          "sum_session_sql_passed_s": 0.15,
           "passed_session_sql_mean_ms": 73.0,
           "passed_session_sql_median_ms": 73.0,
           "passed_sum_sq_latency_mean_s2": 0.0008,
@@ -214,6 +238,8 @@
           "pass_at_250ms": 0.0,
           "pass_at_500ms": 0.0,
           "pass_at_1000ms": 0.25,
+          "sum_session_sql_all_s": 24.22,
+          "sum_session_sql_passed_s": 1.04,
           "passed_session_sql_mean_ms": 518.1,
           "passed_session_sql_median_ms": 518.1,
           "passed_sum_sq_latency_mean_s2": 0.1668,
@@ -225,15 +251,17 @@
           "n": 8,
           "passed": 3,
           "pass_rate": 0.375,
-          "pass_at_250ms": 0.125,
-          "pass_at_500ms": 0.125,
-          "pass_at_1000ms": 0.125,
-          "passed_session_sql_mean_ms": 14275.9,
-          "passed_session_sql_median_ms": 4864.0,
-          "passed_sum_sq_latency_mean_s2": 54.592,
-          "passed_sum_sq_latency_median_s2": 5.5062,
-          "passed_queries_per_session_mean": 32.3,
-          "turns_per_session_mean": 19.2
+          "pass_at_250ms": 0.25,
+          "pass_at_500ms": 0.25,
+          "pass_at_1000ms": 0.25,
+          "sum_session_sql_all_s": 14.7,
+          "sum_session_sql_passed_s": 3.61,
+          "passed_session_sql_mean_ms": 1202.4,
+          "passed_session_sql_median_ms": 176.7,
+          "passed_sum_sq_latency_mean_s2": 0.9892,
+          "passed_sum_sq_latency_median_s2": 0.0029,
+          "passed_queries_per_session_mean": 13.7,
+          "turns_per_session_mean": 18.1
         }
       }
     },
@@ -246,6 +274,8 @@
           "pass_at_250ms": 0.4286,
           "pass_at_500ms": 0.5714,
           "pass_at_1000ms": 0.7143,
+          "sum_session_sql_all_s": 4.15,
+          "sum_session_sql_passed_s": 3.18,
           "passed_session_sql_mean_ms": 530.6,
           "passed_session_sql_median_ms": 255.8,
           "passed_sum_sq_latency_mean_s2": 0.1793,
@@ -260,6 +290,8 @@
           "pass_at_250ms": 0.1429,
           "pass_at_500ms": 0.4286,
           "pass_at_1000ms": 0.5714,
+          "sum_session_sql_all_s": 6.06,
+          "sum_session_sql_passed_s": 6.06,
           "passed_session_sql_mean_ms": 865.8,
           "passed_session_sql_median_ms": 654.0,
           "passed_sum_sq_latency_mean_s2": 0.3218,
@@ -274,6 +306,8 @@
           "pass_at_250ms": 0.0,
           "pass_at_500ms": 0.0,
           "pass_at_1000ms": 0.625,
+          "sum_session_sql_all_s": 11.35,
+          "sum_session_sql_passed_s": 11.35,
           "passed_session_sql_mean_ms": 1418.5,
           "passed_session_sql_median_ms": 792.5,
           "passed_sum_sq_latency_mean_s2": 1.2937,
@@ -283,17 +317,19 @@
         },
         "shift_writes_oltp": {
           "n": 8,
-          "passed": 8,
-          "pass_rate": 1.0,
-          "pass_at_250ms": 0.375,
-          "pass_at_500ms": 0.375,
-          "pass_at_1000ms": 0.5,
-          "passed_session_sql_mean_ms": 2140.1,
-          "passed_session_sql_median_ms": 999.9,
-          "passed_sum_sq_latency_mean_s2": 6.8517,
-          "passed_sum_sq_latency_median_s2": 0.2458,
-          "passed_queries_per_session_mean": 25.8,
-          "turns_per_session_mean": 13.5
+          "passed": 7,
+          "pass_rate": 0.875,
+          "pass_at_250ms": 0.5,
+          "pass_at_500ms": 0.625,
+          "pass_at_1000ms": 0.625,
+          "sum_session_sql_all_s": 9.7,
+          "sum_session_sql_passed_s": 7.13,
+          "passed_session_sql_mean_ms": 1019.1,
+          "passed_session_sql_median_ms": 217.0,
+          "passed_sum_sq_latency_mean_s2": 6.8122,
+          "passed_sum_sq_latency_median_s2": 0.0181,
+          "passed_queries_per_session_mean": 21.7,
+          "turns_per_session_mean": 12.4
         }
       },
       "full": {
@@ -304,6 +340,8 @@
           "pass_at_250ms": 0.5714,
           "pass_at_500ms": 0.7143,
           "pass_at_1000ms": 0.8571,
+          "sum_session_sql_all_s": 1.67,
+          "sum_session_sql_passed_s": 1.23,
           "passed_session_sql_mean_ms": 204.5,
           "passed_session_sql_median_ms": 87.0,
           "passed_sum_sq_latency_mean_s2": 0.0762,
@@ -318,6 +356,8 @@
           "pass_at_250ms": 0.7143,
           "pass_at_500ms": 0.7143,
           "pass_at_1000ms": 0.7143,
+          "sum_session_sql_all_s": 2.99,
+          "sum_session_sql_passed_s": 2.99,
           "passed_session_sql_mean_ms": 426.9,
           "passed_session_sql_median_ms": 105.9,
           "passed_sum_sq_latency_mean_s2": 0.0607,
@@ -332,6 +372,8 @@
           "pass_at_250ms": 0.125,
           "pass_at_500ms": 0.25,
           "pass_at_1000ms": 0.5,
+          "sum_session_sql_all_s": 58.35,
+          "sum_session_sql_passed_s": 58.35,
           "passed_session_sql_mean_ms": 7293.5,
           "passed_session_sql_median_ms": 1106.9,
           "passed_sum_sq_latency_mean_s2": 144.6494,
@@ -346,12 +388,14 @@
           "pass_at_250ms": 0.375,
           "pass_at_500ms": 0.5,
           "pass_at_1000ms": 0.625,
-          "passed_session_sql_mean_ms": 2682.3,
-          "passed_session_sql_median_ms": 521.0,
-          "passed_sum_sq_latency_mean_s2": 21.566,
-          "passed_sum_sq_latency_median_s2": 0.0904,
-          "passed_queries_per_session_mean": 21.5,
-          "turns_per_session_mean": 11.2
+          "sum_session_sql_all_s": 8.25,
+          "sum_session_sql_passed_s": 8.25,
+          "passed_session_sql_mean_ms": 1031.6,
+          "passed_session_sql_median_ms": 486.6,
+          "passed_sum_sq_latency_mean_s2": 4.7603,
+          "passed_sum_sq_latency_median_s2": 0.0914,
+          "passed_queries_per_session_mean": 20.9,
+          "turns_per_session_mean": 11.5
         }
       }
     },
@@ -364,6 +408,8 @@
           "pass_at_250ms": 0.1429,
           "pass_at_500ms": 0.5714,
           "pass_at_1000ms": 0.8571,
+          "sum_session_sql_all_s": 3.35,
+          "sum_session_sql_passed_s": 3.35,
           "passed_session_sql_mean_ms": 479.0,
           "passed_session_sql_median_ms": 311.9,
           "passed_sum_sq_latency_mean_s2": 0.0709,
@@ -378,6 +424,8 @@
           "pass_at_250ms": 0.1429,
           "pass_at_500ms": 0.7143,
           "pass_at_1000ms": 0.7143,
+          "sum_session_sql_all_s": 4.4,
+          "sum_session_sql_passed_s": 4.4,
           "passed_session_sql_mean_ms": 628.7,
           "passed_session_sql_median_ms": 320.7,
           "passed_sum_sq_latency_mean_s2": 0.128,
@@ -392,6 +440,8 @@
           "pass_at_250ms": 0.0,
           "pass_at_500ms": 0.375,
           "pass_at_1000ms": 0.5,
+          "sum_session_sql_all_s": 6.73,
+          "sum_session_sql_passed_s": 6.73,
           "passed_session_sql_mean_ms": 841.4,
           "passed_session_sql_median_ms": 935.6,
           "passed_sum_sq_latency_mean_s2": 0.2851,
@@ -403,15 +453,17 @@
           "n": 8,
           "passed": 8,
           "pass_rate": 1.0,
-          "pass_at_250ms": 0.375,
-          "pass_at_500ms": 0.5,
+          "pass_at_250ms": 0.5,
+          "pass_at_500ms": 0.625,
           "pass_at_1000ms": 0.625,
-          "passed_session_sql_mean_ms": 1566.2,
-          "passed_session_sql_median_ms": 543.5,
-          "passed_sum_sq_latency_mean_s2": 4.1203,
-          "passed_sum_sq_latency_median_s2": 0.0989,
-          "passed_queries_per_session_mean": 23.2,
-          "turns_per_session_mean": 9.6
+          "sum_session_sql_all_s": 8.05,
+          "sum_session_sql_passed_s": 8.05,
+          "passed_session_sql_mean_ms": 1006.5,
+          "passed_session_sql_median_ms": 257.4,
+          "passed_sum_sq_latency_mean_s2": 1.3611,
+          "passed_sum_sq_latency_median_s2": 0.0148,
+          "passed_queries_per_session_mean": 24.4,
+          "turns_per_session_mean": 10
         }
       },
       "full": {
@@ -422,6 +474,8 @@
           "pass_at_250ms": 0.7143,
           "pass_at_500ms": 1.0,
           "pass_at_1000ms": 1.0,
+          "sum_session_sql_all_s": 1.07,
+          "sum_session_sql_passed_s": 1.07,
           "passed_session_sql_mean_ms": 153.4,
           "passed_session_sql_median_ms": 115.6,
           "passed_sum_sq_latency_mean_s2": 0.0228,
@@ -436,6 +490,8 @@
           "pass_at_250ms": 0.7143,
           "pass_at_500ms": 0.8571,
           "pass_at_1000ms": 1.0,
+          "sum_session_sql_all_s": 1.94,
+          "sum_session_sql_passed_s": 1.94,
           "passed_session_sql_mean_ms": 277.5,
           "passed_session_sql_median_ms": 160.2,
           "passed_sum_sq_latency_mean_s2": 0.0305,
@@ -450,6 +506,8 @@
           "pass_at_250ms": 0.25,
           "pass_at_500ms": 0.75,
           "pass_at_1000ms": 0.875,
+          "sum_session_sql_all_s": 3.83,
+          "sum_session_sql_passed_s": 3.83,
           "passed_session_sql_mean_ms": 478.4,
           "passed_session_sql_median_ms": 348.3,
           "passed_sum_sq_latency_mean_s2": 0.1229,
@@ -462,14 +520,16 @@
           "passed": 8,
           "pass_rate": 1.0,
           "pass_at_250ms": 0.375,
-          "pass_at_500ms": 0.375,
+          "pass_at_500ms": 0.625,
           "pass_at_1000ms": 0.75,
-          "passed_session_sql_mean_ms": 1530.9,
-          "passed_session_sql_median_ms": 674.4,
-          "passed_sum_sq_latency_mean_s2": 4.0481,
-          "passed_sum_sq_latency_median_s2": 0.1125,
-          "passed_queries_per_session_mean": 21.9,
-          "turns_per_session_mean": 9.8
+          "sum_session_sql_all_s": 6.02,
+          "sum_session_sql_passed_s": 6.02,
+          "passed_session_sql_mean_ms": 753.0,
+          "passed_session_sql_median_ms": 333.9,
+          "passed_sum_sq_latency_mean_s2": 6.188,
+          "passed_sum_sq_latency_median_s2": 0.0191,
+          "passed_queries_per_session_mean": 24.4,
+          "turns_per_session_mean": 10.6
         }
       }
     }
@@ -1560,51 +1620,45 @@
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
-          "session_sql_ms": 17307.9,
-          "sum_sq_s2": 146.85601,
-          "queries": 10,
-          "turns": 13,
-          "branch_create_ms": 163.0
+          "session_sql_ms": 26704.5,
+          "sum_sq_s2": 202.94601,
+          "queries": 18,
+          "turns": 19
         },
         "gemini-3.1-flash-lite__full": {
-          "passed": true,
-          "session_sql_ms": 37868.2,
-          "sum_sq_s2": 158.26871,
-          "queries": 69,
-          "turns": 23,
-          "branch_create_ms": 115.5
+          "passed": false,
+          "session_sql_ms": 10119.5,
+          "sum_sq_s2": 98.54093,
+          "queries": 11,
+          "turns": 13
         },
         "gemini-4-hydrogen__none": {
           "passed": true,
-          "session_sql_ms": 7584.0,
-          "sum_sq_s2": 45.23544,
-          "queries": 49,
-          "turns": 18,
-          "branch_create_ms": 123.1
+          "session_sql_ms": 4107.4,
+          "sum_sq_s2": 45.84296,
+          "queries": 46,
+          "turns": 15
         },
         "gemini-4-hydrogen__full": {
           "passed": true,
-          "session_sql_ms": 14819.7,
-          "sum_sq_s2": 167.31735,
-          "queries": 47,
-          "turns": 15,
-          "branch_create_ms": 122.4
+          "session_sql_ms": 3245.2,
+          "sum_sq_s2": 33.92882,
+          "queries": 33,
+          "turns": 13
         },
         "gemini-4-neon__none": {
           "passed": true,
-          "session_sql_ms": 6799.4,
-          "sum_sq_s2": 29.72535,
-          "queries": 33,
-          "turns": 9,
-          "branch_create_ms": 115.2
+          "session_sql_ms": 3795.4,
+          "sum_sq_s2": 9.19846,
+          "queries": 47,
+          "turns": 14
         },
         "gemini-4-neon__full": {
           "passed": true,
-          "session_sql_ms": 6710.0,
-          "sum_sq_s2": 27.68838,
-          "queries": 45,
-          "turns": 10,
-          "branch_create_ms": 113.2
+          "session_sql_ms": 2710.4,
+          "sum_sq_s2": 47.88757,
+          "queries": 32,
+          "turns": 10
         }
       }
     },
@@ -1615,51 +1669,45 @@
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
-          "session_sql_ms": 208.7,
-          "sum_sq_s2": 0.00204,
-          "queries": 37,
-          "turns": 24,
-          "branch_create_ms": 139.8
+          "session_sql_ms": 441.9,
+          "sum_sq_s2": 0.00958,
+          "queries": 78,
+          "turns": 24
         },
         "gemini-3.1-flash-lite__full": {
           "passed": false,
-          "session_sql_ms": 928.8,
-          "sum_sq_s2": 0.08428,
-          "queries": 56,
-          "turns": 24,
-          "branch_create_ms": 123.8
+          "session_sql_ms": 166.4,
+          "sum_sq_s2": 0.0009,
+          "queries": 35,
+          "turns": 24
         },
         "gemini-4-hydrogen__none": {
           "passed": true,
-          "session_sql_ms": 855.7,
-          "sum_sq_s2": 0.20816,
-          "queries": 21,
-          "turns": 10,
-          "branch_create_ms": 118.7
+          "session_sql_ms": 217.0,
+          "sum_sq_s2": 0.02251,
+          "queries": 26,
+          "turns": 12
         },
         "gemini-4-hydrogen__full": {
           "passed": true,
-          "session_sql_ms": 595.7,
-          "sum_sq_s2": 0.08658,
-          "queries": 23,
-          "turns": 11,
-          "branch_create_ms": 113.8
+          "session_sql_ms": 508.9,
+          "sum_sq_s2": 0.06093,
+          "queries": 29,
+          "turns": 11
         },
         "gemini-4-neon__none": {
           "passed": true,
-          "session_sql_ms": 481.9,
-          "sum_sq_s2": 0.07601,
-          "queries": 25,
-          "turns": 8,
-          "branch_create_ms": 115.4
+          "session_sql_ms": 299.9,
+          "sum_sq_s2": 0.02008,
+          "queries": 27,
+          "turns": 11
         },
         "gemini-4-neon__full": {
           "passed": true,
-          "session_sql_ms": 854.7,
-          "sum_sq_s2": 0.35907,
-          "queries": 30,
-          "turns": 12,
-          "branch_create_ms": 115.0
+          "session_sql_ms": 390.3,
+          "sum_sq_s2": 0.02276,
+          "queries": 34,
+          "turns": 14
         }
       }
     },
@@ -1670,51 +1718,45 @@
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
-          "session_sql_ms": 5843.5,
-          "sum_sq_s2": 7.82728,
-          "queries": 13,
-          "turns": 13,
-          "branch_create_ms": 144.3
+          "session_sql_ms": 3527.8,
+          "sum_sq_s2": 3.18937,
+          "queries": 11,
+          "turns": 10
         },
         "gemini-3.1-flash-lite__full": {
           "passed": true,
-          "session_sql_ms": 4864.0,
-          "sum_sq_s2": 5.50625,
-          "queries": 13,
-          "turns": 14,
-          "branch_create_ms": 113.7
+          "session_sql_ms": 3374.8,
+          "sum_sq_s2": 2.9644,
+          "queries": 10,
+          "turns": 11
         },
         "gemini-4-hydrogen__none": {
           "passed": true,
-          "session_sql_ms": 5105.0,
-          "sum_sq_s2": 8.58998,
-          "queries": 21,
-          "turns": 14,
-          "branch_create_ms": 118.8
+          "session_sql_ms": 2154.8,
+          "sum_sq_s2": 1.79281,
+          "queries": 17,
+          "turns": 10
         },
         "gemini-4-hydrogen__full": {
           "passed": true,
-          "session_sql_ms": 3644.9,
-          "sum_sq_s2": 4.68548,
-          "queries": 17,
-          "turns": 12,
-          "branch_create_ms": 113.4
+          "session_sql_ms": 2581.6,
+          "sum_sq_s2": 3.7403,
+          "queries": 9,
+          "turns": 12
         },
         "gemini-4-neon__none": {
           "passed": true,
-          "session_sql_ms": 2526.9,
-          "sum_sq_s2": 2.66689,
-          "queries": 9,
-          "turns": 11,
-          "branch_create_ms": 117.0
+          "session_sql_ms": 1915.7,
+          "sum_sq_s2": 1.17695,
+          "queries": 24,
+          "turns": 14
         },
         "gemini-4-neon__full": {
           "passed": true,
-          "session_sql_ms": 2823.3,
-          "sum_sq_s2": 4.08982,
-          "queries": 19,
-          "turns": 10,
-          "branch_create_ms": 117.1
+          "session_sql_ms": 1744.5,
+          "sum_sq_s2": 1.52229,
+          "queries": 33,
+          "turns": 12
         }
       }
     },
@@ -1725,51 +1767,45 @@
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
-          "session_sql_ms": 157.4,
-          "sum_sq_s2": 0.00317,
-          "queries": 15,
-          "turns": 15,
-          "branch_create_ms": 133.3
+          "session_sql_ms": 118.4,
+          "sum_sq_s2": 0.00106,
+          "queries": 20,
+          "turns": 23
         },
         "gemini-3.1-flash-lite__full": {
-          "passed": false,
-          "session_sql_ms": 372.9,
-          "sum_sq_s2": 0.03852,
-          "queries": 22,
-          "turns": 18,
-          "branch_create_ms": 114.8
+          "passed": true,
+          "session_sql_ms": 176.7,
+          "sum_sq_s2": 0.00285,
+          "queries": 18,
+          "turns": 21
         },
         "gemini-4-hydrogen__none": {
           "passed": true,
-          "session_sql_ms": 202.2,
-          "sum_sq_s2": 0.00804,
-          "queries": 19,
-          "turns": 13,
-          "branch_create_ms": 123.4
+          "session_sql_ms": 175.3,
+          "sum_sq_s2": 0.00495,
+          "queries": 15,
+          "turns": 10
         },
         "gemini-4-hydrogen__full": {
           "passed": true,
-          "session_sql_ms": 137.2,
-          "sum_sq_s2": 0.00643,
-          "queries": 13,
-          "turns": 9,
-          "branch_create_ms": 116.2
+          "session_sql_ms": 104.6,
+          "sum_sq_s2": 0.00215,
+          "queries": 16,
+          "turns": 8
         },
         "gemini-4-neon__none": {
           "passed": true,
-          "session_sql_ms": 228.1,
-          "sum_sq_s2": 0.01014,
-          "queries": 10,
-          "turns": 7,
-          "branch_create_ms": 115.7
+          "session_sql_ms": 125.7,
+          "sum_sq_s2": 0.00428,
+          "queries": 14,
+          "turns": 6
         },
         "gemini-4-neon__full": {
           "passed": true,
-          "session_sql_ms": 218.3,
-          "sum_sq_s2": 0.00964,
-          "queries": 14,
-          "turns": 9,
-          "branch_create_ms": 115.7
+          "session_sql_ms": 181.3,
+          "sum_sq_s2": 0.0055,
+          "queries": 13,
+          "turns": 9
         }
       }
     },
@@ -1780,51 +1816,45 @@
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
-          "session_sql_ms": 606.2,
-          "sum_sq_s2": 0.16056,
-          "queries": 16,
-          "turns": 15,
-          "branch_create_ms": 158.6
+          "session_sql_ms": 246.9,
+          "sum_sq_s2": 0.00947,
+          "queries": 18,
+          "turns": 18
         },
         "gemini-3.1-flash-lite__full": {
           "passed": false,
-          "session_sql_ms": 653.3,
-          "sum_sq_s2": 0.28293,
-          "queries": 14,
-          "turns": 11,
-          "branch_create_ms": 119.4
+          "session_sql_ms": 248.2,
+          "sum_sq_s2": 0.00968,
+          "queries": 18,
+          "turns": 19
         },
         "gemini-4-hydrogen__none": {
           "passed": true,
-          "session_sql_ms": 1144.0,
-          "sum_sq_s2": 0.28336,
-          "queries": 18,
-          "turns": 15,
-          "branch_create_ms": 134.0
+          "session_sql_ms": 291.9,
+          "sum_sq_s2": 0.01807,
+          "queries": 19,
+          "turns": 12
         },
         "gemini-4-hydrogen__full": {
           "passed": true,
-          "session_sql_ms": 446.3,
-          "sum_sq_s2": 0.09431,
-          "queries": 12,
-          "turns": 9,
-          "branch_create_ms": 122.6
+          "session_sql_ms": 464.3,
+          "sum_sq_s2": 0.12194,
+          "queries": 16,
+          "turns": 11
         },
         "gemini-4-neon__none": {
           "passed": true,
-          "session_sql_ms": 605.0,
-          "sum_sq_s2": 0.12183,
-          "queries": 31,
-          "turns": 11,
-          "branch_create_ms": 116.0
+          "session_sql_ms": 214.9,
+          "sum_sq_s2": 0.00959,
+          "queries": 20,
+          "turns": 8
         },
         "gemini-4-neon__full": {
           "passed": true,
-          "session_sql_ms": 660.6,
-          "sum_sq_s2": 0.13204,
-          "queries": 19,
-          "turns": 9,
-          "branch_create_ms": 116.5
+          "session_sql_ms": 277.4,
+          "sum_sq_s2": 0.01546,
+          "queries": 22,
+          "turns": 10
         }
       }
     },
@@ -1835,51 +1865,45 @@
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
-          "session_sql_ms": 191.4,
-          "sum_sq_s2": 0.0026,
-          "queries": 28,
-          "turns": 24,
-          "branch_create_ms": 149.8
+          "session_sql_ms": 216.7,
+          "sum_sq_s2": 0.00438,
+          "queries": 23,
+          "turns": 23
         },
         "gemini-3.1-flash-lite__full": {
           "passed": false,
-          "session_sql_ms": 150.8,
-          "sum_sq_s2": 0.00188,
-          "queries": 24,
-          "turns": 23,
-          "branch_create_ms": 114.7
+          "session_sql_ms": 224.9,
+          "sum_sq_s2": 0.00105,
+          "queries": 58,
+          "turns": 21
         },
         "gemini-4-hydrogen__none": {
           "passed": true,
-          "session_sql_ms": 239.0,
-          "sum_sq_s2": 0.00924,
-          "queries": 20,
-          "turns": 13,
-          "branch_create_ms": 115.7
+          "session_sql_ms": 143.8,
+          "sum_sq_s2": 0.00356,
+          "queries": 16,
+          "turns": 9
         },
         "gemini-4-hydrogen__full": {
           "passed": true,
-          "session_sql_ms": 147.2,
-          "sum_sq_s2": 0.00657,
-          "queries": 17,
-          "turns": 10,
-          "branch_create_ms": 116.3
+          "session_sql_ms": 116.8,
+          "sum_sq_s2": 0.00286,
+          "queries": 19,
+          "turns": 12
         },
         "gemini-4-neon__none": {
           "passed": true,
-          "session_sql_ms": 194.7,
-          "sum_sq_s2": 0.00962,
-          "queries": 16,
-          "turns": 9,
-          "branch_create_ms": 113.3
+          "session_sql_ms": 122.5,
+          "sum_sq_s2": 0.0027,
+          "queries": 18,
+          "turns": 9
         },
         "gemini-4-neon__full": {
           "passed": true,
-          "session_sql_ms": 171.6,
-          "sum_sq_s2": 0.00724,
-          "queries": 13,
-          "turns": 8,
-          "branch_create_ms": 113.0
+          "session_sql_ms": 156.9,
+          "sum_sq_s2": 0.00686,
+          "queries": 14,
+          "turns": 8
         }
       }
     },
@@ -1890,51 +1914,45 @@
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
-          "session_sql_ms": 79.0,
-          "sum_sq_s2": 0.00108,
-          "queries": 10,
-          "turns": 13,
-          "branch_create_ms": 139.1
+          "session_sql_ms": 93.1,
+          "sum_sq_s2": 0.00044,
+          "queries": 23,
+          "turns": 24
         },
         "gemini-3.1-flash-lite__full": {
           "passed": true,
-          "session_sql_ms": 95.4,
-          "sum_sq_s2": 0.00109,
-          "queries": 15,
-          "turns": 17,
-          "branch_create_ms": 115.4
+          "session_sql_ms": 55.8,
+          "sum_sq_s2": 0.00032,
+          "queries": 13,
+          "turns": 12
         },
         "gemini-4-hydrogen__none": {
           "passed": true,
-          "session_sql_ms": 87.4,
-          "sum_sq_s2": 0.00464,
-          "queries": 11,
-          "turns": 8,
-          "branch_create_ms": 121.5
+          "session_sql_ms": 43.3,
+          "sum_sq_s2": 0.00043,
+          "queries": 13,
+          "turns": 7
         },
         "gemini-4-hydrogen__full": {
           "passed": true,
-          "session_sql_ms": 77.0,
-          "sum_sq_s2": 0.00251,
-          "queries": 13,
-          "turns": 7,
-          "branch_create_ms": 115.5
+          "session_sql_ms": 70.0,
+          "sum_sq_s2": 0.0032,
+          "queries": 11,
+          "turns": 7
         },
         "gemini-4-neon__none": {
           "passed": true,
-          "session_sql_ms": 67.9,
-          "sum_sq_s2": 0.00349,
-          "queries": 13,
-          "turns": 6,
-          "branch_create_ms": 118.4
+          "session_sql_ms": 35.6,
+          "sum_sq_s2": 0.00066,
+          "queries": 12,
+          "turns": 5
         },
         "gemini-4-neon__full": {
           "passed": true,
-          "session_sql_ms": 120.7,
-          "sum_sq_s2": 0.00533,
-          "queries": 6,
-          "turns": 9,
-          "branch_create_ms": 115.5
+          "session_sql_ms": 41.8,
+          "sum_sq_s2": 0.00108,
+          "queries": 10,
+          "turns": 6
         }
       }
     },
@@ -1945,51 +1963,45 @@
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
-          "session_sql_ms": 639.9,
-          "sum_sq_s2": 0.07691,
-          "queries": 29,
-          "turns": 24,
-          "branch_create_ms": 158.3
+          "session_sql_ms": 254.0,
+          "sum_sq_s2": 0.01666,
+          "queries": 26,
+          "turns": 24
         },
         "gemini-3.1-flash-lite__full": {
           "passed": false,
-          "session_sql_ms": 597.2,
-          "sum_sq_s2": 0.07636,
-          "queries": 28,
-          "turns": 24,
-          "branch_create_ms": 113.5
+          "session_sql_ms": 338.3,
+          "sum_sq_s2": 0.02262,
+          "queries": 30,
+          "turns": 24
         },
         "gemini-4-hydrogen__none": {
-          "passed": true,
-          "session_sql_ms": 1903.1,
-          "sum_sq_s2": 0.4751,
-          "queries": 47,
-          "turns": 17,
-          "branch_create_ms": 115.4
+          "passed": false,
+          "session_sql_ms": 2565.5,
+          "sum_sq_s2": 0.99961,
+          "queries": 69,
+          "turns": 24
         },
         "gemini-4-hydrogen__full": {
           "passed": true,
-          "session_sql_ms": 1590.6,
-          "sum_sq_s2": 0.32885,
-          "queries": 30,
-          "turns": 17,
-          "branch_create_ms": 114.7
+          "session_sql_ms": 1161.2,
+          "sum_sq_s2": 0.22206,
+          "queries": 34,
+          "turns": 18
         },
         "gemini-4-neon__none": {
           "passed": true,
-          "session_sql_ms": 1625.7,
-          "sum_sq_s2": 0.34902,
-          "queries": 49,
-          "turns": 16,
-          "branch_create_ms": 114.6
+          "session_sql_ms": 1542.0,
+          "sum_sq_s2": 0.476,
+          "queries": 33,
+          "turns": 13
         },
         "gemini-4-neon__full": {
           "passed": true,
-          "session_sql_ms": 688.1,
-          "sum_sq_s2": 0.09306,
-          "queries": 29,
-          "turns": 11,
-          "branch_create_ms": 115.1
+          "session_sql_ms": 521.0,
+          "sum_sq_s2": 0.04225,
+          "queries": 37,
+          "turns": 16
         }
       }
     }

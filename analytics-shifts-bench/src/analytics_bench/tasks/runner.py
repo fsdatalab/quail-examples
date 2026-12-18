@@ -22,7 +22,7 @@ from analytics_bench.engines.postgres import (
     PostgresEngine,
     clone_postgres_db,
     drop_postgres_db,
-    overlayfs_cow_available,
+    reflink_cow_available,
 )
 from analytics_bench.harness.agent import SYSTEM_PROMPT, SYSTEM_PROMPT_RW, GeminiBashAgent
 from analytics_bench.harness.bash_env import BashWorkspace
@@ -200,7 +200,7 @@ def run_benchmark_suite(
     if (
         any(t.writable for t in tasks)
         and cow_base_dir is not None
-        and overlayfs_cow_available(Path(cow_base_dir))
+        and reflink_cow_available(Path(cow_base_dir))
     ):
         cow_brancher = PostgresCoWBrancher(base_dir=Path(cow_base_dir))
 
