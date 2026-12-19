@@ -1,0 +1,317 @@
+"""Task specifications and deterministic JSON answer grading."""
+
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
+class FieldSpec:
+    """Deterministic grading rule for one key in answer.json."""
+
+    kind: str  # "int", "float", "str", "bool", "date"
+    expected: Any
+    rel_tol: float = 0.01  # 1% relative tolerance for float/derived metrics
+    abs_tol: float = 0.15  # absolute tolerance fallback (e.g. for small pp deltas)
+    aliases: list[str] = field(default_factory=list)
+    abs_match: bool = False  # if True, compare abs(actual) vs abs(expected) (e.g. contraction/churn sign)
+
+
+@dataclass
+class PostconditionSpec:
+    """Deterministic SQL postcondition assertion run against the mutated DB state."""
+
+    name: str
+    kind: str  # "scalar_eq", "zero_rows", "rows_eq", "latency_ms_lt"
+    sql: str
+    expected: Any = None
+    abs_tol: float = 0.01
+    rel_tol: float = 0.001
+    # Optional scalar check paired with latency_ms_lt so agents cannot cheat by dropping rows
+    expected_scalar: Any = None
+
+
+@dataclass
+class TaskSpec:
+    task_id: str
+    track: str  # "shift1a_index", "shift1b_consensus", "shift2a_curation", "shift2b_hard", "shift2c_traces", "shift_writes_oltp"
+    shift: int
+    title: str
+    prompt: str
+    oracle_sql: str
+    oracle_sql_seconds: float
+    fields: dict[str, FieldSpec]
+    metadata: dict[str, Any] = field(default_factory=dict)
+    writable: bool = False
+    postconditions: list[PostconditionSpec] = field(default_factory=list)
+
+    def expected_dict(self) -> dict[str, Any]:
+        return {k: v.expected for k, v in self.fields.items()}
+
+
+@dataclass
+class GradeResult:
+    passed: bool
+    score: float  # fraction of fields matched
+    field_results: dict[str, dict[str, Any]]
+    error: str | None = None
+
+
+def _norm_str(val: Any) -> str:
+    s = str(val).strip().lower()
+    s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+    return s
+
+
+def _to_float(val: Any) -> float | None:
+    if isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float, Decimal)):
+        return float(val)
+    if isinstance(val, str):
+        cleaned = val.strip().replace(",", "").replace("$", "").replace("%", "")
+        try:
+            return float(cleaned)
+        except ValueError:
+            return None
+    return None
+
+
+def _to_bool(val: Any) -> bool | None:
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, str):
+        s = val.strip().lower()
+        if s in ("true", "yes", "1"):
+            return True
+        if s in ("false", "no", "0"):
+            return False
+    return None
+
+
+def _grade_field(spec: FieldSpec, actual: Any) -> tuple[bool, str]:
+    if actual is None:
+        return False, "missing"
+
+    if spec.kind == "int":
+        num = _to_float(actual)
+        if num is None:
+            return False, f"expected int, got {actual!r}"
+        exp = float(spec.expected)
+        tol = max(spec.abs_tol, abs(exp) * spec.rel_tol)
+        ok = abs(num - exp) <= tol
+        return ok, f"got={num}, expected={spec.expected} (tol={tol:.2f})"
+
+    if spec.kind == "float":
+        num = _to_float(actual)
+        if num is None:
+            return False, f"expected float, got {actual!r}"
+        exp = float(spec.expected)
+        if spec.abs_match:
+            num, exp = abs(num), abs(exp)
+        tol = max(spec.abs_tol, abs(exp) * spec.rel_tol)
+        ok = abs(num - exp) <= tol
+        return ok, f"got={num:.4f}, expected={exp:.4f} (tol={tol:.4f})"
+
+    if spec.kind == "bool":
+        b = _to_bool(actual)
+        if b is None:
+            return False, f"expected bool, got {actual!r}"
+        ok = b == bool(spec.expected)
+        return ok, f"got={b}, expected={spec.expected}"
+
+    if spec.kind == "date":
+        try:
+            got_d = dt.date.fromisoformat(str(actual).strip()[:10])
+            exp_d = dt.date.fromisoformat(str(spec.expected).strip()[:10])
+            diff_days = abs((got_d - exp_d).days)
+            max_days = int(spec.abs_tol)
+            ok = diff_days <= max_days
+            return ok, f"got={got_d}, expected={exp_d} (diff={diff_days}d, max={max_days}d)"
+        except Exception:  # noqa: BLE001
+            return False, f"invalid date {actual!r}, expected {spec.expected}"
+
+    if spec.kind == "str":
+        got_n = _norm_str(actual)
+        candidates = [_norm_str(spec.expected)] + [_norm_str(a) for a in spec.aliases]
+        ok = got_n in candidates or any(
+            (c in got_n or got_n in c) and len(got_n) >= 4 for c in candidates
+        )
+        return ok, f"got={actual!r}, expected={spec.expected!r}"
+
+    return False, f"unsupported field kind {spec.kind!r}"
+
+
+def grade_answer(task: TaskSpec, answer: dict[str, Any] | None) -> GradeResult:
+    if answer is None:
+        return GradeResult(
+            passed=False,
+            score=0.0,
+            field_results={k: {"ok": False, "detail": "no answer.json"} for k in task.fields},
+            error="missing answer",
+        )
+
+    field_results: dict[str, dict[str, Any]] = {}
+    matched = 0
+    for key, fspec in task.fields.items():
+        actual = answer.get(key)
+        # Allow case-insensitive key lookup fallback
+        if actual is None:
+            for ak, av in answer.items():
+                if ak.lower() == key.lower():
+                    actual = av
+                    break
+        ok, detail = _grade_field(fspec, actual)
+        if ok:
+            matched += 1
+        field_results[key] = {"ok": ok, "detail": detail, "actual": actual, "expected": fspec.expected}
+
+    total = max(1, len(task.fields))
+    score = matched / total
+    return GradeResult(
+        passed=(matched == len(task.fields)),
+        score=round(score, 4),
+        field_results=field_results,
+    )
+
+
+def _norm_cell(val: Any) -> Any:
+    if isinstance(val, (dt.date, dt.datetime)):
+        return val.isoformat()
+    if hasattr(val, "__float__") and not isinstance(val, (bool, int)):
+        return round(float(val), 4)
+    return val
+
+
+def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: Any) -> GradeResult:
+    """Grade a writable/OLTP task against SQL postconditions + optional answer.json fields."""
+    results: dict[str, dict[str, Any]] = {}
+    total_checks = 0
+    passed_checks = 0
+
+    # 1. SQL postconditions on mutated DB
+    for pc in task.postconditions:
+        total_checks += 1
+        key = f"db:{pc.name}"
+        if pc.kind == "zero_rows":
+            res = engine.execute_readonly(pc.sql, timeout_s=30.0, max_rows=20)
+            if res.error is not None:
+                results[key] = {"ok": False, "detail": f"sql_error: {res.error}"}
+            else:
+                ok = res.row_count == 0
+                if ok:
+                    passed_checks += 1
+                results[key] = {"ok": ok, "detail": f"violations={res.row_count}"}
+        elif pc.kind == "scalar_eq":
+            res = engine.execute_readonly(pc.sql, timeout_s=30.0, max_rows=5)
+            if res.error is not None or not res.rows:
+                results[key] = {"ok": False, "detail": f"sql_error_or_empty: {res.error}"}
+            else:
+                got = res.rows[0][0]
+                exp = pc.expected
+                if got is None:
+                    ok = exp is None
+                elif isinstance(exp, bool):
+                    ok = bool(got) == exp
+                elif isinstance(exp, (int, float)) and not isinstance(got, bool):
+                    got_f = _to_float(got)
+                    if got_f is None:
+                        ok = False
+                    else:
+                        exp_f = float(exp)
+                        tol = max(pc.abs_tol, abs(exp_f) * pc.rel_tol)
+                        ok = abs(got_f - exp_f) <= tol
+                else:
+                    ok = str(_norm_cell(got)) == str(_norm_cell(exp))
+                if ok:
+                    passed_checks += 1
+                results[key] = {"ok": ok, "detail": f"got={got!r}, expected={exp!r}"}
+        elif pc.kind == "rows_eq":
+            res = engine.execute_readonly(pc.sql, timeout_s=30.0, max_rows=5000)
+            if res.error is not None:
+                results[key] = {"ok": False, "detail": f"sql_error: {res.error}"}
+            else:
+                got_rows = [tuple(_norm_cell(c) for c in r) for r in res.rows]
+                exp_rows = [tuple(_norm_cell(c) for c in r) for r in pc.expected]
+                ok = got_rows == exp_rows
+                if ok:
+                    passed_checks += 1
+                results[key] = {
+                    "ok": ok,
+                    "detail": f"got_rows={len(got_rows)}, expected_rows={len(exp_rows)}"
+                    + ("" if ok else f", sample_got={got_rows[:3]!r}, sample_exp={exp_rows[:3]!r}"),
+                }
+        elif pc.kind == "latency_ms_lt":
+            # Measure server-side Postgres Execution Time via EXPLAIN (ANALYZE, FORMAT JSON) over 3 runs
+            # (eliminating per-call TCP connect jitter), AND verify exact scalar output!
+            durs_ms: list[float] = []
+            err = None
+            for _ in range(3):
+                ex = engine.execute_readonly(
+                    f"EXPLAIN (ANALYZE, FORMAT JSON) {pc.sql}", timeout_s=30.0, max_rows=5
+                )
+                if ex.error is not None or not ex.rows:
+                    err = ex.error or "empty explain"
+                    break
+                plan_doc = ex.rows[0][0]
+                if isinstance(plan_doc, str):
+                    import json as _json
+                    plan_doc = _json.loads(plan_doc)
+                exec_ms = float(plan_doc[0].get("Execution Time", 99999.0))
+                durs_ms.append(exec_ms)
+            val_res = engine.execute_readonly(pc.sql, timeout_s=30.0, max_rows=5)
+            last_scalar = val_res.rows[0][0] if (val_res.error is None and val_res.rows) else None
+            if err is not None or val_res.error is not None:
+                results[key] = {"ok": False, "detail": f"sql_error: {err or val_res.error}"}
+            else:
+                durs_ms.sort()
+                med_ms = durs_ms[len(durs_ms) // 2]
+                sla_ok = med_ms < float(pc.expected)
+                val_ok = True
+                if pc.expected_scalar is not None:
+                    if last_scalar is None:
+                        val_ok = False
+                    else:
+                        exp_f = float(pc.expected_scalar)
+                        got_f = float(last_scalar)
+                        val_ok = abs(got_f - exp_f) <= max(pc.abs_tol, abs(exp_f) * pc.rel_tol)
+                ok = sla_ok and val_ok
+                if ok:
+                    passed_checks += 1
+                results[key] = {
+                    "ok": ok,
+                    "detail": f"median_exec_ms={med_ms:.2f} (sla<{pc.expected}ms), scalar={last_scalar!r} (exp={pc.expected_scalar!r})",
+                }
+        elif pc.kind == "plan_no_seq_scan":
+            res = engine.execute_readonly("EXPLAIN " + pc.sql, timeout_s=30.0, max_rows=500)
+            if res.error is not None:
+                results[key] = {"ok": False, "detail": f"explain_error: {res.error}"}
+            else:
+                plan_txt = "\n".join(str(r[0]) for r in res.rows)
+                has_seq = "Seq Scan" in plan_txt
+                ok = not has_seq
+                if ok:
+                    passed_checks += 1
+                results[key] = {"ok": ok, "detail": f"has_seq_scan={has_seq}"}
+        else:
+            results[key] = {"ok": False, "detail": f"unknown postcondition kind {pc.kind!r}"}
+
+    # 2. Optional answer.json fields
+    if task.fields:
+        ans_grade = grade_answer(task, answer)
+        for k, v in ans_grade.field_results.items():
+            total_checks += 1
+            if v.get("ok"):
+                passed_checks += 1
+            results[f"json:{k}"] = v
+
+    score = passed_checks / max(1, total_checks)
+    return GradeResult(
+        passed=(passed_checks == total_checks and total_checks > 0),
+        score=round(score, 4),
+        field_results=results,
+    )
