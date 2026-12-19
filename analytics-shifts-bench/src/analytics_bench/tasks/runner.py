@@ -55,9 +55,9 @@ def run_single_task(
     """Execute one (model, task, context_mode, trial) run with isolated proxy & workspace.
 
     For writable (`task.writable=True`) tasks:
-    - When Linux OverlayFS CoW branching is available and `cow_brancher` is configured,
-      forks an isolated copy-on-write branch of the FULL ~15M-row stock PostgreSQL 16
-      warehouse in ~115 ms O(1) with zero file copying and full concurrency.
+    - When Linux XFS/Btrfs reflink CoW branching is available and `cow_brancher` is configured,
+      forks an isolated block-level copy-on-write branch of the FULL ~15M-row stock PostgreSQL 16
+      warehouse in ~150 ms O(1) with zero copy-up on `O_RDWR` opens and full concurrency.
     - Otherwise falls back to `CREATE DATABASE <clone> TEMPLATE <oltp_template_db>`.
     """
     clone_db: str | None = None
@@ -72,7 +72,7 @@ def run_single_task(
                 password=rw_password,
                 branch_id=f"rw_{task.task_id[:14]}_{uuid.uuid4().hex[:8]}",
             )
-            branch_mode = "overlayfs_cow"
+            branch_mode = "reflink_cow"
             branch_create_ms = cow_handle.branch_ms
             engine = PostgresEngine(cow_handle.dsn, default_timeout_s=60.0)
             proxy = MeteredSqlProxy(engine, default_timeout_s=60.0, allow_writes=True)

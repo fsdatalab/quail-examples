@@ -82,7 +82,7 @@ def main() -> int:
     p_setup.add_argument("--fast-scale", action="store_true")
     p_setup.add_argument("--admin-dsn", default=DEFAULT_ADMIN_DSN)
     p_setup.add_argument("--cow-base-dir", type=Path, default=DEFAULT_COW_BASE_DIR)
-    p_setup.add_argument("--no-cow", action="store_true", help="Skip OverlayFS CoW base and build compact template DB instead")
+    p_setup.add_argument("--no-cow", action="store_true", help="Skip XFS/Btrfs reflink CoW base and build compact template DB instead")
 
     # list-tasks
     p_list = sub.add_parser("list-tasks", help="Compile and print Shift-1 tasks and oracle SQL timings")

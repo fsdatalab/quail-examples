@@ -26,7 +26,6 @@ from .base import QueryEngine, QueryResult
 DEFAULT_COW_XFS_IMAGE = Path("/var/tmp/asbench_xfs_cow.img")
 DEFAULT_COW_MOUNT_DIR = Path("/var/tmp/asbench_pg_cow")
 DEFAULT_COW_BASE_DIR = DEFAULT_COW_MOUNT_DIR / "base"
-DEFAULT_COW_BRANCHES_ROOT = DEFAULT_COW_MOUNT_DIR / "branches"
 
 
 def find_pg_bin_dir() -> Path:
@@ -313,10 +312,6 @@ def reflink_cow_available(base_dir: Path | None = None) -> bool:
         return False
 
 
-# Backwards-compatible alias
-overlayfs_cow_available = reflink_cow_available
-
-
 class PostgresCoWBrancher:
     """100% open-source block-level Copy-on-Write PostgreSQL 16 brancher (XFS reflink / Btrfs).
 
@@ -477,7 +472,7 @@ def init_cow_base_pgdata(base_dir: Path = DEFAULT_COW_BASE_DIR) -> tuple[Path, P
 
 
 def seal_cow_base_pgdata(base_dir: Path, sock_dir: Path, db_name: str) -> None:
-    """Run CHECKPOINT and cleanly stop the base PGDATA so it is immutable for OverlayFS."""
+    """Run CHECKPOINT and cleanly stop the base PGDATA so it is immutable for reflink CoW branching."""
     pg_bin = find_pg_bin_dir()
     with psycopg.connect(f"host={sock_dir} dbname={db_name} user=ubuntu", autocommit=True) as conn:
         with conn.cursor() as cur:

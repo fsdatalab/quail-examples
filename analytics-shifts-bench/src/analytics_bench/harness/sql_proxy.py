@@ -209,11 +209,6 @@ class MeteredSqlProxy:
             self._thread.join(timeout=2.0)
             self._thread = None
 
-    def reset_metrics(self) -> None:
-        with self._lock:
-            self._records.clear()
-            self._origin_t0 = time.monotonic()
-
     @property
     def records(self) -> list[SqlExecutionRecord]:
         with self._lock:

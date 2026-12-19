@@ -11,7 +11,7 @@ import statistics
 from typing import Any
 
 from analytics_bench.engines.base import QueryEngine
-from analytics_bench.world.config import OBJECTION_THEMES, WorldConfig
+from analytics_bench.world.config import WorldConfig
 
 from .spec import FieldSpec, TaskSpec
 

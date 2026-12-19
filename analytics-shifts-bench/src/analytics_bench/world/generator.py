@@ -22,10 +22,7 @@ from .config import OBJECTION_THEMES, WorldConfig
 
 SEGMENTS = ["enterprise", "mid_market", "smb"]
 REGIONS = ["NA", "EU", "APAC"]
-CHANNELS = ["paid_search", "organic", "outbound", "partner", "promo"]
-BROWSERS = ["Chrome", "Safari", "Firefox", "Edge"]
 INDUSTRIES = ["fintech", "healthcare", "ecommerce", "devtools", "logistics", "media"]
-PLAN_TIERS = ["enterprise_plus", "business", "starter", "free_sandbox"]
 ADDON_CATALOG = [
     ("sso_enterprise", 450),
     ("dedicated_vpc", 800),
@@ -1757,7 +1754,7 @@ def build_oltp_template_warehouse(
     rw_password: str = "asbench_readwrite_pw",
     verbose: bool = True,
 ) -> dict[str, Any]:
-    """Build compact writable OLTP/ETL template database (`asbench_oltp_tpl`) for non-OverlayFS fallback."""
+    """Build compact writable OLTP/ETL template database (`asbench_oltp_tpl`) for non-CoW fallback."""
     t0 = time.monotonic()
     tpl_db = cfg.oltp_template_db
     _ensure_database_and_roles(admin_dsn, tpl_db, rw_user, rw_password)
@@ -1786,15 +1783,15 @@ def build_oltp_template_warehouse(
 def build_cow_oltp_base(
     cfg: WorldConfig,
     *,
-    base_dir: str = "/var/tmp/asbench_pg_cow_base",
+    base_dir: str = "/var/tmp/asbench_pg_cow/base",
     rw_user: str = "analyst_rw",
     rw_password: str = "asbench_readwrite_pw",
     verbose: bool = True,
 ) -> dict[str, Any]:
-    """Build the FULL-scale (~15M-row) stock PostgreSQL 16 base PGDATA for Linux OverlayFS CoW branching.
+    """Build the FULL-scale (~15M-row) stock PostgreSQL 16 base PGDATA for block-level XFS/Btrfs reflink CoW branching.
 
-    100% open-source stock PostgreSQL + Linux kernel OverlayFS (zero proprietary databases).
-    Once sealed, every writable task rollout forks the FULL ~15M-row database in ~115 ms O(1).
+    100% open-source stock PostgreSQL + Linux kernel XFS `reflink=1` / Btrfs (zero proprietary databases).
+    Once sealed, every writable task rollout forks the FULL ~15M-row database in ~150 ms O(1).
     """
     from pathlib import Path
 
@@ -1803,7 +1800,7 @@ def build_cow_oltp_base(
     t0 = time.monotonic()
     if verbose:
         print(
-            f"[world] building FULL-scale OverlayFS CoW base PGDATA at `{base_dir}` "
+            f"[world] building FULL-scale reflink CoW base PGDATA at `{base_dir}` "
             f"(seed={cfg.seed}, events/mo={cfg.events_per_month:,}, raw_web={cfg.raw_web_events:,})..."
         )
     base_path, sock_dir = init_cow_base_pgdata(Path(base_dir))
@@ -1818,7 +1815,7 @@ def build_cow_oltp_base(
     stats["base_dir"] = base_dir
     stats["build_seconds"] = round(time.monotonic() - t0, 2)
     if verbose:
-        print(f"[world] FULL-scale OverlayFS CoW base `{base_dir}` sealed in {stats['build_seconds']}s")
+        print(f"[world] FULL-scale reflink CoW base `{base_dir}` sealed in {stats['build_seconds']}s")
     return stats
 
 
