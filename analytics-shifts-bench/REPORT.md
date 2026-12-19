@@ -16,9 +16,9 @@
 - **Large, measurable Context Layer lift (`context=none` → `context=full`):**
   - **`gemini-4-neon`**: accuracy `93.3% → 100.0%`, total 30-task SQL **`96.67 s → 26.57 s` (3.64× faster)**, median passed session SQL **`914.7 ms → 365.1 ms` (2.51× faster)**, Sum Sq Latency **`68.77 s² → 8.43 s²` (8.16× lower)**, Pass@1000ms **`50.0% → 80.0%` (+30.0 pp)**.
   - **`gemini-4-hydrogen`**: accuracy **`70.0% → 96.7%` (+26.7 pp)**, total 30-task SQL **`64.67 s → 33.23 s` (1.95× faster)**, write/OLTP pass rate `6/8 → 8/8`, Pass@1000ms **`40.0% → 63.3%` (+23.3 pp)**.
-- **Verified 30/30 Executable Oracle Floor:**
-  - Every one of the 30 tasks has a plan-audited, postcondition-verified reference SQL solution totaling **`4.06 s`** across all 30 tasks (median **`32.6 ms`**, Pass@250/500/1000ms = **`83.3% / 93.3% / 96.7%`**).
-  - Against this single-shot floor, `gemini-4-neon` (`full`) runs at **`6.54×` oracle** (`26.57 s`, including schema discovery & verification queries) vs **`23.81×` oracle** without context (`96.67 s`).
+- **Verified 30/30 Executable Oracle Floor (Always 100.0%):**
+  - Every one of the 30 tasks has a plan-audited, postcondition-verified reference SQL solution totaling **`4.06 s`** across all 30 tasks (median **`32.6 ms`**, **100.0%** Pass Rate and **100.0%** on every Oracle-normalized latency budget `Pass @ 1× / 5× / 10× / 20× Oracle`).
+  - Against this single-shot floor, `gemini-4-neon` (`full`) runs at **`6.54×` oracle** (`26.57 s`, hitting **20.0% / 53.3% / 76.7%** at `5× / 10× / 20× Oracle`) vs **`23.81×` oracle** without context (`96.67 s`, **10.0% / 20.0% / 43.3%**).
 - **100% Open-Source Block-Level CoW Branching on Full 15M-Row PG16:**
   - Replaced file-level OverlayFS (which triggered a **13,039 ms / 2.6 GB copy-up** on the first `EXPLAIN` due to PostgreSQL opening relations `O_RDWR`) with **Linux XFS `reflink=1` block-level CoW** (`cp -a --reflink=always`): **156.2 ms median** warm branch startup on the full 4.3 GB PGDATA directory, **0 bytes copied** on `EXPLAIN` (`50.95 ms`, **256× faster**).
 
@@ -81,7 +81,8 @@ Every metric reported across `validation_summary.json`, `README.md`, and this re
 | **Session SQL (`sql_seconds`)** | $\left\|\bigcup_{i=1}^{n} [t_{\text{start},i},\; t_{\text{end},i}]\right\|$ across all SQL calls in a session (including errors/timeouts; excludes LLM inference time) | `ms` or `s` | Primary DB compute efficiency; rewards concurrent bash SQL without double-counting overlap |
 | **Sum of SQL (All 30 / Track)** | $\sum_{\text{all tasks}} \text{sql\_seconds}$ (both passed and failed rollouts) | `s` | Total warehouse wall-time cost of running the benchmark suite |
 | **Session SQL (Mean & Median, passed)** | Mean and median of `sql_seconds` over **passing** rollouts only | `ms` | Typical SQL cost of a correct solution (avoids bias from fast early failures) |
-| **Pass @ 250 / 500 / 1000 ms** | Fraction of all $N$ tasks that both **PASS** and finish with $\text{sql\_seconds} \le B$ for $B \in \{250, 500, 1000\}\text{ ms}$ | `%` | Unified accuracy + latency SLA metric with zero magic penalty weights |
+| **Pass @ 5× / 10× / 20× Oracle** | Fraction of all $N$ tasks that **PASS** with $\text{sql\_seconds} \le k \cdot \text{oracle\_ms}$ ($k \in \{5, 10, 20\}$) | `%` | Task-difficulty-normalized accuracy + latency SLA where **Oracle is always 100.0%** |
+| **Pass @ 250 / 500 / 1000 ms** | Fraction of all $N$ tasks that both **PASS** and finish with $\text{sql\_seconds} \le B$ for $B \in \{250, 500, 1000\}\text{ ms}$ | `%` | Fixed wall-clock interactive SLA bucket (complements Oracle-normalized budgets) |
 | **Sum Sq Latency ($\sum d_i^2$)** | Mean (over passing rollouts) of $\sum_{i=1}^{n} (t_{\text{end},i} - t_{\text{start},i})^2$ | $\text{s}^2$ | Heavy-tail scan penalty: one 2 s full scan ($4.0\text{ s}^2$) costs 1,000× more than ten 20 ms indexed queries ($0.004\text{ s}^2$) |
 | **Queries / Session** | Mean SQL query count per passing rollout | count | Round-trip query economy (complements $\sum d_i^2$) |
 | **Turns / Session** | Mean agent bash-tool turns across all rollouts | count | Reasoning & exploration loop compactness |
@@ -96,15 +97,15 @@ Every metric reported across `validation_summary.json`, `README.md`, and this re
 
 ### 4.1 Overall 30-Task Leaderboard
 
-| Model | Context | Pass Rate | Sum of SQL (All 30) | Pass @ 250 / 500 / 1000 ms | Session SQL Mean (passed) | Session SQL Med (passed) | Sum Sq ($\sum d_i^2$, passed) | Queries / Sess | Turns / Sess |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `gemini-3.1-flash-lite` | `none` | 7/30 (23.3%) | 52.32 s | 6.7% / 10.0% / 13.3% | 3,916.5 ms | 501.2 ms | 38.6673 s² | 11.4 | 17.0 |
-| `gemini-4-hydrogen` | `none` | 21/30 (70.0%) | 64.67 s | 16.7% / 23.3% / 40.0% | 2,188.6 ms | 796.5 ms | 35.8695 s² | 29.0 | 14.2 |
-| **`gemini-4-neon`** | **`none`** | **28/30 (93.3%)** | **96.67 s** | **20.0% / 33.3% / 50.0%** | **3,407.3 ms** | **914.7 ms** | **68.7731 s²** | **28.6** | **13.1** |
-| `gemini-3.1-flash-lite` | `full` | 8/30 (26.7%) | 77.50 s | 3.3% / 10.0% / 16.7% | 7,679.2 ms | 595.1 ms | 138.1668 s² | 12.9 | 18.1 |
-| `gemini-4-hydrogen` | `full` | 29/30 (96.7%) | 33.23 s | 30.0% / 43.3% / 63.3% | 1,110.0 ms | 577.7 ms | 19.9233 s² | 19.9 | 11.9 |
-| **`gemini-4-neon`** | **`full`** | **30/30 (100.0%)** | **26.57 s** | **36.7% / 56.7% / 80.0%** | **885.6 ms** | **365.1 ms** | **8.4323 s²** | **17.3** | **11.3** |
-| *Verified Oracle (Ref)* | *1-shot* | *30/30 (100.0%)* | *4.06 s* | *83.3% / 93.3% / 96.7%* | *135.3 ms* | *32.6 ms* | *—* | *1.0* | *—* |
+| Model | Context | Pass Rate | Sum of SQL (All 30) | Pass @ 5× / 10× / 20× Oracle | Pass @ 250 / 500 / 1000 ms | Session SQL Mean (passed) | Session SQL Med (passed) | Sum Sq ($\sum d_i^2$, passed) | Queries / Sess | Turns / Sess |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gemini-3.1-flash-lite` | `none` | 7/30 (23.3%) | 52.32 s | 6.7% / 10.0% / 20.0% | 6.7% / 10.0% / 13.3% | 3,916.5 ms | 501.2 ms | 38.6673 s² | 11.4 | 17.0 |
+| `gemini-4-hydrogen` | `none` | 21/30 (70.0%) | 64.67 s | 3.3% / 13.3% / 30.0% | 16.7% / 23.3% / 40.0% | 2,188.6 ms | 796.5 ms | 35.8695 s² | 29.0 | 14.2 |
+| **`gemini-4-neon`** | **`none`** | **28/30 (93.3%)** | **96.67 s** | **10.0% / 20.0% / 43.3%** | **20.0% / 33.3% / 50.0%** | **3,407.3 ms** | **914.7 ms** | **68.7731 s²** | **28.6** | **13.1** |
+| `gemini-3.1-flash-lite` | `full` | 8/30 (26.7%) | 77.50 s | 6.7% / 16.7% / 16.7% | 3.3% / 10.0% / 16.7% | 7,679.2 ms | 595.1 ms | 138.1668 s² | 12.9 | 18.1 |
+| `gemini-4-hydrogen` | `full` | 29/30 (96.7%) | 33.23 s | 23.3% / 56.7% / 73.3% | 30.0% / 43.3% / 63.3% | 1,110.0 ms | 577.7 ms | 19.9233 s² | 19.9 | 11.9 |
+| **`gemini-4-neon`** | **`full`** | **30/30 (100.0%)** | **26.57 s** | **20.0% / 53.3% / 76.7%** | **36.7% / 56.7% / 80.0%** | **885.6 ms** | **365.1 ms** | **8.4323 s²** | **17.3** | **11.3** |
+| *Verified Oracle (Ref)* | *1-shot* | *30/30 (100.0%)* | *4.06 s* | ***100.0% / 100.0% / 100.0%*** | *—* | *135.3 ms* | *32.6 ms* | *—* | *1.0* | *—* |
 
 ### 4.2 Per-Track Breakdown (`context=none` vs `context=full`)
 

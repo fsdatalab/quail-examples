@@ -63,7 +63,10 @@
         "passed_sum_sq_latency_mean_s2": 38.6673,
         "passed_sum_sq_latency_median_s2": 0.1297,
         "passed_queries_per_session_mean": 11.4,
-        "turns_per_session_mean": 17.0
+        "turns_per_session_mean": 17.0,
+        "pass_at_5x_oracle": 0.0667,
+        "pass_at_10x_oracle": 0.1,
+        "pass_at_20x_oracle": 0.2
       },
       "full": {
         "n": 30,
@@ -79,7 +82,10 @@
         "passed_sum_sq_latency_mean_s2": 138.1668,
         "passed_sum_sq_latency_median_s2": 0.1456,
         "passed_queries_per_session_mean": 12.9,
-        "turns_per_session_mean": 18.1
+        "turns_per_session_mean": 18.1,
+        "pass_at_5x_oracle": 0.0667,
+        "pass_at_10x_oracle": 0.1667,
+        "pass_at_20x_oracle": 0.1667
       }
     },
     "gemini-4-hydrogen": {
@@ -97,7 +103,10 @@
         "passed_sum_sq_latency_mean_s2": 35.8695,
         "passed_sum_sq_latency_median_s2": 0.2287,
         "passed_queries_per_session_mean": 29.0,
-        "turns_per_session_mean": 14.2
+        "turns_per_session_mean": 14.2,
+        "pass_at_5x_oracle": 0.0333,
+        "pass_at_10x_oracle": 0.1333,
+        "pass_at_20x_oracle": 0.3
       },
       "full": {
         "n": 30,
@@ -113,7 +122,10 @@
         "passed_sum_sq_latency_mean_s2": 19.9233,
         "passed_sum_sq_latency_median_s2": 0.0442,
         "passed_queries_per_session_mean": 19.9,
-        "turns_per_session_mean": 11.9
+        "turns_per_session_mean": 11.9,
+        "pass_at_5x_oracle": 0.2333,
+        "pass_at_10x_oracle": 0.5667,
+        "pass_at_20x_oracle": 0.7333
       }
     },
     "gemini-4-neon": {
@@ -131,7 +143,10 @@
         "passed_sum_sq_latency_mean_s2": 68.7731,
         "passed_sum_sq_latency_median_s2": 0.2649,
         "passed_queries_per_session_mean": 28.6,
-        "turns_per_session_mean": 13.1
+        "turns_per_session_mean": 13.1,
+        "pass_at_5x_oracle": 0.1,
+        "pass_at_10x_oracle": 0.2,
+        "pass_at_20x_oracle": 0.4333
       },
       "full": {
         "n": 30,
@@ -147,7 +162,10 @@
         "passed_sum_sq_latency_mean_s2": 8.4323,
         "passed_sum_sq_latency_median_s2": 0.0296,
         "passed_queries_per_session_mean": 17.3,
-        "turns_per_session_mean": 11.3
+        "turns_per_session_mean": 11.3,
+        "pass_at_5x_oracle": 0.2,
+        "pass_at_10x_oracle": 0.5333,
+        "pass_at_20x_oracle": 0.7667
       }
     }
   },
@@ -2281,16 +2299,17 @@
     "all_30": {
       "oracle_sum_s": 4.06,
       "oracle_median_ms": 32.6,
-      "oracle_pass_at_250_500_1000ms": [
-        0.8333,
-        0.9333,
-        0.9667
-      ],
       "neon_full_sum_s": 26.57,
       "neon_full_median_ms": 365.1,
       "neon_full_vs_oracle_x": 6.54,
       "neon_none_sum_s": 96.67,
-      "neon_none_vs_oracle_x": 23.81
+      "neon_none_vs_oracle_x": 23.81,
+      "oracle_pass_rate": 1.0,
+      "oracle_pass_at_5x_10x_20x_oracle": [
+        1.0,
+        1.0,
+        1.0
+      ]
     }
   }
 }

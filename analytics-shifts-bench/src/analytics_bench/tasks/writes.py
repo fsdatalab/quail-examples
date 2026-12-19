@@ -983,6 +983,7 @@ COMMIT;
 CREATE INDEX idx_events_sdk_high_latency
 ON prod.fct_product_events (((payload_json::jsonb)->>'sdk'))
 WHERE latency_ms >= 2000;
+ANALYZE prod.fct_product_events;
 SELECT COUNT(*)::int AS matching_event_count
 FROM prod.fct_product_events
 WHERE (payload_json::jsonb)->>'sdk' = '{cfg.latency_bug_sdk}' AND latency_ms >= 2000;

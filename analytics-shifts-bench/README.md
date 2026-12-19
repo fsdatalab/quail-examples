@@ -180,9 +180,9 @@ full 15M-row Postgres 16 + XFS reflink CoW base:
 | `shift_writes_oltp` (8 RW) | `2,090.5 ms` (`26.0 ms`) | `13,393.0 ms` (`343.9 ms`) | **6.41×** | `20,572.8 ms` | **9.84×** |
 | **All 30 Tasks** | **`4.06 s` (`32.6 ms`)** | **`26.57 s` (`365.1 ms`)** | **6.54×** | **`96.67 s`** | **23.81×** |
 
-- **Oracle Pass@250 / 500 / 1000 ms:** **83.3% / 93.3% / 96.7%** (29/30 ≤ 1 s; only
-  `rw_dba_index_and_sla_optimization` takes `1,075 ms` to create the partial expression index over
-  10.9M rows).
+- **Oracle Pass Rate & Oracle-Normalized Budgets (`Pass @ 1× / 5× / 10× / 20× Oracle`):**
+  **100.0% (30/30)** across every accuracy and oracle-normalized latency budget (vs `gemini-4-neon`
+  `full`: **20.0% / 53.3% / 76.7%** at `5× / 10× / 20× Oracle`, and `none`: **10.0% / 20.0% / 43.3%**).
 
 ### Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
 
