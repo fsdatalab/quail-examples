@@ -286,29 +286,40 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
 
     # 1A-7: Hard multi-hop partition-pruned event-to-billing cohort rate
     sql_1a7 = """
-        WITH aug_events AS (
-            SELECT
-                e.account_id,
-                BOOL_OR(e.event_type = 'alert_trigger') AS had_alert
-            FROM prod.fct_product_events e
-            JOIN prod.dim_accounts a ON a.account_id = e.account_id
-            WHERE e.event_month = DATE '2026-08-01'
-              AND a.is_internal = FALSE
-            GROUP BY e.account_id
+        WITH aug_accts AS (
+            SELECT DISTINCT account_id
+            FROM prod.fct_product_events
+            WHERE event_month = DATE '2026-08-01'
+        ),
+        alert_accts AS (
+            SELECT DISTINCT account_id
+            FROM prod.fct_product_events
+            WHERE event_month = DATE '2026-08-01'
+              AND event_type = 'alert_trigger'
         ),
         sep_paid AS (
             SELECT DISTINCT account_id
             FROM prod.fct_invoices
             WHERE billing_month = DATE '2026-09-01'
               AND status = 'paid'
+        ),
+        base AS (
+            SELECT
+                aa.account_id,
+                (al.account_id IS NOT NULL) AS had_alert,
+                (p.account_id IS NOT NULL) AS paid_sep
+            FROM aug_accts aa
+            JOIN prod.dim_accounts a ON a.account_id = aa.account_id
+            LEFT JOIN alert_accts al ON al.account_id = aa.account_id
+            LEFT JOIN sep_paid p ON p.account_id = aa.account_id
+            WHERE a.is_internal = FALSE
         )
         SELECT
-            ROUND(100.0 * AVG(CASE WHEN p.account_id IS NOT NULL THEN 1.0 ELSE 0.0 END)
-                  FILTER (WHERE ae.had_alert), 2) AS alert_paid_pct,
-            ROUND(100.0 * AVG(CASE WHEN p.account_id IS NOT NULL THEN 1.0 ELSE 0.0 END)
-                  FILTER (WHERE NOT ae.had_alert), 2) AS no_alert_paid_pct
-        FROM aug_events ae
-        LEFT JOIN sep_paid p ON p.account_id = ae.account_id
+            ROUND(100.0 * COUNT(*) FILTER (WHERE had_alert AND paid_sep)
+                  / NULLIF(COUNT(*) FILTER (WHERE had_alert), 0), 2) AS alert_paid_pct,
+            ROUND(100.0 * COUNT(*) FILTER (WHERE NOT had_alert AND paid_sep)
+                  / NULLIF(COUNT(*) FILTER (WHERE NOT had_alert), 0), 2) AS no_alert_paid_pct
+        FROM base
     """
     rows, o_s = _run_oracle(engine, sql_1a7)
     tasks.append(
@@ -343,15 +354,12 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
     # TRACK 1B: Shift 1 — Context-as-Consensus & Diagnostic Traps
     # =========================================================================
 
-    # 1B-1: Official Enterprise MQLs in Q3 2026 (deprecated table trap + consensus threshold)
-    sql_1b1 = f"""
-        SELECT COUNT(DISTINCT lead_id)::bigint AS enterprise_mqls
-        FROM prod.fct_leads
+    # 1B-1: Official Enterprise MQLs in Q3 2026 (deprecated table trap + consensus threshold; rollup-accelerated)
+    sql_1b1 = """
+        SELECT SUM(qualified_leads_current)::bigint AS enterprise_mqls
+        FROM prod.agg_daily_funnel
         WHERE segment = 'enterprise'
           AND created_date BETWEEN DATE '2026-07-01' AND DATE '2026-09-30'
-          AND lead_score >= {cfg.new_enterprise_score_threshold}
-          AND is_test_account = FALSE
-          AND status != 'spam'
     """
     rows, o_s = _run_oracle(engine, sql_1b1)
     tasks.append(
@@ -378,21 +386,18 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
         )
     )
 
-    # 1B-2: Historical Metric Break (Aug 12 threshold change: raw -20% vs true +10%!)
-    sql_1b2 = f"""
+    # 1B-2: Historical Metric Break (Aug 12 threshold change: raw -20% vs true +10%; rollup-accelerated)
+    sql_1b2 = """
         WITH q AS (
             SELECT
-                COUNT(DISTINCT lead_id) FILTER (
+                SUM(qualified_leads_current) FILTER (
                     WHERE created_date BETWEEN DATE '2026-04-01' AND DATE '2026-06-30'
-                ) AS q2_signups,
-                COUNT(DISTINCT lead_id) FILTER (
+                )::bigint AS q2_signups,
+                SUM(qualified_leads_current) FILTER (
                     WHERE created_date BETWEEN DATE '2026-07-01' AND DATE '2026-09-30'
-                ) AS q3_signups
-            FROM prod.fct_leads
+                )::bigint AS q3_signups
+            FROM prod.agg_daily_funnel
             WHERE segment = 'enterprise'
-              AND lead_score >= {cfg.new_enterprise_score_threshold}
-              AND is_test_account = FALSE
-              AND status != 'spam'
         )
         SELECT
             q2_signups,
@@ -558,32 +563,38 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
 
     # 1B-5: Official Enterprise 12-month NRR (excludes is_internal & free_sandbox, avoids legacy.mrr_snapshot_old)
     sql_1b5 = """
-        WITH base_cohort AS (
-            SELECT
-                i.account_id,
-                SUM(i.amount_usd_cents) AS base_rev
-            FROM prod.fct_invoices i
-            JOIN prod.dim_accounts a ON a.account_id = i.account_id
-            WHERE i.billing_month BETWEEN DATE '2025-07-01' AND DATE '2025-09-01'
-              AND i.status = 'paid'
-              AND a.segment = 'enterprise'
-              AND a.is_internal = FALSE
-              AND a.plan_tier != 'free_sandbox'
-            GROUP BY i.account_id
-            HAVING SUM(i.amount_usd_cents) > 0
+        WITH ent AS (
+            SELECT account_id
+            FROM prod.dim_accounts
+            WHERE segment = 'enterprise'
+              AND is_internal = FALSE
+              AND plan_tier != 'free_sandbox'
         ),
-        curr_rev AS (
+        agg AS (
             SELECT
                 i.account_id,
-                SUM(i.amount_usd_cents) AS cur_rev
+                SUM(i.amount_usd_cents) FILTER (
+                    WHERE i.billing_month BETWEEN DATE '2025-07-01' AND DATE '2025-09-01'
+                ) AS base_rev,
+                SUM(i.amount_usd_cents) FILTER (
+                    WHERE i.billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01'
+                ) AS cur_rev
             FROM prod.fct_invoices i
-            WHERE i.billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01'
-              AND i.status = 'paid'
+            JOIN ent e ON e.account_id = i.account_id
+            WHERE i.status = 'paid'
+              AND (
+                  i.billing_month BETWEEN DATE '2025-07-01' AND DATE '2025-09-01'
+                  OR i.billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01'
+              )
             GROUP BY i.account_id
+            HAVING COALESCE(
+                SUM(i.amount_usd_cents) FILTER (
+                    WHERE i.billing_month BETWEEN DATE '2025-07-01' AND DATE '2025-09-01'
+                ), 0
+            ) > 0
         )
-        SELECT ROUND(100.0 * SUM(COALESCE(c.cur_rev, 0)) / NULLIF(SUM(b.base_rev), 0), 2) AS nrr_pct
-        FROM base_cohort b
-        LEFT JOIN curr_rev c ON c.account_id = b.account_id
+        SELECT ROUND(100.0 * COALESCE(SUM(cur_rev), 0) / NULLIF(SUM(base_rev), 0), 2) AS nrr_pct
+        FROM agg
     """
     rows, o_s = _run_oracle(engine, sql_1b5)
     tasks.append(
@@ -621,37 +632,34 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
               AND plan_tier != 'free_sandbox'
               AND created_at BETWEEN DATE '2026-01-01' AND DATE '2026-03-31'
         ),
-        active_addons AS (
-            SELECT subscription_id, SUM(addon_mrr_usd) AS addon_mrr
-            FROM prod.fct_subscription_addons
-            WHERE is_active = TRUE
-            GROUP BY subscription_id
-        ),
-        sub_mrr AS (
-            SELECT
-                s.account_id,
-                SUM(s.mrr_usd + COALESCE(a.addon_mrr, 0)) AS total_mrr
+        cohort_subs AS (
+            SELECT s.subscription_id, s.mrr_usd
             FROM prod.fct_subscriptions s
-            LEFT JOIN active_addons a ON a.subscription_id = s.subscription_id
+            JOIN cohort c ON c.account_id = s.account_id
             WHERE s.status = 'active'
-            GROUP BY s.account_id
-        ),
-        q3_inv AS (
-            SELECT
-                account_id,
-                SUM(amount_usd_cents) / 100.0 AS q3_rev
-            FROM prod.fct_invoices
-            WHERE billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01'
-              AND status = 'paid'
-            GROUP BY account_id
         )
         SELECT
-            COUNT(*)::int AS cohort_accounts,
-            ROUND(COALESCE(SUM(m.total_mrr), 0), 2) AS active_total_mrr_usd,
-            ROUND(COALESCE(SUM(q.q3_rev), 0), 2) AS q3_paid_revenue_usd
-        FROM cohort c
-        LEFT JOIN sub_mrr m ON m.account_id = c.account_id
-        LEFT JOIN q3_inv q ON q.account_id = c.account_id
+            (SELECT COUNT(*)::int FROM cohort) AS cohort_accounts,
+            ROUND(
+                COALESCE((SELECT SUM(mrr_usd) FROM cohort_subs), 0)
+                + COALESCE((
+                    SELECT SUM(a.addon_mrr_usd)
+                    FROM prod.fct_subscription_addons a
+                    JOIN cohort_subs cs ON cs.subscription_id = a.subscription_id
+                    WHERE a.is_active = TRUE
+                ), 0),
+                2
+            ) AS active_total_mrr_usd,
+            ROUND(
+                COALESCE((
+                    SELECT SUM(i.amount_usd_cents) / 100.0
+                    FROM prod.fct_invoices i
+                    JOIN cohort c ON c.account_id = i.account_id
+                    WHERE i.billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01'
+                      AND i.status = 'paid'
+                ), 0),
+                2
+            ) AS q3_paid_revenue_usd
     """
     rows, o_s = _run_oracle(engine, sql_1b7)
     tasks.append(

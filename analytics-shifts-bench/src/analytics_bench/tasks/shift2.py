@@ -399,28 +399,31 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
               AND a.is_internal = FALSE
               AND a.plan_tier != 'free_sandbox'
         ),
-        active_addons AS (
-            SELECT subscription_id, SUM(addon_mrr_usd) AS addon_mrr
-            FROM prod.fct_subscription_addons
-            WHERE is_active = TRUE
-            GROUP BY subscription_id
+        lost_subs AS (
+            SELECT l.account_id, l.objection, s.subscription_id, s.mrr_usd
+            FROM lost_q3 l
+            JOIN prod.fct_subscriptions s ON s.account_id = l.account_id AND s.status = 'active'
         ),
-        acct_mrr AS (
-            SELECT
-                s.account_id,
-                SUM(s.mrr_usd + COALESCE(a.addon_mrr, 0)) AS total_mrr
-            FROM prod.fct_subscriptions s
-            LEFT JOIN active_addons a ON a.subscription_id = s.subscription_id
-            WHERE s.status = 'active'
-            GROUP BY s.account_id
+        lost_addons AS (
+            SELECT ls.objection, SUM(a.addon_mrr_usd) AS addon_mrr
+            FROM prod.fct_subscription_addons a
+            JOIN lost_subs ls ON ls.subscription_id = a.subscription_id
+            WHERE a.is_active = TRUE
+            GROUP BY ls.objection
         )
         SELECT
             '{cfg.top_objection_label}' AS top_objection,
-            COUNT(DISTINCT l.account_id) FILTER (WHERE l.objection = '{cfg.top_objection_label}')::int AS top_obj_accounts,
-            ROUND(COALESCE(SUM(m.total_mrr) FILTER (WHERE l.objection = '{cfg.top_objection_label}'), 0), 2) AS top_obj_mrr_usd,
-            ROUND(COALESCE(SUM(m.total_mrr) FILTER (WHERE l.objection != '{cfg.top_objection_label}'), 0), 2) AS other_obj_mrr_usd
-        FROM lost_q3 l
-        LEFT JOIN acct_mrr m ON m.account_id = l.account_id
+            (SELECT COUNT(DISTINCT account_id)::int FROM lost_q3 WHERE objection = '{cfg.top_objection_label}') AS top_obj_accounts,
+            ROUND(
+                COALESCE((SELECT SUM(mrr_usd) FROM lost_subs WHERE objection = '{cfg.top_objection_label}'), 0)
+                + COALESCE((SELECT addon_mrr FROM lost_addons WHERE objection = '{cfg.top_objection_label}'), 0),
+                2
+            ) AS top_obj_mrr_usd,
+            ROUND(
+                COALESCE((SELECT SUM(mrr_usd) FROM lost_subs WHERE objection != '{cfg.top_objection_label}'), 0)
+                + COALESCE((SELECT SUM(addon_mrr) FROM lost_addons WHERE objection != '{cfg.top_objection_label}'), 0),
+                2
+            ) AS other_obj_mrr_usd
     """
     rows, o_s = _oracle(engine, sql_2b6)
     aliases = [

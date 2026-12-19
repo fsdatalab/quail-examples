@@ -194,6 +194,42 @@ class TestReflinkCoWBranching(unittest.TestCase):
             brancher.drop_branch(h1)
             brancher.drop_branch(h2)
 
+    def test_all_8_write_oracles_execute_and_pass_postconditions(self) -> None:
+        if not reflink_cow_available(DEFAULT_COW_BASE_DIR):
+            self.skipTest("Block-level reflink CoW base not initialized on this host")
+        cfg = WorldConfig.from_seed(42)
+        brancher = PostgresCoWBrancher(base_dir=DEFAULT_COW_BASE_DIR)
+        hc = brancher.create_branch(db_name=cfg.db_name, branch_id="ut_compile_oracles")
+        try:
+            ec = PostgresEngine(hc.dsn, default_timeout_s=60.0)
+            rw_tasks = build_write_oltp_tasks(cfg, ec)
+            ec.close()
+        finally:
+            brancher.drop_branch(hc)
+
+        self.assertEqual(len(rw_tasks), 8)
+        for task in rw_tasks:
+            self.assertFalse(
+                task.oracle_sql.lstrip().startswith("--"),
+                f"{task.task_id} still has a placeholder comment oracle_sql",
+            )
+            h = brancher.create_branch(db_name=cfg.db_name, branch_id=f"ut_orc_{task.task_id[:12]}")
+            try:
+                eng = PostgresEngine(h.dsn, default_timeout_s=120.0)
+                try:
+                    res = eng.execute_readwrite(task.oracle_sql, timeout_s=120.0)
+                    self.assertIsNone(res.error, f"{task.task_id} oracle_sql failed: {res.error}")
+                    ans = dict(zip(res.columns, res.rows[0])) if (res.rows and res.columns) else None
+                    grade = grade_postconditions(task, ans, eng)
+                    self.assertTrue(
+                        grade.passed,
+                        f"{task.task_id} oracle_sql failed postconditions: {grade.field_results}",
+                    )
+                finally:
+                    eng.close()
+            finally:
+                brancher.drop_branch(h)
+
 
 class TestWritableCloneAndPostconditions(unittest.TestCase):
     def test_writable_clone_dml_and_postconditions(self) -> None:

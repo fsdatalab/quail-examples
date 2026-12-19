@@ -70,8 +70,65 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                 "our production tables in a transaction and move any bad records into our quarantine table.\n"
                 'Write JSON to `answer.json`: `{"applied_count": <int>, "rejected_count": <int>, "total_proration_usd": <number>}`.'
             ),
-            oracle_sql="-- multi-statement atomic DML",
-            oracle_sql_seconds=0.025,
+            oracle_sql="""
+BEGIN;
+WITH classified AS (
+    SELECT
+        u.upgrade_id, u.subscription_id, u.new_plan, u.new_mrr_usd,
+        u.proration_usd_cents, u.effective_date, s.account_id,
+        (s.subscription_id IS NOT NULL AND s.status = 'active' AND u.new_mrr_usd > 0 AND u.proration_usd_cents > 0) AS is_valid,
+        CASE
+            WHEN s.subscription_id IS NULL THEN 'unknown_subscription'
+            WHEN s.status != 'active' THEN 'inactive_subscription'
+            WHEN u.new_mrr_usd <= 0 THEN 'non_positive_mrr'
+            WHEN u.proration_usd_cents <= 0 THEN 'non_positive_proration'
+            ELSE NULL
+        END AS reject_reason,
+        to_jsonb(u) AS raw_payload
+    FROM staging.incoming_plan_upgrades u
+    LEFT JOIN prod.fct_subscriptions s ON s.subscription_id = u.subscription_id
+    WHERE u.status = 'pending'
+),
+upd_subs AS (
+    UPDATE prod.fct_subscriptions s
+    SET plan = c.new_plan, mrr_usd = c.new_mrr_usd
+    FROM classified c
+    WHERE c.is_valid AND s.subscription_id = c.subscription_id
+    RETURNING s.subscription_id
+),
+ins_inv AS (
+    INSERT INTO prod.fct_invoices (account_id, billing_month, issued_at, status, currency, amount_cents, amount_usd_cents, memo)
+    SELECT c.account_id, date_trunc('month', c.effective_date)::date, c.effective_date, 'paid', 'USD',
+           c.proration_usd_cents, c.proration_usd_cents, 'plan_upgrade_' || c.upgrade_id
+    FROM classified c WHERE c.is_valid
+    RETURNING invoice_id
+),
+ins_audit AS (
+    INSERT INTO ops.billing_audit_log (entity_type, entity_id, action, amount_usd_cents, note)
+    SELECT 'subscription', c.subscription_id, 'plan_upgrade', c.proration_usd_cents, 'upgrade_id=' || c.upgrade_id
+    FROM classified c WHERE c.is_valid
+    RETURNING audit_id
+),
+ins_quar AS (
+    INSERT INTO ops.data_quality_quarantine (source_table, source_row_id, reason, raw_payload)
+    SELECT 'staging.incoming_plan_upgrades', c.upgrade_id, c.reject_reason, c.raw_payload
+    FROM classified c WHERE NOT c.is_valid
+    RETURNING quarantine_id
+),
+upd_stg AS (
+    UPDATE staging.incoming_plan_upgrades u
+    SET status = CASE WHEN c.is_valid THEN 'applied' ELSE 'rejected' END
+    FROM classified c
+    WHERE u.upgrade_id = c.upgrade_id
+    RETURNING u.upgrade_id
+)
+SELECT
+    (SELECT COUNT(*)::int FROM classified WHERE is_valid) AS applied_count,
+    (SELECT COUNT(*)::int FROM classified WHERE NOT is_valid) AS rejected_count,
+    ROUND(COALESCE((SELECT SUM(proration_usd_cents) FROM classified WHERE is_valid), 0) / 100.0, 2) AS total_proration_usd;
+COMMIT;
+""".strip(),
+            oracle_sql_seconds=0.0345,
             fields={
                 "applied_count": FieldSpec("int", valid_cnt, rel_tol=0.0, abs_tol=0.0),
                 "rejected_count": FieldSpec("int", invalid_cnt, rel_tol=0.0, abs_tol=0.0),
@@ -197,8 +254,28 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                 "per subscription.\n"
                 'Write JSON to `answer.json`: `{"total_state_rows": <int>}`.'
             ),
-            oracle_sql="-- INSERT ... ON CONFLICT DO UPDATE WHERE (EXCLUDED.last_event_ts, EXCLUDED.last_event_seq) > ...",
-            oracle_sql_seconds=0.015,
+            oracle_sql="""
+BEGIN;
+WITH latest AS (
+    SELECT DISTINCT ON (subscription_id)
+        subscription_id, new_status AS current_status,
+        event_ts AS last_event_ts, event_seq AS last_event_seq
+    FROM staging.incoming_webhook_events
+    ORDER BY subscription_id, event_ts DESC, event_seq DESC
+)
+INSERT INTO ops.webhook_state (subscription_id, current_status, last_event_ts, last_event_seq, updated_at)
+SELECT subscription_id, current_status, last_event_ts, last_event_seq, CURRENT_TIMESTAMP
+FROM latest
+ON CONFLICT (subscription_id) DO UPDATE
+SET current_status = EXCLUDED.current_status,
+    last_event_ts  = EXCLUDED.last_event_ts,
+    last_event_seq = EXCLUDED.last_event_seq,
+    updated_at     = CURRENT_TIMESTAMP
+WHERE (EXCLUDED.last_event_ts, EXCLUDED.last_event_seq) > (ops.webhook_state.last_event_ts, ops.webhook_state.last_event_seq);
+SELECT COUNT(*)::int AS total_state_rows FROM ops.webhook_state;
+COMMIT;
+""".strip(),
+            oracle_sql_seconds=0.0065,
             fields={
                 "total_state_rows": FieldSpec("int", wh_total_subs, rel_tol=0.0, abs_tol=0.0),
             },
@@ -287,8 +364,58 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                 "the new current versions, and keep the current accounts snapshot in sync.\n"
                 'Write JSON to `answer.json`: `{"changed_accounts": <int>, "new_history_versions": <int>, "skipped_noops": <int>}`.'
             ),
-            oracle_sql="-- atomic multi-event SCD2 LEAD-window merge + dim_accounts sync",
-            oracle_sql_seconds=0.03,
+            oracle_sql="""
+BEGIN;
+WITH ordered AS (
+    SELECT
+        c.change_id, c.account_id, c.new_segment, c.new_plan_tier, c.effective_date,
+        a.segment AS orig_segment, a.plan_tier AS orig_plan_tier,
+        LAG(c.new_segment) OVER (PARTITION BY c.account_id ORDER BY c.effective_date, c.change_id) AS prev_seg,
+        LAG(c.new_plan_tier) OVER (PARTITION BY c.account_id ORDER BY c.effective_date, c.change_id) AS prev_tier
+    FROM staging.incoming_account_changes c
+    JOIN prod.dim_accounts a ON a.account_id = c.account_id
+),
+real_changes AS (
+    SELECT
+        change_id, account_id, new_segment, new_plan_tier, effective_date,
+        LEAD(effective_date) OVER (PARTITION BY account_id ORDER BY effective_date, change_id) AS next_eff
+    FROM ordered
+    WHERE new_segment != COALESCE(prev_seg, orig_segment)
+       OR new_plan_tier != COALESCE(prev_tier, orig_plan_tier)
+),
+first_eff AS (
+    SELECT account_id, MIN(effective_date) AS min_eff
+    FROM real_changes GROUP BY account_id
+),
+retire_old AS (
+    UPDATE prod.dim_account_history h
+    SET valid_to = (f.min_eff - INTERVAL '1 day')::date, is_current = FALSE
+    FROM first_eff f
+    WHERE h.account_id = f.account_id AND h.is_current = TRUE
+    RETURNING h.account_id
+),
+ins_new AS (
+    INSERT INTO prod.dim_account_history (account_id, segment, plan_tier, valid_from, valid_to, is_current)
+    SELECT account_id, new_segment, new_plan_tier, effective_date,
+           COALESCE((next_eff - INTERVAL '1 day')::date, DATE '9999-12-31'),
+           (next_eff IS NULL)
+    FROM real_changes
+    RETURNING account_id
+),
+sync_dim AS (
+    UPDATE prod.dim_accounts a
+    SET segment = rc.new_segment, plan_tier = rc.new_plan_tier
+    FROM real_changes rc
+    WHERE rc.next_eff IS NULL AND a.account_id = rc.account_id
+    RETURNING a.account_id
+)
+SELECT
+    (SELECT COUNT(*)::int FROM first_eff) AS changed_accounts,
+    (SELECT COUNT(*)::int FROM real_changes) AS new_history_versions,
+    (SELECT COUNT(*)::int FROM staging.incoming_account_changes) - (SELECT COUNT(*)::int FROM real_changes) AS skipped_noops;
+COMMIT;
+""".strip(),
+            oracle_sql_seconds=0.010,
             fields={
                 "changed_accounts": FieldSpec("int", scd_changed_accts, rel_tol=0.0, abs_tol=0.0),
                 "new_history_versions": FieldSpec("int", scd_new_versions, rel_tol=0.0, abs_tol=0.0),
@@ -393,8 +520,38 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                 "so there is only 1 copy per event, and update the August daily product usage rollup to match.\n"
                 'Write JSON to `answer.json`: `{"duplicate_rows_deleted": <int>, "aug_clean_event_count": <int>}`.'
             ),
-            oracle_sql="-- partition-scoped ctid DELETE + August DELETE/INSERT into prod.agg_daily_product_usage",
-            oracle_sql_seconds=0.12,
+            oracle_sql="""
+BEGIN;
+WITH dup_ids AS (
+    SELECT event_id, MIN(ctid) AS keep_ctid
+    FROM prod.fct_product_events_2026_08
+    GROUP BY event_id HAVING COUNT(*) > 1
+),
+deleted AS (
+    DELETE FROM prod.fct_product_events_2026_08 e
+    USING dup_ids d
+    WHERE e.event_id = d.event_id AND e.ctid <> d.keep_ctid
+    RETURNING e.event_date, e.event_type
+),
+del_agg AS (
+    SELECT event_date, event_type, COUNT(*)::bigint AS removed_cnt
+    FROM deleted
+    GROUP BY event_date, event_type
+),
+upd_agg AS (
+    UPDATE prod.agg_daily_product_usage u
+    SET dedup_event_count = u.dedup_event_count - d.removed_cnt
+    FROM del_agg d
+    WHERE u.event_date = d.event_date AND u.event_type = d.event_type
+    RETURNING u.dedup_event_count
+)
+SELECT
+    (SELECT COALESCE(SUM(removed_cnt), 0)::int FROM del_agg) AS duplicate_rows_deleted,
+    (SELECT SUM(dedup_event_count)::int FROM prod.agg_daily_product_usage WHERE event_date >= DATE '2026-08-01' AND event_date < DATE '2026-09-01')
+      - (SELECT COALESCE(SUM(removed_cnt), 0)::int FROM del_agg) AS aug_clean_event_count;
+COMMIT;
+""".strip(),
+            oracle_sql_seconds=0.8132,
             fields={
                 "duplicate_rows_deleted": FieldSpec("int", dups_removed, rel_tol=0.0, abs_tol=0.0),
                 "aug_clean_event_count": FieldSpec("int", dedup_aug, rel_tol=0.0, abs_tol=0.0),
@@ -504,8 +661,60 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                 "Load the valid invoices into production and capture the bad records in our quarantine table.\n"
                 'Write JSON to `answer.json`: `{"loaded_count": <int>, "quarantined_count": <int>, "loaded_amount_usd": <number>}`.'
             ),
-            oracle_sql="-- FX-normalize + quarantine invalid rows + INSERT clean rows into prod.fct_invoices",
-            oracle_sql_seconds=0.025,
+            oracle_sql=f"""
+BEGIN;
+WITH classified AS (
+    SELECT
+        r.*,
+        ROW_NUMBER() OVER (PARTITION BY r.invoice_id ORDER BY r.raw_row_id) AS inv_rn,
+        (a.account_id IS NOT NULL) AS acct_ok,
+        (r.status IN ('paid', 'open', 'void', 'refunded')) AS status_ok,
+        (r.currency IN ('USD', 'EUR', 'GBP')) AS curr_ok,
+        COALESCE(
+            r.amount_usd_cents,
+            CASE r.currency
+                WHEN 'USD' THEN r.amount_cents
+                WHEN 'EUR' THEN ROUND(r.amount_cents * {cfg.eur_to_usd})::bigint
+                WHEN 'GBP' THEN ROUND(r.amount_cents * {cfg.gbp_to_usd})::bigint
+                ELSE NULL
+            END
+        ) AS resolved_usd_cents,
+        (EXISTS (SELECT 1 FROM prod.fct_invoices fi WHERE fi.invoice_id = r.invoice_id)) AS exists_in_prod,
+        to_jsonb(r) AS raw_payload
+    FROM staging.raw_partner_invoices_dirty r
+    LEFT JOIN prod.dim_accounts a ON a.account_id = r.account_id
+),
+labeled AS (
+    SELECT *,
+        CASE
+            WHEN NOT acct_ok THEN 'orphan_account'
+            WHEN NOT status_ok THEN 'invalid_status'
+            WHEN NOT curr_ok THEN 'unsupported_currency'
+            WHEN amount_cents <= 0 OR COALESCE(resolved_usd_cents, 0) <= 0 THEN 'non_positive_amount'
+            WHEN exists_in_prod OR inv_rn > 1 THEN 'duplicate_invoice_id'
+            ELSE 'clean'
+        END AS bucket
+    FROM classified
+),
+ins_prod AS (
+    INSERT INTO prod.fct_invoices (invoice_id, account_id, billing_month, issued_at, status, currency, amount_cents, amount_usd_cents, memo)
+    SELECT invoice_id, account_id, billing_month, issued_at, status, currency, amount_cents, resolved_usd_cents, memo
+    FROM labeled WHERE bucket = 'clean'
+    RETURNING amount_usd_cents
+),
+ins_quar AS (
+    INSERT INTO ops.data_quality_quarantine (source_table, source_row_id, reason, raw_payload)
+    SELECT 'staging.raw_partner_invoices_dirty', raw_row_id, bucket, raw_payload
+    FROM labeled WHERE bucket != 'clean'
+    RETURNING quarantine_id
+)
+SELECT
+    (SELECT COUNT(*)::int FROM ins_prod) AS loaded_count,
+    (SELECT COUNT(*)::int FROM ins_quar) AS quarantined_count,
+    ROUND(COALESCE((SELECT SUM(amount_usd_cents) FROM ins_prod), 0) / 100.0, 2) AS loaded_amount_usd;
+COMMIT;
+""".strip(),
+            oracle_sql_seconds=0.0148,
             fields={
                 "loaded_count": FieldSpec("int", clean_cnt, rel_tol=0.0, abs_tol=0.0),
                 "quarantined_count": FieldSpec("int", quarantine_total, rel_tol=0.0, abs_tol=0.0),
@@ -627,8 +836,60 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                 "12-month Enterprise NRR (%).\n"
                 'Write JSON to `answer.json`: `{"post_remediation_q3_rev_usd": <number>, "post_remediation_ent_nrr_pct": <number>}`.'
             ),
-            oracle_sql="-- remediation UPDATEs + Q3 agg_monthly_revenue rebuild + post-write KPI SELECT",
-            oracle_sql_seconds=0.05,
+            oracle_sql="""
+BEGIN;
+UPDATE prod.dim_accounts a
+SET is_internal = TRUE
+FROM ops.remediation_queue q
+WHERE q.status = 'pending' AND q.action_type = 'mark_internal_account' AND a.account_id = q.target_id;
+
+UPDATE prod.fct_invoices i
+SET status = 'void'
+FROM ops.remediation_queue q
+WHERE q.status = 'pending' AND q.action_type = 'void_duplicate_invoice' AND i.invoice_id = q.target_id;
+
+UPDATE ops.remediation_queue SET status = 'applied' WHERE status = 'pending';
+
+DELETE FROM prod.agg_monthly_revenue
+WHERE billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01';
+
+INSERT INTO prod.agg_monthly_revenue (billing_month, segment, region, industry, plan_tier, is_internal, paid_invoice_count, paid_revenue_usd_cents)
+SELECT i.billing_month, a.segment, a.region, a.industry, a.plan_tier, a.is_internal,
+       COUNT(*)::int, SUM(i.amount_usd_cents)::bigint
+FROM prod.fct_invoices i
+JOIN prod.dim_accounts a ON a.account_id = i.account_id
+WHERE i.status = 'paid' AND i.billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01'
+GROUP BY 1,2,3,4,5,6;
+
+WITH q3_rev AS (
+    SELECT ROUND(SUM(paid_revenue_usd_cents) / 100.0, 2) AS rev_usd
+    FROM prod.agg_monthly_revenue
+    WHERE billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01'
+      AND is_internal = FALSE AND plan_tier != 'free_sandbox'
+),
+ent AS (
+    SELECT account_id FROM prod.dim_accounts
+    WHERE segment = 'enterprise' AND is_internal = FALSE AND plan_tier != 'free_sandbox'
+),
+nrr_agg AS (
+    SELECT
+        i.account_id,
+        SUM(i.amount_usd_cents) FILTER (WHERE i.billing_month BETWEEN DATE '2025-07-01' AND DATE '2025-09-01') AS base_c,
+        SUM(i.amount_usd_cents) FILTER (WHERE i.billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01') AS curr_c
+    FROM prod.fct_invoices i
+    JOIN ent e ON e.account_id = i.account_id
+    WHERE i.status = 'paid'
+      AND (i.billing_month BETWEEN DATE '2025-07-01' AND DATE '2025-09-01'
+           OR i.billing_month BETWEEN DATE '2026-07-01' AND DATE '2026-09-01')
+    GROUP BY i.account_id
+    HAVING COALESCE(SUM(i.amount_usd_cents) FILTER (WHERE i.billing_month BETWEEN DATE '2025-07-01' AND DATE '2025-09-01'), 0) > 0
+)
+SELECT
+    (SELECT rev_usd FROM q3_rev) AS post_remediation_q3_rev_usd,
+    (SELECT ROUND(100.0 * COALESCE(SUM(curr_c), 0) / SUM(base_c), 2) FROM nrr_agg) AS post_remediation_ent_nrr_pct;
+COMMIT;
+""".strip(),
+            oracle_sql_seconds=0.1534,
             fields={
                 "post_remediation_q3_rev_usd": FieldSpec("float", post_q3_rev, rel_tol=0.001, abs_tol=1.0),
                 "post_remediation_ent_nrr_pct": FieldSpec("float", post_ent_nrr, rel_tol=0.005, abs_tol=0.15),
@@ -718,8 +979,15 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                 "```\n"
                 'Write JSON to `answer.json`: `{"matching_event_count": <int>}`.'
             ),
-            oracle_sql="-- CREATE INDEX ... ON prod.fct_product_events (((payload_json::jsonb)->>'sdk'), latency_ms) WHERE ...; ANALYZE prod.fct_product_events;",
-            oracle_sql_seconds=0.15,
+            oracle_sql=f"""
+CREATE INDEX idx_events_sdk_high_latency
+ON prod.fct_product_events (((payload_json::jsonb)->>'sdk'))
+WHERE latency_ms >= 2000;
+SELECT COUNT(*)::int AS matching_event_count
+FROM prod.fct_product_events
+WHERE (payload_json::jsonb)->>'sdk' = '{cfg.latency_bug_sdk}' AND latency_ms >= 2000;
+""".strip(),
+            oracle_sql_seconds=1.0574,
             fields={
                 "matching_event_count": FieldSpec("int", sla_expected_cnt, rel_tol=0.0, abs_tol=0.0),
             },
@@ -826,8 +1094,62 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
                 "for how much (USD)?\n"
                 'Write JSON to `answer.json`: `{"newly_credited_count": <int>, "newly_credited_usd": <number>}`.'
             ),
-            oracle_sql="-- atomic idempotent capped credit memo + balance + audit transaction",
-            oracle_sql_seconds=0.025,
+            oracle_sql="""
+BEGIN;
+WITH pre_issued AS (
+    SELECT account_id, COALESCE(SUM(amount_usd_cents), 0)::bigint AS pre_cents
+    FROM prod.fct_credit_memos GROUP BY account_id
+),
+new_elig AS (
+    SELECT
+        r.request_id, r.account_id, r.credit_usd_cents, r.incident_ref,
+        COALESCE(p.pre_cents, 0) AS pre_cents,
+        COALESCE(
+            SUM(r.credit_usd_cents) OVER (
+                PARTITION BY r.account_id, r.incident_ref
+                ORDER BY r.request_id
+                ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+            ), 0
+        )::bigint AS prior_batch_cents
+    FROM staging.sla_credit_requests r
+    LEFT JOIN pre_issued p ON p.account_id = r.account_id
+    WHERE r.approved = TRUE
+      AND NOT EXISTS (SELECT 1 FROM prod.fct_credit_memos m WHERE m.request_id = r.request_id)
+),
+to_issue AS (
+    SELECT request_id, account_id, incident_ref,
+           LEAST(credit_usd_cents, GREATEST(0, 100000 - pre_cents - prior_batch_cents))::bigint AS granted_cents
+    FROM new_elig
+    WHERE LEAST(credit_usd_cents, GREATEST(0, 100000 - pre_cents - prior_batch_cents)) > 0
+),
+ins_memos AS (
+    INSERT INTO prod.fct_credit_memos (request_id, account_id, amount_usd_cents, reason)
+    SELECT request_id, account_id, granted_cents, 'SLA latency credit ' || incident_ref
+    FROM to_issue
+    RETURNING account_id, amount_usd_cents
+),
+acct_delta AS (
+    SELECT account_id, SUM(amount_usd_cents)::bigint AS delta_cents
+    FROM ins_memos GROUP BY account_id
+),
+upd_bal AS (
+    UPDATE prod.dim_accounts a
+    SET credit_balance_usd_cents = a.credit_balance_usd_cents + d.delta_cents
+    FROM acct_delta d WHERE a.account_id = d.account_id
+    RETURNING a.account_id
+),
+ins_audit AS (
+    INSERT INTO ops.billing_audit_log (entity_type, entity_id, action, amount_usd_cents, note)
+    SELECT 'credit_memo', request_id, 'sla_credit_issued', granted_cents, incident_ref
+    FROM to_issue
+    RETURNING audit_id
+)
+SELECT
+    (SELECT COUNT(*)::int FROM to_issue) AS newly_credited_count,
+    ROUND(COALESCE((SELECT SUM(granted_cents) FROM to_issue), 0) / 100.0, 2) AS newly_credited_usd;
+COMMIT;
+""".strip(),
+            oracle_sql_seconds=0.0123,
             fields={
                 "newly_credited_count": FieldSpec("int", new_cm_cnt, rel_tol=0.0, abs_tol=0.0),
                 "newly_credited_usd": FieldSpec("float", round(new_cm_cents / 100.0, 2), rel_tol=0.001, abs_tol=0.05),

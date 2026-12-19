@@ -165,6 +165,25 @@ and `gemini-4-neon` (`8/8 -> 8/8`, median SQL `1,009.1 ms -> 343.9 ms`, Pass@500
 reliably discover staging/production/quarantine tables via PostgreSQL catalog inspection or
 `./context/oltp_runbooks.md`.
 
+### Verified Executable Oracle Baseline vs `gemini-4-neon` (All 30 Tasks)
+
+Every one of the 30 tasks (22 Read + 8 Write/OLTP) ships with an executable, postcondition-verified
+`oracle_sql` reference solution, plan-audited via `EXPLAIN (ANALYZE, FORMAT JSON)`, cross-checked
+against the fastest agent-generated queries in v8, and benchmarked (3× median wall latency) on the
+full 15M-row Postgres 16 + XFS reflink CoW base:
+
+| Track | Oracle Sum (Med) | Neon `full` Sum (Med) | Neon `full` / Oracle | Neon `none` Sum | Neon `none` / Oracle |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `shift1a_index` (7 RO) | `414.5 ms` (`9.8 ms`) | `3,405.7 ms` (`223.8 ms`) | **8.22×** | `6,663.4 ms` | **16.08×** |
+| `shift1b_consensus` (7 RO) | `182.7 ms` (`13.3 ms`) | `2,425.7 ms` (`259.3 ms`) | **13.28×** | `5,261.1 ms` | **28.80×** |
+| `shift2b_hard` (8 RO) | `1,372.0 ms` (`155.3 ms`) | `7,343.1 ms` (`742.4 ms`) | **5.35×** | `64,172.5 ms` | **46.77×** |
+| `shift_writes_oltp` (8 RW) | `2,090.5 ms` (`26.0 ms`) | `13,393.0 ms` (`343.9 ms`) | **6.41×** | `20,572.8 ms` | **9.84×** |
+| **All 30 Tasks** | **`4.06 s` (`32.6 ms`)** | **`26.57 s` (`365.1 ms`)** | **6.54×** | **`96.67 s`** | **23.81×** |
+
+- **Oracle Pass@250 / 500 / 1000 ms:** **83.3% / 93.3% / 96.7%** (29/30 ≤ 1 s; only
+  `rw_dba_index_and_sla_optimization` takes `1,075 ms` to create the partial expression index over
+  10.9M rows).
+
 ### Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
 
 - **Shift 2A (Evaluator = `gemini-4-hydrogen` on 4 drift-affected tasks):** Updating stale Q1 context cut downstream evaluator queries from **6.8–8.8** (`72.7–130.2 ms`) down to **4.0 queries (`36.0 ms`)** with Hydrogen's curation and **2.5 queries (`38.6 ms`)** with Neon's curation.

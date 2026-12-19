@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from decimal import Decimal
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -69,7 +70,7 @@ def _norm_str(val: Any) -> str:
 def _to_float(val: Any) -> float | None:
     if isinstance(val, bool):
         return None
-    if isinstance(val, (int, float)):
+    if isinstance(val, (int, float, Decimal)):
         return float(val)
     if isinstance(val, str):
         cleaned = val.strip().replace(",", "").replace("$", "").replace("%", "")

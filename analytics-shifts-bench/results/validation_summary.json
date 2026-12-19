@@ -564,7 +564,7 @@
         "url": "https://stackoverflow.com/questions/75475917/avoiding-double-counting-values-when-aggregating-tables-used-in-joins",
         "excerpt": "I have two tables that have a parent/child relationship. Both tables have an amount column that I want to aggregate in one query, so I can see the total amount for the parent and the children."
       },
-      "oracle_ms": 44.9,
+      "oracle_ms": 35.8,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -608,7 +608,9 @@
           "queries": 8,
           "turns": 7
         }
-      }
+      },
+      "oracle_exec_ms": 39.25,
+      "oracle_verified": true
     },
     {
       "task_id": "1a_aug_alert_invoice_retention",
@@ -618,7 +620,7 @@
         "url": "https://stackoverflow.com/questions/69963926/how-to-get-a-conditional-calculation-that-i-want-with-sql",
         "excerpt": "Conditional percentage calculation splitting users who triggered a specific event_name vs those who did not."
       },
-      "oracle_ms": 366.5,
+      "oracle_ms": 244.0,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
@@ -662,7 +664,9 @@
           "queries": 22,
           "turns": 19
         }
-      }
+      },
+      "oracle_exec_ms": 310.57,
+      "oracle_verified": true
     },
     {
       "task_id": "1a_aug_api_calls",
@@ -672,7 +676,7 @@
         "url": "https://stackoverflow.com/questions/39226184/postgres-count-unique-result-in-group-by",
         "excerpt": "I need to count unique 'parent_id' for each month."
       },
-      "oracle_ms": 8.3,
+      "oracle_ms": 7.7,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
@@ -716,7 +720,9 @@
           "queries": 3,
           "turns": 5
         }
-      }
+      },
+      "oracle_exec_ms": 0.09,
+      "oracle_verified": true
     },
     {
       "task_id": "1a_enterprise_top_growth_industry",
@@ -726,7 +732,7 @@
         "url": "https://stackoverflow.com/questions/46149996/highest-percentage-growth",
         "excerpt": "Which segment had the highest growth between 2014 and 2015? How much?"
       },
-      "oracle_ms": 8.4,
+      "oracle_ms": 8.6,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -770,7 +776,9 @@
           "queries": 25,
           "turns": 15
         }
-      }
+      },
+      "oracle_exec_ms": 0.51,
+      "oracle_verified": true
     },
     {
       "task_id": "1a_paid_search_lowest_cac",
@@ -824,7 +832,9 @@
           "queries": 5,
           "turns": 6
         }
-      }
+      },
+      "oracle_exec_ms": 1.17,
+      "oracle_verified": true
     },
     {
       "task_id": "1a_q3_paid_revenue_usd",
@@ -834,7 +844,7 @@
         "url": "https://stackoverflow.com/questions/34292347/sum-of-multiple-invoices-amount-converted-to-a-currency",
         "excerpt": "I would like to make a sum of every payment amount converted to USD grouped by month/year."
       },
-      "oracle_ms": 8.7,
+      "oracle_ms": 7.9,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -878,7 +888,9 @@
           "queries": 19,
           "turns": 16
         }
-      }
+      },
+      "oracle_exec_ms": 0.21,
+      "oracle_verified": true
     },
     {
       "task_id": "1a_sep_top_account_events",
@@ -888,7 +900,7 @@
         "url": "https://stackoverflow.com/questions/27919685/getting-data-for-a-user-in-a-month",
         "excerpt": "How can I find for each month which user played the most?"
       },
-      "oracle_ms": 109.8,
+      "oracle_ms": 100.7,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -932,7 +944,9 @@
           "queries": 3,
           "turns": 6
         }
-      }
+      },
+      "oracle_exec_ms": 149.28,
+      "oracle_verified": true
     },
     {
       "task_id": "1b_checkout_bug_impact",
@@ -942,7 +956,7 @@
         "url": "https://stackoverflow.com/questions/60757320/google-analytics-my-paid-search-conversion-fall-over-15-from-september-and-on",
         "excerpt": "I noticed that my conversions made a drastic change in September and on compared to before September. Any suggestions on what this could be?"
       },
-      "oracle_ms": 12.2,
+      "oracle_ms": 13.3,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -986,7 +1000,9 @@
           "queries": 16,
           "turns": 16
         }
-      }
+      },
+      "oracle_exec_ms": 4.24,
+      "oracle_verified": true
     },
     {
       "task_id": "1b_enterprise_mqls_q3",
@@ -996,7 +1012,7 @@
         "url": "https://stackoverflow.com/questions/73453936/to-pull-out-data-using-superset-sqllab-from-same-column-twice-using-different-co",
         "excerpt": "My table schema consists of Source of lead, Qualified (yes/no). What I want is to pull out Count(Qualified)."
       },
-      "oracle_ms": 14.4,
+      "oracle_ms": 8.8,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1040,7 +1056,9 @@
           "queries": 5,
           "turns": 7
         }
-      }
+      },
+      "oracle_exec_ms": 0.68,
+      "oracle_verified": true
     },
     {
       "task_id": "1b_metric_break_apples_to_apples",
@@ -1050,7 +1068,7 @@
         "url": "https://stackoverflow.com/questions/69091814/how-to-calculate-difference-from-one-month-to-another-in-sql-postgres",
         "excerpt": "I want to calculate the difference of leads from one period to another (percentage change)."
       },
-      "oracle_ms": 22.2,
+      "oracle_ms": 9.3,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1094,7 +1112,9 @@
           "queries": 5,
           "turns": 7
         }
-      }
+      },
+      "oracle_exec_ms": 1.59,
+      "oracle_verified": true
     },
     {
       "task_id": "1b_official_enterprise_nrr",
@@ -1104,7 +1124,7 @@
         "url": "https://stackoverflow.com/questions/76650737/postgres-code-to-calculate-customer-revenue-retention-by-month",
         "excerpt": "Calculate customer revenue retention (%) for one year grouped by cohort."
       },
-      "oracle_ms": 69.0,
+      "oracle_ms": 56.0,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1148,7 +1168,9 @@
           "queries": 22,
           "turns": 12
         }
-      }
+      },
+      "oracle_exec_ms": 62.15,
+      "oracle_verified": true
     },
     {
       "task_id": "1b_q1_enterprise_cohort_mrr_rev",
@@ -1158,7 +1180,7 @@
         "url": "https://stackoverflow.com/questions/49151232/ltv-analysis-in-sql-group-users-by-month-of-user-creation-then-sum-their-all-ti",
         "excerpt": "I'm trying to create a query that buckets users by their creation period, counts them, and sums their revenue."
       },
-      "oracle_ms": 104.2,
+      "oracle_ms": 29.4,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1202,7 +1224,9 @@
           "queries": 13,
           "turns": 8
         }
-      }
+      },
+      "oracle_exec_ms": 24.08,
+      "oracle_verified": true
     },
     {
       "task_id": "1b_scd2_q1_enterprise_revenue",
@@ -1212,7 +1236,7 @@
         "url": "https://dba.stackexchange.com/questions/184639/join-fact-table-to-scd-type-2-how-to-write-query-sql-server",
         "excerpt": "I have a fact table and a type 2 dimension table. How would I join the fact to the dimension table so I know which company it belonged to at that date?"
       },
-      "oracle_ms": 62.7,
+      "oracle_ms": 55.3,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1256,7 +1280,9 @@
           "queries": 20,
           "turns": 12
         }
-      }
+      },
+      "oracle_exec_ms": 59.1,
+      "oracle_verified": true
     },
     {
       "task_id": "1b_simpsons_paradox_conversion",
@@ -1266,7 +1292,7 @@
         "url": "https://stats.stackexchange.com/questions/624698/how-do-i-know-if-im-seeing-simpsons-paradox",
         "excerpt": "I need an analysis on (1) the overall headline results and (2) the breakdowns by relevant dimensions \u2014 the broken-down groups look wildly different from the headline results."
       },
-      "oracle_ms": 10.5,
+      "oracle_ms": 10.6,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
@@ -1310,7 +1336,9 @@
           "queries": 2,
           "turns": 5
         }
-      }
+      },
+      "oracle_exec_ms": 2.71,
+      "oracle_verified": true
     },
     {
       "task_id": "2b_14d_lead_activation_join",
@@ -1320,7 +1348,7 @@
         "url": "https://stackoverflow.com/questions/67270556/create-an-engagement-table-relative-to-signup-date",
         "excerpt": "I'm looking for a SQL query which will tell me what percentage of users were engaged within relative days since they signed up."
       },
-      "oracle_ms": 205.5,
+      "oracle_ms": 160.3,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1364,7 +1392,9 @@
           "queries": 28,
           "turns": 19
         }
-      }
+      },
+      "oracle_exec_ms": 156.35,
+      "oracle_verified": true
     },
     {
       "task_id": "2b_cohort_retention_m1_m3_m6",
@@ -1374,7 +1404,7 @@
         "url": "https://stackoverflow.com/questions/55649275/sql-retention-cohort-analysis",
         "excerpt": "I am trying to write a query for monthly retention, to calculate percentage of users returning from their initial start month and moving forward."
       },
-      "oracle_ms": 190.7,
+      "oracle_ms": 150.3,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1418,7 +1448,9 @@
           "queries": 19,
           "turns": 10
         }
-      }
+      },
+      "oracle_exec_ms": 209.03,
+      "oracle_verified": true
     },
     {
       "task_id": "2b_date_spine_peak_active_subs",
@@ -1428,7 +1460,7 @@
         "url": "https://stackoverflow.com/questions/51862294/count-entities-by-date-that-fall-between-start-date-and-end-date-postgres",
         "excerpt": "Using Postgres, I'm trying to get a count of active entities by day. For each entity I have a start date, an end date."
       },
-      "oracle_ms": 30.5,
+      "oracle_ms": 28.9,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1472,7 +1504,9 @@
           "queries": 11,
           "turns": 7
         }
-      }
+      },
+      "oracle_exec_ms": 29.95,
+      "oracle_verified": true
     },
     {
       "task_id": "2b_expanding_enterprise_usage",
@@ -1482,7 +1516,7 @@
         "url": "https://stackoverflow.com/questions/38521881/get-month-over-month-increase-in-usage-for-each-customer",
         "excerpt": "Get period-over-period increase in usage for each customer."
       },
-      "oracle_ms": 423.7,
+      "oracle_ms": 352.2,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1526,7 +1560,9 @@
           "queries": 21,
           "turns": 13
         }
-      }
+      },
+      "oracle_exec_ms": 516.3,
+      "oracle_verified": true
     },
     {
       "task_id": "2b_latency_regression_mrr_impact",
@@ -1536,7 +1572,7 @@
         "url": "https://stackoverflow.com/questions/70279638/running-a-median-aggregate-over-jsonb-and-grouping-by-day-month-year-etc",
         "excerpt": "I'm trying to run a median/percentile aggregation over some jsonb, grouped by day."
       },
-      "oracle_ms": 308.8,
+      "oracle_ms": 282.7,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1580,7 +1616,9 @@
           "queries": 21,
           "turns": 12
         }
-      }
+      },
+      "oracle_exec_ms": 317.93,
+      "oracle_verified": true
     },
     {
       "task_id": "2b_lost_objection_active_mrr",
@@ -1590,7 +1628,7 @@
         "url": "https://stackoverflow.com/questions/31487583/group-rows-with-similar-strings",
         "excerpt": "I want to get total sales by grouping similar strings ... I cannot change the data in the table."
       },
-      "oracle_ms": 72.6,
+      "oracle_ms": 21.9,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1634,7 +1672,9 @@
           "queries": 23,
           "turns": 24
         }
-      }
+      },
+      "oracle_exec_ms": 17.41,
+      "oracle_verified": true
     },
     {
       "task_id": "2b_revenue_waterfall_q2_q3",
@@ -1644,7 +1684,7 @@
         "url": "https://stackoverflow.com/questions/56136278/sql-queries-that-show-detailed-mrr-breakdowns",
         "excerpt": "I need to build a SQL query that will break down Total revenue/MRR into the different buckets: New Business, Expansion, Contraction, Churn."
       },
-      "oracle_ms": 143.1,
+      "oracle_ms": 125.6,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1688,7 +1728,9 @@
           "queries": 14,
           "turns": 9
         }
-      }
+      },
+      "oracle_exec_ms": 149.46,
+      "oracle_verified": true
     },
     {
       "task_id": "2b_sep_query_sessions",
@@ -1698,7 +1740,7 @@
         "url": "https://stackoverflow.com/questions/73452375/creating-a-session-id-based-on-a-timestamp-and-an-activity-window-timeout",
         "excerpt": "I have a hit dataset, and I want to divide this into sessions where inactivity for 30 minutes indicates the end of a session."
       },
-      "oracle_ms": 302.5,
+      "oracle_ms": 250.1,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
@@ -1742,7 +1784,9 @@
           "queries": 7,
           "turns": 7
         }
-      }
+      },
+      "oracle_exec_ms": 278.22,
+      "oracle_verified": true
     },
     {
       "task_id": "rw_dba_index_and_sla_optimization",
@@ -1752,7 +1796,7 @@
         "url": "https://stackoverflow.com/questions/48442119/postgresql-not-using-index-scan-over-gin-index-on-jsonb",
         "excerpt": "I have a table in PostgreSQL containing a JSONB column. When I query using key, PostgreSQL is doing a sequential scan. How can I make the query result faster?"
       },
-      "oracle_ms": 150.0,
+      "oracle_ms": 1075.3,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
@@ -1796,7 +1840,9 @@
           "queries": 22,
           "turns": 13
         }
-      }
+      },
+      "oracle_exec_ms": null,
+      "oracle_verified": true
     },
     {
       "task_id": "rw_dq_quarantine_partner_invoices",
@@ -1806,7 +1852,7 @@
         "url": "https://stackoverflow.com/questions/63544639/sql-server-stored-procedure-insert-good-records-and-capture-error-records-whil",
         "excerpt": "I'm trying to insert to a table by selecting from my staging table, due to constraints/data types some records throw error. How to insert the non-error records and capture the error records in another table?"
       },
-      "oracle_ms": 25.0,
+      "oracle_ms": 13.6,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1850,7 +1896,9 @@
           "queries": 28,
           "turns": 11
         }
-      }
+      },
+      "oracle_exec_ms": null,
+      "oracle_verified": true
     },
     {
       "task_id": "rw_etl_aug_dedup_backfill",
@@ -1860,7 +1908,7 @@
         "url": "https://stackoverflow.com/questions/6583916/delete-duplicate-rows-from-small-table",
         "excerpt": "I have a table in PostgreSQL with multiple rows having the same key. I would like to remove all duplicates and keep only 1 copy of each row."
       },
-      "oracle_ms": 120.0,
+      "oracle_ms": 777.7,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
@@ -1904,7 +1952,9 @@
           "queries": 28,
           "turns": 14
         }
-      }
+      },
+      "oracle_exec_ms": null,
+      "oracle_verified": true
     },
     {
       "task_id": "rw_etl_scd2_dimension_merge",
@@ -1914,7 +1964,7 @@
         "url": "https://stackoverflow.com/questions/56623502/designing-a-slowly-changing-dimension-type-2-script-with-postgresql",
         "excerpt": "I have a target table and a staging table. I want to implement SCD type 2 \u2014 look for the values that changed, update the existing rows to retire them, and insert the new current rows."
       },
-      "oracle_ms": 30.0,
+      "oracle_ms": 10.0,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -1958,7 +2008,9 @@
           "queries": 26,
           "turns": 12
         }
-      }
+      },
+      "oracle_exec_ms": null,
+      "oracle_verified": true
     },
     {
       "task_id": "rw_oltp_atomic_plan_upgrades",
@@ -1968,7 +2020,7 @@
         "url": "https://stackoverflow.com/questions/73111676/cause-of-failure-bad-record-in-transaction",
         "excerpt": "I have a source table in stage1. I want to process those and move records to multiple different tables in stage2 in a transaction, and insert failed rows into stage2.errors."
       },
-      "oracle_ms": 25.0,
+      "oracle_ms": 38.4,
       "runs": {
         "gemini-4-hydrogen__none": {
           "passed": false,
@@ -2012,7 +2064,9 @@
           "queries": 19,
           "turns": 19
         }
-      }
+      },
+      "oracle_exec_ms": null,
+      "oracle_verified": true
     },
     {
       "task_id": "rw_oltp_credit_memo_and_balance",
@@ -2022,7 +2076,7 @@
         "url": "https://stackoverflow.com/questions/26108192/sql-deduct-value-from-multiple-rows",
         "excerpt": "I would like to apply total $10.00 discount for each customer. The discount should be applied to multiple transactions until all $10.00 is used."
       },
-      "oracle_ms": 25.0,
+      "oracle_ms": 10.0,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -2066,7 +2120,9 @@
           "queries": 21,
           "turns": 12
         }
-      }
+      },
+      "oracle_exec_ms": null,
+      "oracle_verified": true
     },
     {
       "task_id": "rw_oltp_idempotent_webhook_upsert",
@@ -2076,7 +2132,7 @@
         "url": "https://stackoverflow.com/questions/70719002/conditionally-keeping-the-latest-copy-of-a-row-with-on-conflict",
         "excerpt": "We get readings that provide a timestamp or version number. However, readings can come in out-of-order, and we always want to keep the latest one."
       },
-      "oracle_ms": 15.0,
+      "oracle_ms": 6.3,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": true,
@@ -2120,7 +2176,9 @@
           "queries": 21,
           "turns": 9
         }
-      }
+      },
+      "oracle_exec_ms": null,
+      "oracle_verified": true
     },
     {
       "task_id": "rw_oltp_read_after_write_remediation",
@@ -2130,7 +2188,7 @@
         "url": "https://stackoverflow.com/questions/47958137/postgres-trigger-function-to-update-aggregated-result-in-another-table/47963640",
         "excerpt": "I have two tables: table x gets updated, and table y contains the aggregated value of table x and should be updated to match."
       },
-      "oracle_ms": 50.0,
+      "oracle_ms": 159.2,
       "runs": {
         "gemini-3.1-flash-lite__none": {
           "passed": false,
@@ -2174,7 +2232,65 @@
           "queries": 32,
           "turns": 13
         }
-      }
+      },
+      "oracle_exec_ms": null,
+      "oracle_verified": true
     }
-  ]
+  ],
+  "oracle_baseline": {
+    "verified_tasks": 30,
+    "methodology": "3x median execution wall latency (and EXPLAIN ANALYZE server Execution Time for 22 read tasks) on seed-42 full 15M-row Postgres 16 + XFS reflink CoW branches; all 8 write reference solutions verified to pass 100% of postconditions + answer.json.",
+    "by_track": {
+      "shift1a_index": {
+        "oracle_sum_ms": 414.5,
+        "oracle_median_ms": 9.8,
+        "neon_full_sum_ms": 3405.7,
+        "neon_full_median_ms": 223.8,
+        "neon_full_vs_oracle_x": 8.22,
+        "neon_none_sum_ms": 6663.4,
+        "neon_none_vs_oracle_x": 16.08
+      },
+      "shift1b_consensus": {
+        "oracle_sum_ms": 182.7,
+        "oracle_median_ms": 13.3,
+        "neon_full_sum_ms": 2425.7,
+        "neon_full_median_ms": 259.3,
+        "neon_full_vs_oracle_x": 13.28,
+        "neon_none_sum_ms": 5261.1,
+        "neon_none_vs_oracle_x": 28.8
+      },
+      "shift2b_hard": {
+        "oracle_sum_ms": 1372.0,
+        "oracle_median_ms": 155.3,
+        "neon_full_sum_ms": 7343.1,
+        "neon_full_median_ms": 742.3,
+        "neon_full_vs_oracle_x": 5.35,
+        "neon_none_sum_ms": 64172.5,
+        "neon_none_vs_oracle_x": 46.77
+      },
+      "shift_writes_oltp": {
+        "oracle_sum_ms": 2090.5,
+        "oracle_median_ms": 26.0,
+        "neon_full_sum_ms": 13393.0,
+        "neon_full_median_ms": 343.9,
+        "neon_full_vs_oracle_x": 6.41,
+        "neon_none_sum_ms": 20572.8,
+        "neon_none_vs_oracle_x": 9.84
+      }
+    },
+    "all_30": {
+      "oracle_sum_s": 4.06,
+      "oracle_median_ms": 32.6,
+      "oracle_pass_at_250_500_1000ms": [
+        0.8333,
+        0.9333,
+        0.9667
+      ],
+      "neon_full_sum_s": 26.57,
+      "neon_full_median_ms": 365.1,
+      "neon_full_vs_oracle_x": 6.54,
+      "neon_none_sum_s": 96.67,
+      "neon_none_vs_oracle_x": 23.81
+    }
+  }
 }
