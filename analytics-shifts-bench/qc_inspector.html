@@ -425,7 +425,7 @@
     search: "",
     track: "all",
     qcFilter: "all",
-    selectedTaskId: "2b_lost_objection_active_mrr",
+    selectedTaskId: localStorage.getItem("asbench_qc_selected_task") || "2b_lost_objection_active_mrr",
     selectedRolloutKey: "gemini-4-neon__full",
     traceTab: "turns",
     showContext: false,
@@ -459,8 +459,11 @@
 
   function render() {
     const tasks = filteredTasks();
-    let task = DATA.tasks.find(t => t.id === state.selectedTaskId) || tasks[0] || DATA.tasks[0];
-    if (task) state.selectedTaskId = task.id;
+    let task = tasks.find(t => t.id === state.selectedTaskId) || tasks[0] || DATA.tasks.find(t => t.id === state.selectedTaskId) || DATA.tasks[0];
+    if (task) {
+      state.selectedTaskId = task.id;
+      localStorage.setItem("asbench_qc_selected_task", task.id);
+    }
     const rollout = task.rollouts[state.selectedRolloutKey] || Object.values(task.rollouts)[0];
     const qcEntry = qcStore[task.id] || { status: "unreviewed", note: "" };
 
@@ -529,8 +532,8 @@
           <span style="font-family:var(--mono);font-size:11px;color:var(--text-3);">span ${span.toFixed(2)} s (click any bar to inspect SQL)</span>
         </div>
         ${sq.map((q, idx) => {
-          const left = ((q.s - minStart) / span) * 100;
-          const width = Math.max(0.6, ((q.e - q.s) / span) * 100);
+          const width = Math.min(100, Math.max(0.8, ((q.e - q.s) / span) * 100));
+          const left = Math.max(0, Math.min(100 - width, ((q.s - minStart) / span) * 100));
           const cls = q.err ? "err" : (q.d >= Math.max(250, task.oracle_ms * 2) ? "slow" : "");
           return `
             <div class="wf-track" data-jump-sql="${idx}" title="Q${q.i} · ${q.d.toFixed(1)} ms · ${q.rows ?? 0} rows${q.err ? " · ERROR" : ""}">
