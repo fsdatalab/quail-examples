@@ -127,18 +127,18 @@ Every metric reported across `validation_summary.json`, `README.md`, and this re
 | `shift1b_consensus` (7 RO) | `gemini-4-hydrogen` | `full` | 7/7 (100.0%) | 3.55 s | 42.9% / 57.1% / 71.4% | 506.8 ms | 289.4 ms | 0.2064 s² | 14.7 |
 | `shift1b_consensus` (7 RO) | `gemini-4-neon` | `none` | 7/7 (100.0%) | 5.26 s | 14.3% / 57.1% / 71.4% | 751.6 ms | 480.7 ms | 0.1304 s² | 26.3 |
 | `shift1b_consensus` (7 RO) | **`gemini-4-neon`** | **`full`** | **7/7 (100.0%)** | **2.43 s** | **42.9% / 71.4% / 100.0%** | **346.5 ms** | **259.3 ms** | **0.0385 s²** | **11.9** |
-| `shift2b_hard` (8 RO) | `gemini-3.1-flash-lite` | `none` | 1/8 (12.5%) | 14.03 s | 0.0% / 0.0% / 12.5% | 501.2 ms | 501.2 ms | 0.1297 s² | 6.0 |
-| `shift2b_hard` (8 RO) | `gemini-3.1-flash-lite` | `full` | 1/8 (12.5%) | 11.87 s | 0.0% / 0.0% / 12.5% | 581.7 ms | 581.7 ms | 0.1953 s² | 6.0 |
-| `shift2b_hard` (8 RO) | `gemini-4-hydrogen` | `none` | 5/8 (62.5%) | 24.59 s | 0.0% / 0.0% / 12.5% | 3,662.6 ms | 2,284.7 ms | 5.2542 s² | 35.4 |
-| `shift2b_hard` (8 RO) | `gemini-4-hydrogen` | `full` | 8/8 (100.0%) | 10.22 s | 0.0% / 0.0% / 37.5% | 1,276.9 ms | 1,109.6 ms | 0.5657 s² | 26.8 |
-| `shift2b_hard` (8 RO) | `gemini-4-neon` | `none` | 7/8 (87.5%) | 64.17 s | 0.0% / 0.0% / 25.0% | 9,134.7 ms | 2,458.9 ms | 198.8017 s² | 28.7 |
-| `shift2b_hard` (8 RO) | **`gemini-4-neon`** | **`full`** | **8/8 (100.0%)** | **7.34 s** | **12.5% / 12.5% / 62.5%** | **917.9 ms** | **742.4 ms** | **0.2688 s²** | **18.0** |
-| `shift_writes_oltp` (8 RW) | `gemini-3.1-flash-lite` | `none` | 3/8 (37.5%) | 27.13 s | 12.5% / 12.5% / 12.5% | 8,434.2 ms | 8,856.3 ms | 90.0845 s² | 15.0 |
-| `shift_writes_oltp` (8 RW) | `gemini-3.1-flash-lite` | `full` | 3/8 (37.5%) | 58.05 s | 0.0% / 0.0% / 12.5% | 19,157.6 ms | 5,065.1 ms | 368.0068 s² | 16.7 |
-| `shift_writes_oltp` (8 RW) | `gemini-4-hydrogen` | `none` | 6/8 (75.0%) | 22.22 s | 37.5% / 37.5% / 37.5% | 3,448.7 ms | 764.4 ms | 120.8883 s² | 33.8 |
-| `shift_writes_oltp` (8 RW) | `gemini-4-hydrogen` | `full` | 8/8 (100.0%) | 13.41 s | 25.0% / 62.5% / 75.0% | 1,676.0 ms | 338.9 ms | 71.1787 s² | 24.5 |
-| `shift_writes_oltp` (8 RW) | `gemini-4-neon` | `none` | 8/8 (100.0%) | 20.57 s | 37.5% / 37.5% / 50.0% | 2,571.6 ms | 1,009.1 ms | 66.3728 s² | 30.4 |
-| `shift_writes_oltp` (8 RW) | **`gemini-4-neon`** | **`full`** | **8/8 (100.0%)** | **13.39 s** | **37.5% / 75.0% / 75.0%** | **1,674.1 ms** | **343.9 ms** | **31.2190 s²** | 26.0 |
+| `shift1c_hard_sql` (8 RO) | `gemini-3.1-flash-lite` | `none` | 1/8 (12.5%) | 14.03 s | 0.0% / 0.0% / 12.5% | 501.2 ms | 501.2 ms | 0.1297 s² | 6.0 |
+| `shift1c_hard_sql` (8 RO) | `gemini-3.1-flash-lite` | `full` | 1/8 (12.5%) | 11.87 s | 0.0% / 0.0% / 12.5% | 581.7 ms | 581.7 ms | 0.1953 s² | 6.0 |
+| `shift1c_hard_sql` (8 RO) | `gemini-4-hydrogen` | `none` | 5/8 (62.5%) | 24.59 s | 0.0% / 0.0% / 12.5% | 3,662.6 ms | 2,284.7 ms | 5.2542 s² | 35.4 |
+| `shift1c_hard_sql` (8 RO) | `gemini-4-hydrogen` | `full` | 8/8 (100.0%) | 10.22 s | 0.0% / 0.0% / 37.5% | 1,276.9 ms | 1,109.6 ms | 0.5657 s² | 26.8 |
+| `shift1c_hard_sql` (8 RO) | `gemini-4-neon` | `none` | 7/8 (87.5%) | 64.17 s | 0.0% / 0.0% / 25.0% | 9,134.7 ms | 2,458.9 ms | 198.8017 s² | 28.7 |
+| `shift1c_hard_sql` (8 RO) | **`gemini-4-neon`** | **`full`** | **8/8 (100.0%)** | **7.34 s** | **12.5% / 12.5% / 62.5%** | **917.9 ms** | **742.4 ms** | **0.2688 s²** | **18.0** |
+| `shift1d_writes_oltp` (8 RW) | `gemini-3.1-flash-lite` | `none` | 3/8 (37.5%) | 27.13 s | 12.5% / 12.5% / 12.5% | 8,434.2 ms | 8,856.3 ms | 90.0845 s² | 15.0 |
+| `shift1d_writes_oltp` (8 RW) | `gemini-3.1-flash-lite` | `full` | 3/8 (37.5%) | 58.05 s | 0.0% / 0.0% / 12.5% | 19,157.6 ms | 5,065.1 ms | 368.0068 s² | 16.7 |
+| `shift1d_writes_oltp` (8 RW) | `gemini-4-hydrogen` | `none` | 6/8 (75.0%) | 22.22 s | 37.5% / 37.5% / 37.5% | 3,448.7 ms | 764.4 ms | 120.8883 s² | 33.8 |
+| `shift1d_writes_oltp` (8 RW) | `gemini-4-hydrogen` | `full` | 8/8 (100.0%) | 13.41 s | 25.0% / 62.5% / 75.0% | 1,676.0 ms | 338.9 ms | 71.1787 s² | 24.5 |
+| `shift1d_writes_oltp` (8 RW) | `gemini-4-neon` | `none` | 8/8 (100.0%) | 20.57 s | 37.5% / 37.5% / 50.0% | 2,571.6 ms | 1,009.1 ms | 66.3728 s² | 30.4 |
+| `shift1d_writes_oltp` (8 RW) | **`gemini-4-neon`** | **`full`** | **8/8 (100.0%)** | **13.39 s** | **37.5% / 75.0% / 75.0%** | **1,674.1 ms** | **343.9 ms** | **31.2190 s²** | 26.0 |
 
 ### 4.3 Execution Telemetry & Token Usage (v8 — 3,906 SQL Queries Across 180 Rollouts)
 
@@ -163,8 +163,8 @@ Every metric reported across `validation_summary.json`, `README.md`, and this re
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `shift1a_index` (7 RO) | `414.5 ms` (`9.8 ms`) | `3,405.7 ms` (`223.8 ms`) | **8.22×** | `6,663.4 ms` | **16.08×** |
 | `shift1b_consensus` (7 RO) | `182.7 ms` (`13.3 ms`) | `2,425.7 ms` (`259.3 ms`) | **13.28×** | `5,261.1 ms` | **28.80×** |
-| `shift2b_hard` (8 RO) | `1,372.0 ms` (`155.3 ms`) | `7,343.1 ms` (`742.4 ms`) | **5.35×** | `64,172.5 ms` | **46.77×** |
-| `shift_writes_oltp` (8 RW) | `2,090.5 ms` (`26.0 ms`) | `13,393.0 ms` (`343.9 ms`) | **6.41×** | `20,572.8 ms` | **9.84×** |
+| `shift1c_hard_sql` (8 RO) | `1,372.0 ms` (`155.3 ms`) | `7,343.1 ms` (`742.4 ms`) | **5.35×** | `64,172.5 ms` | **46.77×** |
+| `shift1d_writes_oltp` (8 RW) | `2,090.5 ms` (`26.0 ms`) | `13,393.0 ms` (`343.9 ms`) | **6.41×** | `20,572.8 ms` | **9.84×** |
 | **All 30 Tasks** | **`4.06 s` (`32.6 ms`)** | **`26.57 s` (`365.1 ms`)** | **6.54×** | **`96.67 s`** | **23.81×** |
 
 ### 5.2 Complete 30-Task Per-Task Results (`oracle_ms` vs v8 Agent Runs)
@@ -185,22 +185,22 @@ Every metric reported across `validation_summary.json`, `README.md`, and this re
 | `1b_q1_enterprise_cohort_mrr_rev` | `shift1b_consensus` | 29.4 | 24.08 | 259.3 (P) | 480.7 (P) | 542.4 (P) | 360.2 (F) |
 | `1b_scd2_q1_enterprise_revenue` | `shift1b_consensus` | 55.3 | 59.10 | 716.0 (P) | 1,658.9 (P) | 1,600.8 (P) | 795.0 (F) |
 | `1b_official_enterprise_nrr` | `shift1b_consensus` | 56.0 | 62.15 | 757.9 (P) | 1,627.9 (P) | 1,026.6 (P) | 400.0 (P) |
-| `2b_lost_objection_active_mrr` | `shift2b_hard` | 21.9 | 17.41 | 556.6 (P) | 229.4 (F) | 577.7 (P) | 350.4 (F) |
-| `2b_date_spine_peak_active_subs` | `shift2b_hard` | 28.9 | 29.95 | 135.3 (P) | 716.7 (P) | 969.0 (P) | 651.6 (F) |
-| `2b_revenue_waterfall_q2_q3` | `shift2b_hard` | 125.6 | 149.46 | 725.3 (P) | 1,765.7 (P) | 807.2 (P) | 583.1 (F) |
-| `2b_cohort_retention_m1_m3_m6` | `shift2b_hard` | 150.3 | 209.03 | 759.4 (P) | 32,812.3 (P) | 1,123.5 (P) | 1,337.8 (F) |
-| `2b_14d_lead_activation_join` | `shift2b_hard` | 160.3 | 156.35 | 1,366.4 (P) | 22,703.8 (P) | 1,543.8 (P) | 717.4 (F) |
-| `2b_sep_query_sessions` | `shift2b_hard` | 250.1 | 278.22 | 619.8 (P) | 999.7 (P) | 1,095.8 (P) | 581.7 (P) |
-| `2b_latency_regression_mrr_impact` | `shift2b_hard` | 282.7 | 317.93 | 1,640.6 (P) | 2,486.0 (P) | 2,234.5 (P) | 1,906.2 (F) |
-| `2b_expanding_enterprise_usage` | `shift2b_hard` | 352.2 | 516.30 | 1,539.7 (P) | 2,458.9 (P) | 1,863.8 (P) | 5,742.0 (F) |
-| `rw_oltp_idempotent_webhook_upsert` | `shift_writes_oltp` | 6.3 | — | 143.2 (P) | 224.1 (P) | 139.0 (P) | 77.0 (F) |
-| `rw_etl_scd2_dimension_merge` | `shift_writes_oltp` | 10.0 | — | 235.5 (P) | 195.0 (P) | 392.5 (P) | 164.9 (F) |
-| `rw_oltp_credit_memo_and_balance` | `shift_writes_oltp` | 10.0 | — | 188.6 (P) | 1,310.2 (P) | 133.7 (P) | 121.1 (F) |
-| `rw_dq_quarantine_partner_invoices` | `shift_writes_oltp` | 13.6 | — | 336.5 (P) | 143.4 (P) | 285.2 (P) | 116.4 (F) |
-| `rw_oltp_atomic_plan_upgrades` | `shift_writes_oltp` | 38.4 | — | 378.8 (P) | 829.8 (P) | 257.5 (P) | 94.2 (F) |
-| `rw_oltp_read_after_write_remediation` | `shift_writes_oltp` | 159.2 | — | 351.4 (P) | 1,188.5 (P) | 956.3 (P) | 608.5 (P) |
-| `rw_etl_aug_dedup_backfill` | `shift_writes_oltp` | 777.7 | — | 3,233.2 (P) | 3,883.6 (P) | 2,933.2 (P) | 5,065.1 (P) |
-| `rw_dba_index_and_sla_optimization` | `shift_writes_oltp` | 1,075.3 | — | 8,525.8 (P) | 12,798.2 (P) | 8,310.7 (P) | 51,799.1 (P) |
+| `2b_lost_objection_active_mrr` | `shift1c_hard_sql` | 21.9 | 17.41 | 556.6 (P) | 229.4 (F) | 577.7 (P) | 350.4 (F) |
+| `2b_date_spine_peak_active_subs` | `shift1c_hard_sql` | 28.9 | 29.95 | 135.3 (P) | 716.7 (P) | 969.0 (P) | 651.6 (F) |
+| `2b_revenue_waterfall_q2_q3` | `shift1c_hard_sql` | 125.6 | 149.46 | 725.3 (P) | 1,765.7 (P) | 807.2 (P) | 583.1 (F) |
+| `2b_cohort_retention_m1_m3_m6` | `shift1c_hard_sql` | 150.3 | 209.03 | 759.4 (P) | 32,812.3 (P) | 1,123.5 (P) | 1,337.8 (F) |
+| `2b_14d_lead_activation_join` | `shift1c_hard_sql` | 160.3 | 156.35 | 1,366.4 (P) | 22,703.8 (P) | 1,543.8 (P) | 717.4 (F) |
+| `2b_sep_query_sessions` | `shift1c_hard_sql` | 250.1 | 278.22 | 619.8 (P) | 999.7 (P) | 1,095.8 (P) | 581.7 (P) |
+| `2b_latency_regression_mrr_impact` | `shift1c_hard_sql` | 282.7 | 317.93 | 1,640.6 (P) | 2,486.0 (P) | 2,234.5 (P) | 1,906.2 (F) |
+| `2b_expanding_enterprise_usage` | `shift1c_hard_sql` | 352.2 | 516.30 | 1,539.7 (P) | 2,458.9 (P) | 1,863.8 (P) | 5,742.0 (F) |
+| `rw_oltp_idempotent_webhook_upsert` | `shift1d_writes_oltp` | 6.3 | — | 143.2 (P) | 224.1 (P) | 139.0 (P) | 77.0 (F) |
+| `rw_etl_scd2_dimension_merge` | `shift1d_writes_oltp` | 10.0 | — | 235.5 (P) | 195.0 (P) | 392.5 (P) | 164.9 (F) |
+| `rw_oltp_credit_memo_and_balance` | `shift1d_writes_oltp` | 10.0 | — | 188.6 (P) | 1,310.2 (P) | 133.7 (P) | 121.1 (F) |
+| `rw_dq_quarantine_partner_invoices` | `shift1d_writes_oltp` | 13.6 | — | 336.5 (P) | 143.4 (P) | 285.2 (P) | 116.4 (F) |
+| `rw_oltp_atomic_plan_upgrades` | `shift1d_writes_oltp` | 38.4 | — | 378.8 (P) | 829.8 (P) | 257.5 (P) | 94.2 (F) |
+| `rw_oltp_read_after_write_remediation` | `shift1d_writes_oltp` | 159.2 | — | 351.4 (P) | 1,188.5 (P) | 956.3 (P) | 608.5 (P) |
+| `rw_etl_aug_dedup_backfill` | `shift1d_writes_oltp` | 777.7 | — | 3,233.2 (P) | 3,883.6 (P) | 2,933.2 (P) | 5,065.1 (P) |
+| `rw_dba_index_and_sla_optimization` | `shift1d_writes_oltp` | 1,075.3 | — | 8,525.8 (P) | 12,798.2 (P) | 8,310.7 (P) | 51,799.1 (P) |
 
 *(P = Passed, F = Failed. Oracle Wall is 3× median client wall latency; Oracle Exec is 3× median Postgres `EXPLAIN (ANALYZE, FORMAT JSON)` server `Execution Time` for read tasks.)*
 
@@ -221,9 +221,28 @@ Every metric reported across `validation_summary.json`, `README.md`, and this re
 
 ---
 
-## 6. Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
+## 6. Shift 1E — Lowest-Layer Postgres Governance (`shift1e_governance`, 5 Tasks)
 
-### 6.1 Shift 2A — Context Curation (`results/shift2a_curation.json`)
+Grounded in real Stack Overflow and DBA Stack Exchange questions where engineers struggle with subtle PostgreSQL 16 governance traps (RLS planner `InitPlan` vs `VOLATILE` helpers, `ALTER DEFAULT PRIVILEGES FOR ROLE` group-member pitfalls, transitive `pg_auth_members` `NOINHERIT` + `BYPASSRLS` auditing + `security_barrier` column masking, `PERMISSIVE` OR-semantics + missing `FORCE ROW LEVEL SECURITY` table-owner bypass, and live On-Behalf-Of execution under column-level `REVOKE` + RLS). All 5 tasks are tested against adversarial multi-role runtime postconditions (`SET LOCAL SESSION AUTHORIZATION` inside rolled-back verification transactions) and verified to fail pre-fix and pass 100% post-fix.
+
+### 6.1 Empirical Model-Separation Screen (`results/shift1e_governance_gemini_screen.jsonl`)
+
+Two candidate tasks that failed to separate `gemini-4-neon` > `gemini-4-hydrogen` (`gov_rls_view_and_soft_delete_unhinted` at `0.77×` and `gov_rls_infinite_recursion_org_hierarchy` at `0.94×`) were dropped. Every kept task individually separates `gemini-4-neon` > `gemini-4-hydrogen`:
+
+| Task ID | Mode | Hydrogen `none` | Hydrogen `full` | **Neon `none`** | **Neon `full`** | Separation |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| `gov_rls_index_initplan_partition_sla` | RW (DBA) | `4,818 ms` (P) | `7,161 ms` (P) | **`2,171 ms` (P)** | **`2,273 ms` (P)** | **2.70× faster SQL** |
+| `gov_default_privileges_dbt_migrations` | RW (DBA) | `1,745 ms` (P) | `680 ms` (P) | **`583 ms` (P)** | **`788 ms` (P)** | **1.77× faster SQL** |
+| `gov_column_masking_and_rbac_audit_unhinted` | RW (DBA) | `257 ms` (P) | `401 ms` (P) | **`197 ms` (P)** | **`195 ms` (P)** | **1.68× faster SQL** |
+| `gov_rls_restrictive_force_owner_leak` | RW (DBA) | `2,824 ms` (P) | `3,293 ms` (P) | **`2,314 ms` (P)** | **`1,590 ms` (P)** | **1.57× faster SQL** |
+| `gov_obo_restricted_hard_analytics` | RO (OBO) | `2,970 ms` (F) | `714 ms` (F) | **`3,369 ms` (P)** | **`1,169 ms` (P)** | **100% vs 0% pass** |
+| **Aggregate (`full`, passing mean)** | **5 tasks** | **4/5 · `2,411 ms`** | **4/5 · `2,884 ms`** | **5/5 · `1,727 ms`** | **5/5 · `1,203 ms`** | **+20 pp · 2.40× faster** |
+
+---
+
+## 7. Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
+
+### 7.1 Shift 2A — Context Curation (`results/shift2a_curation.json`)
 
 Each curator agent updates a stale Q1 `./context/` directory using `ops.dbt_pull_requests`, `ops.slack_messages`, and live warehouse inspection; the updated context is then evaluated by a fixed downstream analyst (`gemini-4-hydrogen`) on 4 drift-affected tasks:
 
@@ -233,7 +252,7 @@ Each curator agent updates a stale Q1 `./context/` directory using `ops.dbt_pull
 | `gemini-4-hydrogen` | 743.0 ms / 16 turns | 4/4 · `1,102.9 ms` (`12.5` q/task) | 4/4 · `1,143.6 ms` (`12.2` q/task) | 0.96× (flat) | −2% |
 | **`gemini-4-neon`** | **743.3 ms / 13 turns** | **4/4 · `2,436.6 ms` (`15.0` q/task)** | **4/4 · `484.5 ms` (`7.5` q/task)** | **5.03× faster** | **−50% queries** |
 
-### 6.2 Shift 2C — Trace Analytics (`results/shift2c_runs.jsonl`)
+### 7.2 Shift 2C — Trace Analytics (`results/shift2c_runs.jsonl`)
 
 Ingests real agent JSONL traces into `traces.agent_runs` and `traces.sql_executions` and evaluates 3 analytical tasks (`2c_context_ablation_summary`, `2c_deprecated_table_audit`, `2c_most_expensive_task`):
 
@@ -245,12 +264,12 @@ Ingests real agent JSONL traces into `traces.agent_runs` and `traces.sql_executi
 
 ---
 
-## 7. Automated Test Suite (`12/12` Passing)
+## 8. Automated Test Suite (`13/13` Passing)
 
 Run `cd analytics-shifts-bench && python3 -m unittest discover -s tests -v`:
 
 - **Interval union & grading (5 tests):** disjoint, overlapping, unsorted, empty intervals + mixed-field grading (`TestIntervalUnion`, `TestGrading`).
 - **Natural-text leak guards (2 tests):** verifies zero `[bracketed]` tags and domain-disjoint objection vocabulary in `gtm.call_transcripts` and `ops.slack_messages` (`TestNaturalTextLeakGuards`).
-- **Prompt realism & forum provenance (1 test):** asserts all 30 tasks carry `forum_reference` (`title`, `url`, `excerpt`) and contain zero overspecified SQL hints, anti-cheat rules, or schema-qualified table names in non-DBA prompts (`TestPromptRealismAndForumReferences`).
+- **Prompt realism & forum provenance (1 test):** asserts all 35 Shift 1 tasks carry `forum_reference` (`title`, `url`, `excerpt`) and contain zero overspecified SQL hints, governance DDL spoilers, anti-cheat rules, or schema-qualified table names in non-DBA prompts (`TestPromptRealismAndForumReferences`).
 - **Parallel Postgres metering (1 test):** verifies read-only enforcement and overlapping concurrent interval union (`TestParallelPostgresMetering`).
-- **XFS `reflink=1` CoW branching & write postconditions (3 tests):** verifies fast isolated full-scale CoW branching, `EXPLAIN` `< 250 ms` regression guard (zero `O_RDWR` copy-up), SQL `NULL`/`Decimal` `scalar_eq` postcondition handling, and live execution of all 8 write `oracle_sql` solutions passing 100% of postconditions (`TestReflinkCoWBranching`, `TestWritableCloneAndPostconditions`).
+- **XFS `reflink=1` CoW branching, write & governance postconditions (4 tests):** verifies fast isolated full-scale CoW branching, `EXPLAIN` `< 250 ms` regression guard (zero `O_RDWR` copy-up), SQL `NULL`/`Decimal` `scalar_eq` postcondition handling, live execution of all 8 `shift1d_writes_oltp` oracles passing 100% of postconditions, and live pre-fix failure + post-fix 100% pass of all 5 `shift1e_governance` oracles including multi-role `SET LOCAL SESSION AUTHORIZATION` probes and live `role_emea_obo` execution (`TestReflinkCoWBranching`, `TestWritableCloneAndPostconditions`).

@@ -17,6 +17,7 @@ from analytics_bench.tasks.runner import (
     run_benchmark_suite,
     run_shift2a_curation_eval,
 )
+from analytics_bench.tasks.governance import compile_shift1e_governance_tasks
 from analytics_bench.tasks.shift1 import compile_shift1_tasks
 from analytics_bench.tasks.shift2 import (
     compile_shift2b_hard_tasks,
@@ -135,12 +136,16 @@ def main() -> int:
     if args.cmd == "list-tasks":
         cfg = WorldConfig.from_seed(args.seed)
         engine = PostgresEngine(_ro_dsn(cfg.db_name))
-        tasks = compile_shift1_tasks(cfg, engine) + compile_shift2b_hard_tasks(cfg, engine)
+        tasks = (
+            compile_shift1_tasks(cfg, engine)
+            + compile_shift2b_hard_tasks(cfg, engine)
+            + compile_shift1e_governance_tasks(cfg, engine)
+        )
         engine.close()
         try:
             tasks += _compile_write_tasks(cfg)
         except Exception as exc:  # noqa: BLE001
-            print(f"[warn] Could not compile shift_writes_oltp tasks (run setup-db): {exc}")
+            print(f"[warn] Could not compile shift1d_writes_oltp tasks (run setup-db): {exc}")
         if args.as_json:
             payload = [
                 {
@@ -169,14 +174,24 @@ def main() -> int:
         requested_tracks = set(args.tracks) if args.tracks else None
         tasks = []
         need_ro = (requested_tracks is None) or bool(
-            requested_tracks & {"shift1a_index", "shift1b_consensus", "shift2b_hard"}
+            requested_tracks & {"shift1a_index", "shift1b_consensus", "shift1c_hard_sql"}
         )
-        need_rw = (requested_tracks is not None and "shift_writes_oltp" in requested_tracks) or (
-            args.task_ids is not None and any(tid.startswith("rw_") for tid in args.task_ids)
+        need_rw = (
+            (requested_tracks is None and args.task_ids is None)
+            or (requested_tracks is not None and "shift1d_writes_oltp" in requested_tracks)
+            or (args.task_ids is not None and any(tid.startswith("rw_") for tid in args.task_ids))
         )
-        if need_ro:
+        need_gov = (
+            (requested_tracks is None and args.task_ids is None)
+            or (requested_tracks is not None and "shift1e_governance" in requested_tracks)
+            or (args.task_ids is not None and any(tid.startswith("gov_") for tid in args.task_ids))
+        )
+        if need_ro or need_gov:
             engine = PostgresEngine(_ro_dsn(cfg.db_name))
-            tasks += compile_shift1_tasks(cfg, engine) + compile_shift2b_hard_tasks(cfg, engine)
+            if need_ro:
+                tasks += compile_shift1_tasks(cfg, engine) + compile_shift2b_hard_tasks(cfg, engine)
+            if need_gov:
+                tasks += compile_shift1e_governance_tasks(cfg, engine)
             engine.close()
         if need_rw:
             tasks += _compile_write_tasks(cfg)

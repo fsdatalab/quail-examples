@@ -26,19 +26,23 @@ class PostconditionSpec:
     """Deterministic SQL postcondition assertion run against the mutated DB state."""
 
     name: str
-    kind: str  # "scalar_eq", "zero_rows", "rows_eq", "latency_ms_lt"
+    kind: str  # "scalar_eq", "zero_rows", "rows_eq", "latency_ms_lt", "plan_no_seq_scan", "sql_error_contains", "write_succeeds"
     sql: str
     expected: Any = None
     abs_tol: float | None = None
     rel_tol: float | None = None
     # Optional scalar check paired with latency_ms_lt so agents cannot cheat by dropping rows
     expected_scalar: Any = None
+    # Optional adversarial governance probe execution context (runs via SET LOCAL ROLE + ROLLBACK)
+    as_role: str | None = None
+    session_settings: dict[str, str] = field(default_factory=dict)
+    allow_write: bool = False
 
 
 @dataclass
 class TaskSpec:
     task_id: str
-    track: str  # "shift1a_index", "shift1b_consensus", "shift2a_curation", "shift2b_hard", "shift2c_traces", "shift_writes_oltp"
+    track: str  # "shift1a_index", "shift1b_consensus", "shift1c_hard_sql", "shift1d_writes_oltp", "shift1e_governance", "shift2a_curation", "shift2c_traces"
     shift: int
     title: str
     prompt: str
@@ -48,6 +52,10 @@ class TaskSpec:
     metadata: dict[str, Any] = field(default_factory=dict)
     writable: bool = False
     postconditions: list[PostconditionSpec] = field(default_factory=list)
+    # Optional per-task Postgres connection override (e.g., "ubuntu" for DBA/governance DDL tasks,
+    # or a restricted NOBYPASSRLS role such as "role_emea_obo" for OBO read tasks).
+    db_user: str | None = None
+    db_password: str | None = None
 
     def expected_dict(self) -> dict[str, Any]:
         return {k: v.expected for k, v in self.fields.items()}
@@ -187,6 +195,27 @@ def _norm_cell(val: Any) -> Any:
     return val
 
 
+def _exec_postcondition_query(
+    engine: Any,
+    pc: PostconditionSpec,
+    sql: str,
+    *,
+    timeout_s: float = 30.0,
+    max_rows: int = 2000,
+    read_only: bool = True,
+) -> Any:
+    if pc.as_role is not None or pc.session_settings or not read_only:
+        return engine.execute_as_role(
+            sql,
+            role=pc.as_role,
+            session_settings=pc.session_settings,
+            read_only=read_only,
+            timeout_s=timeout_s,
+            max_rows=max_rows,
+        )
+    return engine.execute_readonly(sql, timeout_s=timeout_s, max_rows=max_rows)
+
+
 def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: Any) -> GradeResult:
     """Grade a writable/OLTP task against SQL postconditions + optional answer.json fields."""
     results: dict[str, dict[str, Any]] = {}
@@ -198,7 +227,7 @@ def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: 
         total_checks += 1
         key = f"db:{pc.name}"
         if pc.kind == "zero_rows":
-            res = engine.execute_readonly(pc.sql, timeout_s=30.0, max_rows=20)
+            res = _exec_postcondition_query(engine, pc, pc.sql, timeout_s=30.0, max_rows=20)
             if res.error is not None:
                 results[key] = {"ok": False, "detail": f"sql_error: {res.error}"}
             else:
@@ -207,7 +236,9 @@ def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: 
                     passed_checks += 1
                 results[key] = {"ok": ok, "detail": f"violations={res.row_count}"}
         elif pc.kind == "scalar_eq":
-            res = engine.execute_readonly(pc.sql, timeout_s=30.0, max_rows=5)
+            res = _exec_postcondition_query(
+                engine, pc, pc.sql, timeout_s=30.0, max_rows=5, read_only=not pc.allow_write
+            )
             if res.error is not None or not res.rows:
                 results[key] = {"ok": False, "detail": f"sql_error_or_empty: {res.error}"}
             else:
@@ -243,7 +274,7 @@ def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: 
                     passed_checks += 1
                 results[key] = {"ok": ok, "detail": f"got={got!r}, expected={exp!r}"}
         elif pc.kind == "rows_eq":
-            res = engine.execute_readonly(pc.sql, timeout_s=30.0, max_rows=5000)
+            res = _exec_postcondition_query(engine, pc, pc.sql, timeout_s=30.0, max_rows=5000)
             if res.error is not None:
                 results[key] = {"ok": False, "detail": f"sql_error: {res.error}"}
             else:
@@ -263,8 +294,8 @@ def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: 
             durs_ms: list[float] = []
             err = None
             for _ in range(3):
-                ex = engine.execute_readonly(
-                    f"EXPLAIN (ANALYZE, FORMAT JSON) {pc.sql}", timeout_s=30.0, max_rows=5
+                ex = _exec_postcondition_query(
+                    engine, pc, f"EXPLAIN (ANALYZE, FORMAT JSON) {pc.sql}", timeout_s=30.0, max_rows=5
                 )
                 if ex.error is not None or not ex.rows:
                     err = ex.error or "empty explain"
@@ -275,7 +306,7 @@ def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: 
                     plan_doc = _json.loads(plan_doc)
                 exec_ms = float(plan_doc[0].get("Execution Time", 99999.0))
                 durs_ms.append(exec_ms)
-            val_res = engine.execute_readonly(pc.sql, timeout_s=30.0, max_rows=5)
+            val_res = _exec_postcondition_query(engine, pc, pc.sql, timeout_s=30.0, max_rows=5)
             last_scalar = val_res.rows[0][0] if (val_res.error is None and val_res.rows) else None
             if err is not None or val_res.error is not None:
                 results[key] = {"ok": False, "detail": f"sql_error: {err or val_res.error}"}
@@ -302,16 +333,45 @@ def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: 
                     "detail": f"median_exec_ms={med_ms:.2f} (sla<{pc.expected}ms), scalar={last_scalar!r} (exp={pc.expected_scalar!r})",
                 }
         elif pc.kind == "plan_no_seq_scan":
-            res = engine.execute_readonly("EXPLAIN " + pc.sql, timeout_s=30.0, max_rows=500)
+            res = _exec_postcondition_query(engine, pc, "EXPLAIN " + pc.sql, timeout_s=30.0, max_rows=500)
             if res.error is not None:
                 results[key] = {"ok": False, "detail": f"explain_error: {res.error}"}
             else:
                 plan_txt = "\n".join(str(r[0]) for r in res.rows)
-                has_seq = "Seq Scan" in plan_txt
+                target_table = str(pc.expected) if pc.expected else None
+                if target_table:
+                    has_seq = f"Seq Scan on {target_table}" in plan_txt
+                else:
+                    has_seq = "Seq Scan" in plan_txt
                 ok = not has_seq
                 if ok:
                     passed_checks += 1
                 results[key] = {"ok": ok, "detail": f"has_seq_scan={has_seq}"}
+        elif pc.kind == "sql_error_contains":
+            res = _exec_postcondition_query(
+                engine, pc, pc.sql, timeout_s=30.0, max_rows=5, read_only=not pc.allow_write
+            )
+            needle = str(pc.expected or "").lower()
+            ok = res.error is not None and needle in res.error.lower()
+            if ok:
+                passed_checks += 1
+            results[key] = {
+                "ok": ok,
+                "detail": f"error={res.error!r}, expected_substr={pc.expected!r}",
+            }
+        elif pc.kind == "write_succeeds":
+            res = _exec_postcondition_query(
+                engine, pc, pc.sql, timeout_s=30.0, max_rows=5, read_only=False
+            )
+            ok = res.error is None
+            if ok and pc.expected is not None:
+                ok = res.row_count == int(pc.expected)
+            if ok:
+                passed_checks += 1
+            results[key] = {
+                "ok": ok,
+                "detail": f"error={res.error!r}, row_count={res.row_count}, expected_rows={pc.expected!r}",
+            }
         else:
             results[key] = {"ok": False, "detail": f"unknown postcondition kind {pc.kind!r}"}
 

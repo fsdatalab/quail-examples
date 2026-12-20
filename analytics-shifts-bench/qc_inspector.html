@@ -406,8 +406,9 @@
   const TRACK_NAMES = {
     shift1a_index: "1A · Index",
     shift1b_consensus: "1B · Consensus",
-    shift2b_hard: "2B · Hard",
-    shift_writes_oltp: "3 · Write/OLTP",
+    shift1c_hard_sql: "1C · Hard SQL",
+    shift1d_writes_oltp: "1D · Write/OLTP",
+    shift1e_governance: "1E · Governance",
   };
   const ROLLOUT_ORDER = [
     ["oracle", "ref", "Oracle", "ref"],
@@ -552,7 +553,7 @@
         <div class="sb-controls">
           <input class="input" id="search-input" type="search" placeholder="Search task id, prompt, SQL..." value="${esc(state.search)}" />
           <div class="pill-row">
-            ${[["all","All (30)"],["shift1a_index","1A (7)"],["shift1b_consensus","1B (7)"],["shift2b_hard","2B (8)"],["shift_writes_oltp","Writes (8)"]].map(([k,lbl]) =>
+            ${[["all","All"],["shift1a_index","1A (7)"],["shift1b_consensus","1B (7)"],["shift1c_hard_sql","1C (8)"],["shift1d_writes_oltp","1D Writes (8)"],["shift1e_governance","1E Gov (5)"]].map(([k,lbl]) =>
               `<span class="pill ${state.track===k?"active":""}" data-track="${k}">${lbl}</span>`
             ).join("")}
           </div>

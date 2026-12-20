@@ -24,6 +24,7 @@ from analytics_bench.tasks.spec import (
     grade_answer,
     grade_postconditions,
 )
+from analytics_bench.tasks.governance import compile_shift1e_governance_tasks
 from analytics_bench.tasks.shift1 import compile_shift1_tasks
 from analytics_bench.tasks.shift2 import compile_shift2b_hard_tasks
 from analytics_bench.tasks.writes import build_write_oltp_tasks
@@ -230,6 +231,55 @@ class TestReflinkCoWBranching(unittest.TestCase):
             finally:
                 brancher.drop_branch(h)
 
+    def test_all_5_governance_oracles_fail_prefix_and_pass_postfix(self) -> None:
+        if not reflink_cow_available(DEFAULT_COW_BASE_DIR):
+            self.skipTest("Block-level reflink CoW base not initialized on this host")
+        from analytics_bench.tasks.spec import grade_answer
+        from analytics_bench.world.governance_seed import OBO_PASSWORD, OBO_USER
+
+        cfg = WorldConfig.from_seed(42)
+        ro = PostgresEngine(f"host=127.0.0.1 dbname={cfg.db_name} user=analyst_ro password=asbench_readonly_pw")
+        try:
+            gov_tasks = compile_shift1e_governance_tasks(cfg, ro)
+        finally:
+            ro.close()
+        self.assertEqual(len(gov_tasks), 5)
+
+        brancher = PostgresCoWBrancher(base_dir=DEFAULT_COW_BASE_DIR)
+        for task in gov_tasks:
+            if task.writable:
+                h = brancher.create_branch(
+                    db_name=cfg.db_name,
+                    user="ubuntu",
+                    password="",
+                    branch_id=f"ut_gov_{task.task_id[:10]}",
+                )
+                try:
+                    eng = PostgresEngine(h.admin_dsn, default_timeout_s=60.0)
+                    try:
+                        pre = grade_postconditions(task, task.expected_dict(), eng)
+                        self.assertFalse(pre.passed, f"{task.task_id} unexpectedly passed pre-fix")
+                        res = eng.execute_readwrite(task.oracle_sql, timeout_s=60.0)
+                        self.assertIsNone(res.error, f"{task.task_id} oracle error: {res.error}")
+                        post = grade_postconditions(task, task.expected_dict(), eng)
+                        self.assertTrue(post.passed, f"{task.task_id} post-fix failed: {post.field_results}")
+                    finally:
+                        eng.close()
+                finally:
+                    brancher.drop_branch(h)
+            else:
+                obo = PostgresEngine(
+                    f"host=127.0.0.1 dbname={cfg.db_name} user={OBO_USER} password={OBO_PASSWORD}"
+                )
+                try:
+                    res = obo.execute_readonly(task.oracle_sql, timeout_s=30.0)
+                    self.assertIsNone(res.error, f"{task.task_id} OBO error: {res.error}")
+                    ans = dict(zip(task.fields.keys(), res.rows[0]))
+                    g = grade_answer(task, ans)
+                    self.assertTrue(g.passed, f"{task.task_id} OBO mismatch: {g.field_results}")
+                finally:
+                    obo.close()
+
 
 class TestWritableCloneAndPostconditions(unittest.TestCase):
     def test_writable_clone_dml_and_postconditions(self) -> None:
@@ -257,8 +307,8 @@ class TestWritableCloneAndPostconditions(unittest.TestCase):
             self.assertEqual(res["exit_code"], 0)
             task = TaskSpec(
                 task_id="ut_rw",
-                track="shift_writes_oltp",
-                shift=3,
+                track="shift1d_writes_oltp",
+                shift=1,
                 title="unit test rw",
                 prompt="test",
                 oracle_sql="SELECT 1",
@@ -285,8 +335,8 @@ class TestWritableCloneAndPostconditions(unittest.TestCase):
             # Verify scalar_eq safely returns False (no TypeError) when SQL returns NULL
             null_task = TaskSpec(
                 task_id="ut_rw_null",
-                track="shift_writes_oltp",
-                shift=3,
+                track="shift1d_writes_oltp",
+                shift=1,
                 title="unit test rw null scalar",
                 prompt="test",
                 oracle_sql="SELECT 1",
@@ -309,8 +359,8 @@ class TestWritableCloneAndPostconditions(unittest.TestCase):
             # Verify exact integer scalar_eq rejects off-by-220 counts (no accidental 0.1% rel_tol)
             int_exact_task = TaskSpec(
                 task_id="ut_rw_int_exact",
-                track="shift_writes_oltp",
-                shift=3,
+                track="shift1d_writes_oltp",
+                shift=1,
                 title="unit test rw int exact",
                 prompt="test",
                 oracle_sql="SELECT 1",
@@ -366,6 +416,21 @@ class TestPromptRealismAndForumReferences(unittest.TestCase):
                 + build_write_oltp_tasks(cfg, eng_write)
             )
             self.assertEqual(len(tasks), 30)
+            for t in tasks:
+                self.assertEqual(t.shift, 1, f"Expected shift=1 on {t.task_id}, got {t.shift}")
+            gov_tasks = compile_shift1e_governance_tasks(cfg, eng_read)
+            self.assertEqual(len(gov_tasks), 5)
+            for gt in gov_tasks:
+                self.assertEqual(gt.shift, 1)
+                self.assertEqual(gt.track, "shift1e_governance")
+                fr = gt.metadata.get("forum_reference")
+                self.assertIsInstance(fr, dict, f"Missing forum_reference on {gt.task_id}")
+                self.assertTrue(str(fr.get("url", "")).startswith("https://"))
+                self.assertTrue(fr.get("title") and fr.get("excerpt"))
+                # Governance prompts must not spoil Postgres mechanism recipes
+                low = gt.prompt.lower()
+                for spoiler in ("security_invoker", "security_barrier", "force row level security", "as restrictive", "noinherit", "bypassrls", "initplan"):
+                    self.assertNotIn(spoiler, low, f"Governance spoiler {spoiler!r} leaked into {gt.task_id}")
             banned_phrases = [
                 "without modifying",
                 "without mutating",

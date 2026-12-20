@@ -62,19 +62,24 @@ def run_single_task(
     """
     clone_db: str | None = None
     cow_handle: PostgresBranchHandle | None = None
+    admin_engine: PostgresEngine | None = None
     branch_mode = "readonly"
     branch_create_ms = 0.0
     if task.writable:
+        eff_user = task.db_user or rw_user
+        eff_password = task.db_password if task.db_user is not None else rw_password
         if cow_brancher is not None:
             cow_handle = cow_brancher.create_branch(
                 db_name=cfg.db_name,
-                user=rw_user,
-                password=rw_password,
+                user=eff_user,
+                password=eff_password or "",
                 branch_id=f"rw_{task.task_id[:14]}_{uuid.uuid4().hex[:8]}",
             )
             branch_mode = "reflink_cow"
             branch_create_ms = cow_handle.branch_ms
-            engine = PostgresEngine(cow_handle.dsn, default_timeout_s=60.0)
+            agent_dsn = cow_handle.admin_dsn if eff_user == "ubuntu" else cow_handle.dsn
+            engine = PostgresEngine(agent_dsn, default_timeout_s=60.0)
+            admin_engine = PostgresEngine(cow_handle.admin_dsn, default_timeout_s=60.0)
             proxy = MeteredSqlProxy(engine, default_timeout_s=60.0, allow_writes=True)
         else:
             clone_db = f"asbench_rw_{uuid.uuid4().hex[:10]}"
@@ -84,11 +89,20 @@ def run_single_task(
                     clone_postgres_db(admin_dsn, cfg.oltp_template_db, clone_db)
             else:
                 clone_postgres_db(admin_dsn, cfg.oltp_template_db, clone_db)
-            target_dsn = f"host=127.0.0.1 dbname={clone_db} user={rw_user} password={rw_password}"
+            clone_admin_dsn = admin_dsn.replace("dbname=postgres", f"dbname={clone_db}")
+            if eff_user == "ubuntu":
+                target_dsn = clone_admin_dsn
+            else:
+                target_dsn = f"host=127.0.0.1 dbname={clone_db} user={eff_user} password={eff_password or ''}"
             engine = PostgresEngine(target_dsn, default_timeout_s=60.0)
+            admin_engine = PostgresEngine(clone_admin_dsn, default_timeout_s=60.0)
             proxy = MeteredSqlProxy(engine, default_timeout_s=60.0, allow_writes=True)
     else:
-        engine = PostgresEngine(ro_dsn, default_timeout_s=30.0)
+        if task.db_user is not None:
+            obo_dsn = f"host=127.0.0.1 dbname={cfg.db_name} user={task.db_user} password={task.db_password or ''}"
+            engine = PostgresEngine(obo_dsn, default_timeout_s=30.0)
+        else:
+            engine = PostgresEngine(ro_dsn, default_timeout_s=30.0)
         proxy = MeteredSqlProxy(engine, default_timeout_s=30.0, allow_writes=False)
     proxy.start()
 
@@ -112,11 +126,12 @@ def run_single_task(
             system_prompt=SYSTEM_PROMPT_RW if task.writable else SYSTEM_PROMPT,
         )
         if task.writable and task.postconditions:
+            grade_eng = admin_engine if admin_engine is not None else engine
             if exec_lock is not None:
                 with exec_lock:
-                    grade = grade_postconditions(task, run_res.answer, engine)
+                    grade = grade_postconditions(task, run_res.answer, grade_eng)
             else:
-                grade = grade_postconditions(task, run_res.answer, engine)
+                grade = grade_postconditions(task, run_res.answer, grade_eng)
         else:
             grade = grade_answer(task, run_res.answer)
         sql_s = float(run_res.sql_metrics["sql_seconds"])
@@ -159,6 +174,8 @@ def run_single_task(
             shutil.rmtree(ctx_tmp, ignore_errors=True)
         proxy.stop()
         engine.close()
+        if admin_engine is not None:
+            admin_engine.close()
         if cow_handle is not None and cow_brancher is not None:
             cow_brancher.drop_branch(cow_handle)
         elif clone_db is not None:

@@ -107,6 +107,90 @@ class PostgresEngine(QueryEngine):
                 t_end=t_end,
             )
 
+    def execute_as_role(
+        self,
+        sql: str,
+        *,
+        role: str | None = None,
+        session_settings: dict[str, str] | None = None,
+        read_only: bool = True,
+        timeout_s: float | None = None,
+        max_rows: int = 2000,
+    ) -> QueryResult:
+        """Execute SQL inside an isolated transaction as a target role, then always ROLLBACK.
+
+        Used by governance postcondition graders to run adversarial `SET LOCAL ROLE`
+        read/write/EXPLAIN probes without mutating DB state for subsequent checks.
+        """
+        from psycopg import sql as pgsql
+
+        effective_timeout = timeout_s if timeout_s is not None else self.default_timeout_s
+        timeout_ms = max(100, int(effective_timeout * 1000))
+        t_start = time.monotonic()
+        try:
+            with psycopg.connect(self.dsn, autocommit=False) as conn:
+                try:
+                    with conn.cursor() as cur:
+                        if read_only:
+                            cur.execute("SET LOCAL TRANSACTION READ ONLY")
+                        cur.execute(f"SET LOCAL statement_timeout = {timeout_ms}")
+                        if role:
+                            cur.execute(
+                                pgsql.SQL("SET LOCAL SESSION AUTHORIZATION {}").format(
+                                    pgsql.Identifier(role)
+                                )
+                            )
+                        for k, v in (session_settings or {}).items():
+                            cur.execute("SELECT set_config(%s, %s, true)", (k, v))
+                        cur.execute(sql)
+                        # Support multi-statement rolled-back probes (e.g., CREATE TABLE ...; SELECT has_table_privilege(...))
+                        last_desc = cur.description
+                        last_rows: list[tuple[Any, ...]] = []
+                        last_truncated = False
+                        last_rowcount = cur.rowcount if cur.rowcount >= 0 else 0
+                        while True:
+                            if cur.description is not None:
+                                last_desc = cur.description
+                                fetched = cur.fetchmany(max_rows + 1)
+                                last_truncated = len(fetched) > max_rows
+                                last_rows = fetched[:max_rows] if last_truncated else fetched
+                                last_rowcount = len(last_rows)
+                            elif cur.rowcount >= 0:
+                                last_rowcount = cur.rowcount
+                            if not cur.nextset():
+                                break
+                        if last_desc is None:
+                            t_end = time.monotonic()
+                            return QueryResult(
+                                columns=[],
+                                rows=[],
+                                row_count=last_rowcount,
+                                truncated=False,
+                                error=None,
+                                t_start=t_start,
+                                t_end=t_end,
+                            )
+                        columns = [desc.name for desc in last_desc]
+                        t_end = time.monotonic()
+                        return QueryResult(
+                            columns=columns,
+                            rows=last_rows,
+                            row_count=len(last_rows),
+                            truncated=last_truncated,
+                            error=None,
+                            t_start=t_start,
+                            t_end=t_end,
+                        )
+                finally:
+                    conn.rollback()
+        except Exception as exc:  # noqa: BLE001
+            t_end = time.monotonic()
+            return QueryResult(
+                error=str(exc).strip(),
+                t_start=t_start,
+                t_end=t_end,
+            )
+
     def execute_readwrite(
         self,
         sql: str,

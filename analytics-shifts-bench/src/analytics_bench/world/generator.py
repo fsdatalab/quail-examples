@@ -178,6 +178,11 @@ def build_postgres_warehouse(
         with conn.cursor() as cur:
             cur.execute("VACUUM ANALYZE")
 
+    from .governance_seed import setup_governance_schema
+
+    gov_stats = setup_governance_schema(db_dsn, cfg)
+    stats["tables"].update(gov_stats)
+
     stats["build_seconds"] = round(time.monotonic() - t0, 2)
     if verbose:
         print(f"[world] Warehouse `{cfg.db_name}` ready in {stats['build_seconds']}s")
@@ -1743,6 +1748,11 @@ def _populate_oltp_database(
         conn.autocommit = True
         with conn.cursor() as cur:
             cur.execute("VACUUM ANALYZE")
+
+    from .governance_seed import setup_governance_schema
+
+    gov_stats = setup_governance_schema(db_dsn, cfg)
+    stats["tables"].update(gov_stats)
     return stats
 
 
