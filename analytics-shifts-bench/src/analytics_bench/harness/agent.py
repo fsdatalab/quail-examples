@@ -1,9 +1,10 @@
-"""Minimal bash-only agent loop backed by the Gemini API."""
+"""Minimal bash-only agent loops backed by Gemini, Anthropic Claude, and OpenAI-compatible (Inferact) APIs."""
 
 from __future__ import annotations
 
 import json
 import os
+import random
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -74,6 +75,8 @@ class AgentRunResult:
     sql_records: list[dict[str, Any]]
     bash_history: list[dict[str, Any]] = field(default_factory=list)
     error: str | None = None
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
 
 
 class GeminiBashAgent:
@@ -277,3 +280,519 @@ def _try_extract_json(text: str) -> dict[str, Any] | None:
         return parsed if isinstance(parsed, dict) else None
     except Exception:  # noqa: BLE001
         return None
+
+
+def _retry_delay_seconds(exc: Exception, attempt: int) -> float:
+    """Compute backoff delay honoring Retry-After / x-ratelimit-reset headers when present."""
+    resp = getattr(exc, "response", None)
+    headers = getattr(resp, "headers", None) if resp is not None else None
+    if headers:
+        for hdr in ("retry-after", "x-ratelimit-reset"):
+            val = headers.get(hdr)
+            if val is not None:
+                try:
+                    secs = float(val)
+                    if 0.0 < secs <= 120.0:
+                        return secs + random.uniform(0.3, 1.5)
+                except ValueError:
+                    pass
+    return min(45.0, 2.0 * (2 ** min(attempt, 5))) + random.uniform(0.2, 1.5)
+
+
+class AnthropicBashAgent:
+    """Minimal single-tool (`bash`) agent using the official Anthropic Python SDK.
+
+    Uses adaptive thinking, configurable effort (`output_config.effort`), streaming
+    (`.get_final_message()`), and ephemeral prompt caching (`cache_control`).
+    """
+
+    def __init__(
+        self,
+        model: str,
+        *,
+        api_key: str | None = None,
+        max_turns: int = 24,
+        effort: str | None = None,
+        max_tokens: int = 16384,
+    ) -> None:
+        import anthropic
+
+        self.model = model
+        self.max_turns = max_turns
+        self.effort = effort or os.environ.get("ANTHROPIC_EFFORT", "medium")
+        self.max_tokens = max_tokens
+        key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+        if not key:
+            raise ValueError("ANTHROPIC_API_KEY is required")
+        self._anthropic = anthropic
+        self.client = anthropic.Anthropic(api_key=key, timeout=300.0)
+        self._tools: list[dict[str, Any]] = [
+            {
+                "name": "bash",
+                "description": "Execute a bash command in the workspace and return stdout/stderr and exit_code.",
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "command": {
+                            "type": "string",
+                            "description": "The bash command to run.",
+                        }
+                    },
+                    "required": ["command"],
+                },
+            }
+        ]
+
+    def _call_model(self, messages: list[dict[str, Any]], system_prompt: str) -> Any:
+        anthropic = self._anthropic
+        last_exc: Exception | None = None
+        for attempt in range(16):
+            try:
+                kwargs: dict[str, Any] = {
+                    "model": self.model,
+                    "max_tokens": self.max_tokens,
+                    "system": system_prompt,
+                    "tools": self._tools,
+                    "messages": messages,
+                    "thinking": {"type": "adaptive"},
+                    "output_config": {"effort": self.effort},
+                    "cache_control": {"type": "ephemeral"},
+                }
+                with self.client.messages.stream(**kwargs) as stream:
+                    return stream.get_final_message()
+            except (
+                anthropic.RateLimitError,
+                anthropic.APIConnectionError,
+                anthropic.APITimeoutError,
+                anthropic.InternalServerError,
+            ) as exc:
+                last_exc = exc
+                time.sleep(_retry_delay_seconds(exc, attempt))
+                continue
+            except anthropic.APIStatusError as exc:
+                last_exc = exc
+                if exc.status_code in (429, 500, 502, 503, 504, 529):
+                    time.sleep(_retry_delay_seconds(exc, attempt))
+                    continue
+                raise
+        assert last_exc is not None
+        raise last_exc
+
+    def run(
+        self,
+        *,
+        task_id: str,
+        prompt: str,
+        workspace: BashWorkspace,
+        context_mode: str,
+        expect_answer_json: bool = True,
+        system_prompt: str = SYSTEM_PROMPT,
+    ) -> AgentRunResult:
+        t0 = time.monotonic()
+        llm_s = 0.0
+        prompt_tokens = 0
+        cache_read_tokens = 0
+        cache_write_tokens = 0
+        output_tokens = 0
+        bash_history: list[dict[str, Any]] = []
+        final_text = ""
+        run_error: str | None = None
+
+        messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
+        turns = 0
+        try:
+            for turn in range(1, self.max_turns + 1):
+                turns = turn
+                tl0 = time.monotonic()
+                resp = self._call_model(messages, system_prompt)
+                llm_s += time.monotonic() - tl0
+
+                usage = getattr(resp, "usage", None)
+                if usage is not None:
+                    in_tok = getattr(usage, "input_tokens", 0) or 0
+                    cw_tok = getattr(usage, "cache_creation_input_tokens", 0) or 0
+                    cr_tok = getattr(usage, "cache_read_input_tokens", 0) or 0
+                    out_tok = getattr(usage, "output_tokens", 0) or 0
+                    prompt_tokens += in_tok + cw_tok + cr_tok
+                    cache_write_tokens += cw_tok
+                    cache_read_tokens += cr_tok
+                    output_tokens += out_tok
+
+                # Preserve assistant content blocks unmodified (keeps thinking + tool_use blocks intact)
+                assistant_blocks = [
+                    b.model_dump(exclude_none=True) if hasattr(b, "model_dump") else b
+                    for b in (resp.content or [])
+                ]
+                messages.append({"role": "assistant", "content": assistant_blocks})
+
+                tool_uses = [b for b in (resp.content or []) if getattr(b, "type", None) == "tool_use"]
+                text_parts = [
+                    getattr(b, "text", "")
+                    for b in (resp.content or [])
+                    if getattr(b, "type", None) == "text" and getattr(b, "text", "")
+                ]
+
+                if not tool_uses:
+                    final_text = "\n".join(text_parts)
+                    if expect_answer_json and not (workspace.workdir / "answer.json").exists() and turn < self.max_turns:
+                        messages.append(
+                            {
+                                "role": "user",
+                                "content": "Please write your final JSON answer to `answer.json` using the bash tool.",
+                            }
+                        )
+                        continue
+                    break
+
+                tool_results: list[dict[str, Any]] = []
+                for tu in tool_uses:
+                    if tu.name != "bash":
+                        tool_results.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": tu.id,
+                                "content": json.dumps({"error": f"Unknown tool: {tu.name}"}),
+                                "is_error": True,
+                            }
+                        )
+                        continue
+                    tu_in = tu.input if isinstance(tu.input, dict) else json.loads(str(tu.input or "{}"))
+                    cmd = str(tu_in.get("command", ""))
+                    res = workspace.run_bash(cmd)
+                    bash_history.append(
+                        {
+                            "turn": turn,
+                            "command": cmd,
+                            "exit_code": res["exit_code"],
+                            "output_preview": str(res["output"])[:1000],
+                        }
+                    )
+                    tool_results.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": tu.id,
+                            "content": json.dumps(res),
+                        }
+                    )
+                messages.append({"role": "user", "content": tool_results})
+        except Exception as exc:  # noqa: BLE001
+            run_error = str(exc)
+
+        answer: dict[str, Any] | None = None
+        answer_err: str | None = None
+        if expect_answer_json:
+            answer, answer_err = workspace.read_answer_json()
+            if answer is None and final_text:
+                extracted = _try_extract_json(final_text)
+                if extracted is not None:
+                    answer = extracted
+                    answer_err = None
+
+        return AgentRunResult(
+            model=self.model,
+            task_id=task_id,
+            context_mode=context_mode,
+            turns=turns,
+            wall_seconds=round(time.monotonic() - t0, 3),
+            llm_seconds=round(llm_s, 3),
+            prompt_tokens=prompt_tokens,
+            output_tokens=output_tokens,
+            thought_tokens=0,
+            cache_read_tokens=cache_read_tokens,
+            cache_write_tokens=cache_write_tokens,
+            answer=answer,
+            answer_error=answer_err,
+            final_text=final_text[:2000],
+            sql_metrics=workspace.proxy.metrics(),
+            sql_records=workspace.proxy.serialized_records(),
+            bash_history=bash_history,
+            error=run_error,
+        )
+
+
+class OpenAICompatibleBashAgent:
+    """Minimal single-tool (`bash`) agent using an OpenAI-compatible Chat Completions API (e.g. Inferact vLLM).
+
+    Supports DeepSeek-V4.1-Flash recommended thinking (`chat_template_kwargs` + preserving
+    `reasoning_content` / `reasoning` across multi-turn tool calls).
+    """
+
+    def __init__(
+        self,
+        model: str,
+        *,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        max_turns: int = 24,
+        temperature: float = 1.0,
+        top_p: float = 0.95,
+        max_tokens: int = 16384,
+        reasoning_effort: int | str | None = None,
+    ) -> None:
+        import openai
+
+        self.model = model
+        self.max_turns = max_turns
+        self.temperature = temperature
+        self.top_p = top_p
+        self.max_tokens = max_tokens
+        is_inferact = (
+            model.startswith("deepseek-")
+            or model.startswith("inferact/")
+            or model.startswith("moonshot")
+            or (base_url is not None and "inferact" in base_url)
+        )
+        key = (
+            api_key
+            or (os.environ.get("INFERACT_API_KEY") if is_inferact else None)
+            or os.environ.get("OPENAI_API_KEY")
+        )
+        if not key:
+            raise ValueError("INFERACT_API_KEY (or OPENAI_API_KEY) is required")
+        resolved_base = (
+            base_url
+            or (os.environ.get("INFERACT_BASE_URL", "https://api.inferact.ai/v1") if is_inferact else None)
+            or os.environ.get("OPENAI_BASE_URL")
+        )
+        self._openai = openai
+        self._is_deepseek = "deepseek" in model.lower()
+        # DeepSeek-V4.1-Flash recommended thinking effort: 75 (high on DeepSeek API; 60-80 sweet spot per tech report)
+        env_eff = os.environ.get("DEEPSEEK_REASONING_EFFORT")
+        if reasoning_effort is not None:
+            self.reasoning_effort: int | str | None = reasoning_effort
+        elif env_eff is not None:
+            self.reasoning_effort = int(env_eff) if env_eff.isdigit() else env_eff
+        elif self._is_deepseek:
+            self.reasoning_effort = "xhigh"
+        else:
+            self.reasoning_effort = None
+
+        self.client = openai.OpenAI(api_key=key, base_url=resolved_base, timeout=300.0)
+        self._tools: list[dict[str, Any]] = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "bash",
+                    "description": "Execute a bash command in the workspace and return stdout/stderr and exit_code.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "command": {
+                                "type": "string",
+                                "description": "The bash command to run.",
+                            }
+                        },
+                        "required": ["command"],
+                    },
+                },
+            }
+        ]
+
+    def _call_model(self, messages: list[dict[str, Any]]) -> Any:
+        openai = self._openai
+        last_exc: Exception | None = None
+        for attempt in range(16):
+            try:
+                kwargs: dict[str, Any] = {
+                    "model": self.model,
+                    "messages": messages,
+                    "tools": self._tools,
+                    "tool_choice": "auto",
+                    "max_tokens": self.max_tokens,
+                    "temperature": self.temperature,
+                    "top_p": self.top_p,
+                }
+                if self._is_deepseek and self.reasoning_effort is not None:
+                    kwargs["extra_body"] = {
+                        "chat_template_kwargs": {
+                            "thinking": True,
+                            "reasoning_effort": self.reasoning_effort,
+                        }
+                    }
+                return self.client.chat.completions.create(**kwargs)
+            except (
+                openai.RateLimitError,
+                openai.APIConnectionError,
+                openai.APITimeoutError,
+                openai.InternalServerError,
+            ) as exc:
+                last_exc = exc
+                time.sleep(_retry_delay_seconds(exc, attempt))
+                continue
+            except openai.APIStatusError as exc:
+                last_exc = exc
+                if exc.status_code in (429, 500, 502, 503, 504):
+                    time.sleep(_retry_delay_seconds(exc, attempt))
+                    continue
+                raise
+        assert last_exc is not None
+        raise last_exc
+
+    def run(
+        self,
+        *,
+        task_id: str,
+        prompt: str,
+        workspace: BashWorkspace,
+        context_mode: str,
+        expect_answer_json: bool = True,
+        system_prompt: str = SYSTEM_PROMPT,
+    ) -> AgentRunResult:
+        t0 = time.monotonic()
+        llm_s = 0.0
+        prompt_tokens = 0
+        cache_read_tokens = 0
+        output_tokens = 0
+        thought_tokens = 0
+        bash_history: list[dict[str, Any]] = []
+        final_text = ""
+        run_error: str | None = None
+
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt},
+        ]
+        turns = 0
+        try:
+            for turn in range(1, self.max_turns + 1):
+                turns = turn
+                tl0 = time.monotonic()
+                resp = self._call_model(messages)
+                llm_s += time.monotonic() - tl0
+
+                usage = getattr(resp, "usage", None)
+                if usage is not None:
+                    prompt_tokens += getattr(usage, "prompt_tokens", 0) or 0
+                    output_tokens += getattr(usage, "completion_tokens", 0) or 0
+                    ptd = getattr(usage, "prompt_tokens_details", None)
+                    cached_tok = (getattr(ptd, "cached_tokens", 0) or 0) if ptd is not None else 0
+                    if not cached_tok:
+                        u_extra = getattr(usage, "model_extra", None) or {}
+                        cached_tok = getattr(usage, "prompt_cache_hit_tokens", 0) or u_extra.get("prompt_cache_hit_tokens", 0) or 0
+                    cache_read_tokens += cached_tok
+                    ctd = getattr(usage, "completion_tokens_details", None)
+                    if ctd is not None:
+                        thought_tokens += getattr(ctd, "reasoning_tokens", 0) or 0
+
+                choice = resp.choices[0] if resp.choices else None
+                if choice is None or choice.message is None:
+                    run_error = "Empty choice returned by model"
+                    break
+
+                msg = choice.message
+                # Preserve reasoning_content / reasoning across tool turns for DeepSeek V4.1
+                extra = getattr(msg, "model_extra", None) or {}
+                reasoning_txt = getattr(msg, "reasoning_content", None)
+                if reasoning_txt is None:
+                    reasoning_txt = getattr(msg, "reasoning", None)
+                if reasoning_txt is None:
+                    reasoning_txt = extra.get("reasoning_content", extra.get("reasoning"))
+                asst_msg: dict[str, Any] = {
+                    "role": "assistant",
+                    "content": msg.content or "",
+                }
+                if reasoning_txt is not None:
+                    asst_msg["reasoning_content"] = reasoning_txt
+                elif self._is_deepseek:
+                    asst_msg["reasoning_content"] = ""
+                tcs = msg.tool_calls or []
+                if tcs:
+                    asst_msg["tool_calls"] = [
+                        {
+                            "id": tc.id,
+                            "type": "function",
+                            "function": {
+                                "name": tc.function.name,
+                                "arguments": tc.function.arguments or "{}",
+                            },
+                        }
+                        for tc in tcs
+                    ]
+                messages.append(asst_msg)
+
+                if not tcs:
+                    final_text = msg.content or ""
+                    if expect_answer_json and not (workspace.workdir / "answer.json").exists() and turn < self.max_turns:
+                        messages.append(
+                            {
+                                "role": "user",
+                                "content": "Please write your final JSON answer to `answer.json` using the bash tool.",
+                            }
+                        )
+                        continue
+                    break
+
+                for tc in tcs:
+                    if tc.function.name != "bash":
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.id,
+                                "content": json.dumps({"error": f"Unknown tool: {tc.function.name}"}),
+                            }
+                        )
+                        continue
+                    try:
+                        args = json.loads(tc.function.arguments or "{}")
+                    except Exception:  # noqa: BLE001
+                        args = {}
+                    cmd = str(args.get("command", ""))
+                    res = workspace.run_bash(cmd)
+                    bash_history.append(
+                        {
+                            "turn": turn,
+                            "command": cmd,
+                            "exit_code": res["exit_code"],
+                            "output_preview": str(res["output"])[:1000],
+                        }
+                    )
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": tc.id,
+                            "content": json.dumps(res),
+                        }
+                    )
+        except Exception as exc:  # noqa: BLE001
+            run_error = str(exc)
+
+        answer: dict[str, Any] | None = None
+        answer_err: str | None = None
+        if expect_answer_json:
+            answer, answer_err = workspace.read_answer_json()
+            if answer is None and final_text:
+                extracted = _try_extract_json(final_text)
+                if extracted is not None:
+                    answer = extracted
+                    answer_err = None
+
+        return AgentRunResult(
+            model=self.model,
+            task_id=task_id,
+            context_mode=context_mode,
+            turns=turns,
+            wall_seconds=round(time.monotonic() - t0, 3),
+            llm_seconds=round(llm_s, 3),
+            prompt_tokens=prompt_tokens,
+            output_tokens=output_tokens,
+            thought_tokens=thought_tokens,
+            cache_read_tokens=cache_read_tokens,
+            cache_write_tokens=0,
+            answer=answer,
+            answer_error=answer_err,
+            final_text=final_text[:2000],
+            sql_metrics=workspace.proxy.metrics(),
+            sql_records=workspace.proxy.serialized_records(),
+            bash_history=bash_history,
+            error=run_error,
+        )
+
+
+def create_bash_agent(model: str, *, max_turns: int = 24) -> Any:
+    """Route a model slug to the appropriate provider agent."""
+    low = model.lower()
+    if low.startswith("claude-"):
+        return AnthropicBashAgent(model=model, max_turns=max_turns)
+    if low.startswith(("deepseek-", "inferact/", "moonshot")):
+        return OpenAICompatibleBashAgent(model=model, max_turns=max_turns)
+    return GeminiBashAgent(model=model, max_turns=max_turns)

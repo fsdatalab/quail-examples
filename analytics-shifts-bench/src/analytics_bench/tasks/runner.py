@@ -24,7 +24,7 @@ from analytics_bench.engines.postgres import (
     drop_postgres_db,
     reflink_cow_available,
 )
-from analytics_bench.harness.agent import SYSTEM_PROMPT, SYSTEM_PROMPT_RW, GeminiBashAgent
+from analytics_bench.harness.agent import SYSTEM_PROMPT, SYSTEM_PROMPT_RW, create_bash_agent
 from analytics_bench.harness.bash_env import BashWorkspace
 from analytics_bench.harness.sql_proxy import MeteredSqlProxy
 from analytics_bench.world.config import WorldConfig
@@ -102,7 +102,7 @@ def run_single_task(
 
     ws = BashWorkspace(proxy, context_dir=ctx_dir, exec_lock=exec_lock)
     try:
-        agent = GeminiBashAgent(model=model, max_turns=max_turns)
+        agent = create_bash_agent(model=model, max_turns=max_turns)
         run_res = agent.run(
             task_id=task.task_id,
             prompt=task.prompt,
@@ -147,6 +147,8 @@ def run_single_task(
             "prompt_tokens": run_res.prompt_tokens,
             "output_tokens": run_res.output_tokens,
             "thought_tokens": run_res.thought_tokens,
+            "cache_read_tokens": run_res.cache_read_tokens,
+            "cache_write_tokens": run_res.cache_write_tokens,
             "error": run_res.error,
             "sql_records": run_res.sql_records,
             "bash_history": run_res.bash_history,
@@ -294,7 +296,7 @@ def run_shift2a_curation_eval(
     ws = BashWorkspace(proxy, context_dir=stale_dir)
     curated_copy = ctx_tmp / "curated_context"
     try:
-        curator = GeminiBashAgent(model=curator_model, max_turns=max_turns)
+        curator = create_bash_agent(model=curator_model, max_turns=max_turns)
         curate_res = curator.run(
             task_id="2a_context_curation",
             prompt=CURATION_PROMPT,
