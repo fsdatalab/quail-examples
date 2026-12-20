@@ -26,8 +26,8 @@
   "tracks": [
     "shift1a_index",
     "shift1b_consensus",
-    "shift2b_hard",
-    "shift_writes_oltp"
+    "shift1c_hard_sql",
+    "shift1d_writes_oltp"
   ],
   "token_usage": {
     "gemini-3.1-flash-lite": {
@@ -304,7 +304,7 @@
           "passed_queries_per_session_mean": 7.0,
           "turns_per_session_mean": 16.6
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 1,
           "pass_rate": 0.125,
@@ -320,7 +320,7 @@
           "passed_queries_per_session_mean": 6.0,
           "turns_per_session_mean": 16.5
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 3,
           "pass_rate": 0.375,
@@ -370,7 +370,7 @@
           "passed_queries_per_session_mean": 13.5,
           "turns_per_session_mean": 20.0
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 1,
           "pass_rate": 0.125,
@@ -386,7 +386,7 @@
           "passed_queries_per_session_mean": 6.0,
           "turns_per_session_mean": 17.2
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 3,
           "pass_rate": 0.375,
@@ -438,7 +438,7 @@
           "passed_queries_per_session_mean": 28.1,
           "turns_per_session_mean": 13.7
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 5,
           "pass_rate": 0.625,
@@ -454,7 +454,7 @@
           "passed_queries_per_session_mean": 35.4,
           "turns_per_session_mean": 17.1
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 6,
           "pass_rate": 0.75,
@@ -504,7 +504,7 @@
           "passed_queries_per_session_mean": 14.7,
           "turns_per_session_mean": 10.9
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 8,
           "pass_rate": 1.0,
@@ -520,7 +520,7 @@
           "passed_queries_per_session_mean": 26.8,
           "turns_per_session_mean": 14.4
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 8,
           "pass_rate": 1.0,
@@ -572,7 +572,7 @@
           "passed_queries_per_session_mean": 26.3,
           "turns_per_session_mean": 12.9
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 7,
           "pass_rate": 0.875,
@@ -588,7 +588,7 @@
           "passed_queries_per_session_mean": 28.7,
           "turns_per_session_mean": 14.0
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 8,
           "pass_rate": 1.0,
@@ -638,7 +638,7 @@
           "passed_queries_per_session_mean": 11.9,
           "turns_per_session_mean": 9.6
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 8,
           "pass_rate": 1.0,
@@ -654,7 +654,7 @@
           "passed_queries_per_session_mean": 18.0,
           "turns_per_session_mean": 12.6
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 8,
           "pass_rate": 1.0,
@@ -706,7 +706,7 @@
           "passed_queries_per_session_mean": 21.0,
           "turns_per_session_mean": 18.4
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 6,
           "pass_rate": 0.75,
@@ -722,7 +722,7 @@
           "passed_queries_per_session_mean": 34.2,
           "turns_per_session_mean": 18.5
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 4,
           "pass_rate": 0.5,
@@ -772,7 +772,7 @@
           "passed_queries_per_session_mean": 11.5,
           "turns_per_session_mean": 15.1
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 6,
           "pass_rate": 0.75,
@@ -788,7 +788,7 @@
           "passed_queries_per_session_mean": 21.2,
           "turns_per_session_mean": 15.8
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 6,
           "pass_rate": 0.75,
@@ -840,7 +840,7 @@
           "passed_queries_per_session_mean": 9.8,
           "turns_per_session_mean": 8.3
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 5,
           "pass_rate": 0.625,
@@ -856,7 +856,7 @@
           "passed_queries_per_session_mean": 9.4,
           "turns_per_session_mean": 8.1
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 6,
           "pass_rate": 0.75,
@@ -906,7 +906,7 @@
           "passed_queries_per_session_mean": 2.1,
           "turns_per_session_mean": 5.7
         },
-        "shift2b_hard": {
+        "shift1c_hard_sql": {
           "n": 8,
           "passed": 8,
           "pass_rate": 1.0,
@@ -922,7 +922,7 @@
           "passed_queries_per_session_mean": 2.4,
           "turns_per_session_mean": 5.8
         },
-        "shift_writes_oltp": {
+        "shift1d_writes_oltp": {
           "n": 8,
           "passed": 8,
           "pass_rate": 1.0,
@@ -2120,7 +2120,7 @@
     },
     {
       "task_id": "2b_14d_lead_activation_join",
-      "track": "shift2b_hard",
+      "track": "shift1c_hard_sql",
       "forum_reference": {
         "title": "Create an engagement table relative to signup date (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/67270556/create-an-engagement-table-relative-to-signup-date",
@@ -2204,7 +2204,7 @@
     },
     {
       "task_id": "2b_cohort_retention_m1_m3_m6",
-      "track": "shift2b_hard",
+      "track": "shift1c_hard_sql",
       "forum_reference": {
         "title": "SQL Retention Cohort Analysis (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/55649275/sql-retention-cohort-analysis",
@@ -2288,7 +2288,7 @@
     },
     {
       "task_id": "2b_date_spine_peak_active_subs",
-      "track": "shift2b_hard",
+      "track": "shift1c_hard_sql",
       "forum_reference": {
         "title": "Count entities by date that fall between start date and end date (postgres) (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/51862294/count-entities-by-date-that-fall-between-start-date-and-end-date-postgres",
@@ -2372,7 +2372,7 @@
     },
     {
       "task_id": "2b_expanding_enterprise_usage",
-      "track": "shift2b_hard",
+      "track": "shift1c_hard_sql",
       "forum_reference": {
         "title": "Get month over month increase in usage for each customer (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/38521881/get-month-over-month-increase-in-usage-for-each-customer",
@@ -2456,7 +2456,7 @@
     },
     {
       "task_id": "2b_latency_regression_mrr_impact",
-      "track": "shift2b_hard",
+      "track": "shift1c_hard_sql",
       "forum_reference": {
         "title": "Running a median aggregate over jsonb and grouping by day/month/year etc (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/70279638/running-a-median-aggregate-over-jsonb-and-grouping-by-day-month-year-etc",
@@ -2540,7 +2540,7 @@
     },
     {
       "task_id": "2b_lost_objection_active_mrr",
-      "track": "shift2b_hard",
+      "track": "shift1c_hard_sql",
       "forum_reference": {
         "title": "Group rows with similar strings (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/31487583/group-rows-with-similar-strings",
@@ -2624,7 +2624,7 @@
     },
     {
       "task_id": "2b_revenue_waterfall_q2_q3",
-      "track": "shift2b_hard",
+      "track": "shift1c_hard_sql",
       "forum_reference": {
         "title": "SQL Queries that show detailed MRR breakdowns (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/56136278/sql-queries-that-show-detailed-mrr-breakdowns",
@@ -2708,7 +2708,7 @@
     },
     {
       "task_id": "2b_sep_query_sessions",
-      "track": "shift2b_hard",
+      "track": "shift1c_hard_sql",
       "forum_reference": {
         "title": "Creating a session id based on a timestamp and an activity window (timeout) (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/73452375/creating-a-session-id-based-on-a-timestamp-and-an-activity-window-timeout",
@@ -2792,7 +2792,7 @@
     },
     {
       "task_id": "rw_dba_index_and_sla_optimization",
-      "track": "shift_writes_oltp",
+      "track": "shift1d_writes_oltp",
       "forum_reference": {
         "title": "PostgreSQL not using index scan over GIN index on JSONB (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/48442119/postgresql-not-using-index-scan-over-gin-index-on-jsonb",
@@ -2876,7 +2876,7 @@
     },
     {
       "task_id": "rw_dq_quarantine_partner_invoices",
-      "track": "shift_writes_oltp",
+      "track": "shift1d_writes_oltp",
       "forum_reference": {
         "title": "SQL Server stored procedure - Insert good records and capture error records while doing Insert select (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/63544639/sql-server-stored-procedure-insert-good-records-and-capture-error-records-whil",
@@ -2960,7 +2960,7 @@
     },
     {
       "task_id": "rw_etl_aug_dedup_backfill",
-      "track": "shift_writes_oltp",
+      "track": "shift1d_writes_oltp",
       "forum_reference": {
         "title": "Delete duplicate rows from small table (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/6583916/delete-duplicate-rows-from-small-table",
@@ -3044,7 +3044,7 @@
     },
     {
       "task_id": "rw_etl_scd2_dimension_merge",
-      "track": "shift_writes_oltp",
+      "track": "shift1d_writes_oltp",
       "forum_reference": {
         "title": "Designing a slowly changing dimension type 2 script with postgresql (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/56623502/designing-a-slowly-changing-dimension-type-2-script-with-postgresql",
@@ -3128,7 +3128,7 @@
     },
     {
       "task_id": "rw_oltp_atomic_plan_upgrades",
-      "track": "shift_writes_oltp",
+      "track": "shift1d_writes_oltp",
       "forum_reference": {
         "title": "Cause of failure/Bad record in transaction (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/73111676/cause-of-failure-bad-record-in-transaction",
@@ -3212,7 +3212,7 @@
     },
     {
       "task_id": "rw_oltp_credit_memo_and_balance",
-      "track": "shift_writes_oltp",
+      "track": "shift1d_writes_oltp",
       "forum_reference": {
         "title": "SQL Deduct value from multiple rows (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/26108192/sql-deduct-value-from-multiple-rows",
@@ -3296,7 +3296,7 @@
     },
     {
       "task_id": "rw_oltp_idempotent_webhook_upsert",
-      "track": "shift_writes_oltp",
+      "track": "shift1d_writes_oltp",
       "forum_reference": {
         "title": "Conditionally keeping the latest copy of a row with ON CONFLICT (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/70719002/conditionally-keeping-the-latest-copy-of-a-row-with-on-conflict",
@@ -3380,7 +3380,7 @@
     },
     {
       "task_id": "rw_oltp_read_after_write_remediation",
-      "track": "shift_writes_oltp",
+      "track": "shift1d_writes_oltp",
       "forum_reference": {
         "title": "Postgres trigger function to update aggregated result in another table (Stack Overflow)",
         "url": "https://stackoverflow.com/questions/47958137/postgres-trigger-function-to-update-aggregated-result-in-another-table/47963640",
@@ -3485,7 +3485,7 @@
         "neon_none_sum_ms": 5261.1,
         "neon_none_vs_oracle_x": 28.8
       },
-      "shift2b_hard": {
+      "shift1c_hard_sql": {
         "oracle_sum_ms": 1372.0,
         "oracle_median_ms": 155.3,
         "neon_full_sum_ms": 7343.1,
@@ -3494,7 +3494,7 @@
         "neon_none_sum_ms": 64172.5,
         "neon_none_vs_oracle_x": 46.77
       },
-      "shift_writes_oltp": {
+      "shift1d_writes_oltp": {
         "oracle_sum_ms": 2090.5,
         "oracle_median_ms": 26.0,
         "neon_full_sum_ms": 13393.0,

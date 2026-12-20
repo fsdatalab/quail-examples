@@ -1,4 +1,4 @@
-"""Programmatic Write / OLTP / Operational DML & DDL task generator (`shift_writes_oltp`).
+"""Programmatic Write / OLTP / Operational DML & DDL task generator (`shift1d_writes_oltp`).
 
 Each task runs against an isolated per-rollout PostgreSQL database cloned from
 `asbench_oltp_tpl` (`CREATE DATABASE <clone> TEMPLATE asbench_oltp_tpl`) and is
@@ -61,8 +61,8 @@ def build_write_oltp_tasks(cfg: WorldConfig, oltp_tpl_engine: QueryEngine) -> li
     tasks.append(
         TaskSpec(
             task_id="rw_oltp_atomic_plan_upgrades",
-            track="shift_writes_oltp",
-            shift=3,
+            track="shift1d_writes_oltp",
+            shift=1,
             title="Atomic multi-table subscription plan upgrades, proration invoices, audit log & quarantine",
             writable=True,
             prompt=(
@@ -244,8 +244,8 @@ COMMIT;
     tasks.append(
         TaskSpec(
             task_id="rw_oltp_idempotent_webhook_upsert",
-            track="shift_writes_oltp",
-            shift=3,
+            track="shift1d_writes_oltp",
+            shift=1,
             title="Idempotent out-of-order & replay-safe webhook state upsert into ops.webhook_state",
             writable=True,
             prompt=(
@@ -354,8 +354,8 @@ COMMIT;
     tasks.append(
         TaskSpec(
             task_id="rw_etl_scd2_dimension_merge",
-            track="shift_writes_oltp",
-            shift=3,
+            track="shift1d_writes_oltp",
+            shift=1,
             title="Multi-event SCD Type 2 merge of staging.incoming_account_changes into prod.dim_account_history & prod.dim_accounts",
             writable=True,
             prompt=(
@@ -511,8 +511,8 @@ COMMIT;
     tasks.append(
         TaskSpec(
             task_id="rw_etl_aug_dedup_backfill",
-            track="shift_writes_oltp",
-            shift=3,
+            track="shift1d_writes_oltp",
+            shift=1,
             title="Deduplicate prod.fct_product_events_2026_08 in place and backfill August prod.agg_daily_product_usage",
             writable=True,
             prompt=(
@@ -652,8 +652,8 @@ COMMIT;
     tasks.append(
         TaskSpec(
             task_id="rw_dq_quarantine_partner_invoices",
-            track="shift_writes_oltp",
-            shift=3,
+            track="shift1d_writes_oltp",
+            shift=1,
             title="Normalize multi-currency partner invoices, quarantine invalid rows by reason, and ingest clean rows",
             writable=True,
             prompt=(
@@ -826,8 +826,8 @@ COMMIT;
     tasks.append(
         TaskSpec(
             task_id="rw_oltp_read_after_write_remediation",
-            track="shift_writes_oltp",
-            shift=3,
+            track="shift1d_writes_oltp",
+            shift=1,
             title="Apply ops.remediation_queue fixes, refresh Q3 agg_monthly_revenue, and report updated KPIs",
             writable=True,
             prompt=(
@@ -967,8 +967,8 @@ COMMIT;
     tasks.append(
         TaskSpec(
             task_id="rw_dba_index_and_sla_optimization",
-            track="shift_writes_oltp",
-            shift=3,
+            track="shift1d_writes_oltp",
+            shift=1,
             title="Optimize slow production query on prod.fct_product_events to meet <20ms SLA",
             writable=True,
             prompt=(
@@ -1085,8 +1085,8 @@ WHERE (payload_json::jsonb)->>'sdk' = '{cfg.latency_bug_sdk}' AND latency_ms >= 
     tasks.append(
         TaskSpec(
             task_id="rw_oltp_credit_memo_and_balance",
-            track="shift_writes_oltp",
-            shift=3,
+            track="shift1d_writes_oltp",
+            shift=1,
             title="Issue idempotent SLA credit memos enforcing the per-account incident cap, update balances & audit logs",
             writable=True,
             prompt=(

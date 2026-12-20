@@ -210,8 +210,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
     tasks.append(
         TaskSpec(
             task_id="2b_revenue_waterfall_q2_q3",
-            track="shift2b_hard",
-            shift=2,
+            track="shift1c_hard_sql",
+            shift=1,
             title="Official Q2->Q3 2026 account-level paid USD revenue waterfall",
             prompt=(
                 "I need a breakdown of Q2 -> Q3 2026 paid revenue (USD) into four buckets: "
@@ -281,8 +281,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
     tasks.append(
         TaskSpec(
             task_id="2b_14d_lead_activation_join",
-            track="shift2b_hard",
-            shift=2,
+            track="shift1c_hard_sql",
+            shift=1,
             title="14-day api_call activation rate for May 2026 enterprise leads (cross-partition temporal join)",
             prompt=(
                 "What count and percentage of May 2026 enterprise leads ran an `api_call` within "
@@ -349,8 +349,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
     tasks.append(
         TaskSpec(
             task_id="2b_cohort_retention_m1_m3_m6",
-            track="shift2b_hard",
-            shift=2,
+            track="shift1c_hard_sql",
+            shift=1,
             title="Jan 2026 first-paid cohort M1/M3/M6 logo retention (%)",
             prompt=(
                 "For the January 2026 first-paid customer cohort, what is the cohort size and monthly "
@@ -439,8 +439,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
     tasks.append(
         TaskSpec(
             task_id="2b_lost_objection_active_mrr",
-            track="shift2b_hard",
-            shift=2,
+            track="shift1c_hard_sql",
+            shift=1,
             title="Top Q3 lost enterprise objection and active MRR (base + add-ons) of affected accounts",
             prompt=(
                 "Grouping our Q3 2026 closed-lost enterprise sales call transcripts by objection theme, "
@@ -496,8 +496,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
     tasks.append(
         TaskSpec(
             task_id="2b_sep_query_sessions",
-            track="shift2b_hard",
-            shift=2,
+            track="shift1c_hard_sql",
+            shift=1,
             title="September 2026 query_run 30-minute user sessionization (gaps & islands)",
             prompt=(
                 "I want to divide September 2026 `query_run` events into user sessions (per user within "
@@ -561,8 +561,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
     tasks.append(
         TaskSpec(
             task_id="2b_expanding_enterprise_usage",
-            track="shift2b_hard",
-            shift=2,
+            track="shift1c_hard_sql",
+            shift=1,
             title="Share of Q2->Q3 expanding enterprise accounts with higher deduplicated product usage",
             prompt=(
                 "For enterprise accounts whose paid revenue increased from Q2 to Q3 2026, how many "
@@ -648,8 +648,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
     tasks.append(
         TaskSpec(
             task_id="2b_latency_regression_mrr_impact",
-            track="shift2b_hard",
-            shift=2,
+            track="shift1c_hard_sql",
+            shift=1,
             title="Isolate Sep query_run SDK latency regression and quantify impacted enterprise MRR",
             prompt=(
                 "Looking at daily p95 latency on September 2026 `query_run` events by SDK, which SDK spiked, "
@@ -726,8 +726,8 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
     tasks.append(
         TaskSpec(
             task_id="2b_date_spine_peak_active_subs",
-            track="shift2b_hard",
-            shift=2,
+            track="shift1c_hard_sql",
+            shift=1,
             title="Q3 2026 peak and average daily active official subscriptions",
             prompt=(
                 "Using Postgres, I'm trying to get a count of active subscriptions by day across Q3 2026 "
