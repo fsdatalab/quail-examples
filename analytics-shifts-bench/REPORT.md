@@ -221,22 +221,20 @@ Every metric reported across `validation_summary.json`, `README.md`, and this re
 
 ---
 
-## 6. Shift 1E — Lowest-Layer Postgres Governance (`shift1e_governance`, 5 Tasks)
+## 6. Shift 1E — Lowest-Layer Postgres Governance & Privileged Analytics (`shift1e_governance`, 5 Tasks)
 
-Grounded in real Stack Overflow and DBA Stack Exchange questions where engineers struggle with subtle PostgreSQL 16 governance traps (RLS planner `InitPlan` vs `VOLATILE` helpers, `ALTER DEFAULT PRIVILEGES FOR ROLE` group-member pitfalls, transitive `pg_auth_members` `NOINHERIT` + `BYPASSRLS` auditing + `security_barrier` column masking, `PERMISSIVE` OR-semantics + missing `FORCE ROW LEVEL SECURITY` table-owner bypass, and live On-Behalf-Of execution under column-level `REVOKE` + RLS). All 5 tasks are tested against adversarial multi-role runtime postconditions (`SET LOCAL SESSION AUTHORIZATION` inside rolled-back verification transactions) and verified to fail pre-fix and pass 100% post-fix.
+Grounded in real Stack Overflow and DBA Stack Exchange questions using concise 1–2 sentence human prompts (3 governance incident fixes + 2 everyday SaaS analytics questions run directly under restricted database roles: live On-Behalf-Of `role_emea_obo` with EU RLS + column-level `REVOKE`, and least-privilege `NOINHERIT` RBAC role `user_auditor_bob` requiring `SET ROLE grp_finance_read`). All 5 tasks are tested against adversarial multi-role runtime postconditions (`SET LOCAL SESSION AUTHORIZATION` inside rolled-back transactions) and verified to fail pre-fix and pass 100% post-fix.
 
-### 6.1 Empirical Model-Separation Screen (`results/shift1e_governance_gemini_screen.jsonl`)
+### 6.1 Empirical Model-Separation Screen & Oracle Baselines (`results/shift1e_governance_gemini_screen.jsonl`)
 
-Two candidate tasks that failed to separate `gemini-4-neon` > `gemini-4-hydrogen` (`gov_rls_view_and_soft_delete_unhinted` at `0.77×` and `gov_rls_infinite_recursion_org_hierarchy` at `0.94×`) were dropped. Every kept task individually separates `gemini-4-neon` > `gemini-4-hydrogen`:
-
-| Task ID | Mode | Hydrogen `none` | Hydrogen `full` | **Neon `none`** | **Neon `full`** | Separation |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| `gov_rls_index_initplan_partition_sla` | RW (DBA) | `4,818 ms` (P) | `7,161 ms` (P) | **`2,171 ms` (P)** | **`2,273 ms` (P)** | **2.70× faster SQL** |
-| `gov_default_privileges_dbt_migrations` | RW (DBA) | `1,745 ms` (P) | `680 ms` (P) | **`583 ms` (P)** | **`788 ms` (P)** | **1.77× faster SQL** |
-| `gov_column_masking_and_rbac_audit_unhinted` | RW (DBA) | `257 ms` (P) | `401 ms` (P) | **`197 ms` (P)** | **`195 ms` (P)** | **1.68× faster SQL** |
-| `gov_rls_restrictive_force_owner_leak` | RW (DBA) | `2,824 ms` (P) | `3,293 ms` (P) | **`2,314 ms` (P)** | **`1,590 ms` (P)** | **1.57× faster SQL** |
-| `gov_obo_restricted_hard_analytics` | RO (OBO) | `2,970 ms` (F) | `714 ms` (F) | **`3,369 ms` (P)** | **`1,169 ms` (P)** | **100% vs 0% pass** |
-| **Aggregate (`full`, passing mean)** | **5 tasks** | **4/5 · `2,411 ms`** | **4/5 · `2,884 ms`** | **5/5 · `1,727 ms`** | **5/5 · `1,203 ms`** | **+20 pp · 2.40× faster** |
+| Task ID | Mode | Oracle Wall (Exec) | Hydrogen `none` | Hydrogen `full` | **Neon `none`** | **Neon `full`** | Separation |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `gov_rls_index_initplan_partition_sla` | RW (Gov) | `520.0 ms` *(DDL `476.3 ms`)* | `15,522 ms` (P) | `10,277 ms` (P) | **`5,586 ms` (P)** | **`5,894 ms` (P)** | **2.25× faster SQL** |
+| `gov_rls_restrictive_force_owner_leak` | RW (Gov) | `36.1 ms` *(DDL `6.9 ms`)* | `1,162 ms` (P) | `950 ms` (P) | **`858 ms` (P)** | **`537 ms` (P)** | **1.51× faster SQL** (`1.77×` `full`) |
+| `gov_default_privileges_dbt_migrations` | RW (Gov) | `181.7 ms` | `2,218 ms` (P) | `1,632 ms` (P) | **`1,330 ms` (P)** | **`1,462 ms` (P)** | **1.38× faster SQL** (`1.67×` `none`) |
+| `gov_obo_restricted_hard_analytics` | RO (OBO) | `272.8 ms` (`276.1 ms`) | `4,566 ms` (F) | `848 ms` (P) | **`4,462 ms` (F)** | **`426 ms` (P)** | **1.99× faster `full`** (`1.56×` Oracle) |
+| `gov_rbac_noinherit_role_analytics` | RO (RBAC) | `218.7 ms` (`241.4 ms`) | `1,177 ms` (P) | `314 ms` (P) | **`738 ms` (P)** | **`430 ms` (P)** | **1.28× faster avg** (`1.60×` `none`) |
+| **Aggregate (`full`)** | **5 tasks** | **Sum `1.23 s` (Med `218.7 ms`)** | **4/5 · `5,020 ms`** | **5/5 · `2,804 ms`** | **4/5 · `2,128 ms`** | **5/5 · `1,750 ms`** | **1.60× mean · 1.77× med** |
 
 ---
 

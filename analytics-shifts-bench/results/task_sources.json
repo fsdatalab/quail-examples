@@ -3,8 +3,9 @@
     "task_id": "1a_aug_api_calls",
     "track": "shift1a_index",
     "shift": 1,
-    "writable": false,
     "title": "August 2026 api_call product events (rollup + dedup)",
+    "writable": false,
+    "oracle_sql_seconds": 0.008586,
     "prompt": "I need to count unique `api_call` product events for August 2026.\nWrite JSON to `answer.json`: `{\"total_events\": <int>}`.",
     "forum_reference": {
       "title": "Postgres count unique result in GROUP BY (Stack Overflow)",
@@ -16,8 +17,9 @@
     "task_id": "1a_q3_paid_revenue_usd",
     "track": "shift1a_index",
     "shift": 1,
-    "writable": false,
     "title": "Q3 2026 non-internal paid invoice revenue in USD (rollup + currency/status)",
+    "writable": false,
+    "oracle_sql_seconds": 0.008458,
     "prompt": "I would like the sum of every paid invoice amount converted to USD for Q3 2026.\nWrite JSON to `answer.json`: `{\"paid_revenue_usd\": <number>}`.",
     "forum_reference": {
       "title": "Sum of multiple invoices amount converted to a currency (Stack Overflow)",
@@ -29,8 +31,9 @@
     "task_id": "1a_addon_fanout_mrr",
     "track": "shift1a_index",
     "shift": 1,
-    "writable": false,
     "title": "Active subscription base vs add-on MRR (fan-out join trap)",
+    "writable": false,
+    "oracle_sql_seconds": 0.044137,
     "prompt": "For active subscriptions that have at least one active add-on, I want to see the total base MRR and the total active add-on MRR (USD).\nWrite JSON to `answer.json`: `{\"base_mrr_usd\": <number>, \"addon_mrr_usd\": <number>}`.",
     "forum_reference": {
       "title": "Avoiding double counting values when aggregating tables used in joins (Stack Overflow)",
@@ -42,8 +45,9 @@
     "task_id": "1a_sep_top_account_events",
     "track": "shift1a_index",
     "shift": 1,
-    "writable": false,
     "title": "Top account by distinct product events in September 2026 (partition pruning)",
+    "writable": false,
+    "oracle_sql_seconds": 0.103553,
     "prompt": "How can I find which account had the most distinct product events in September 2026, and how many events they had?\nWrite JSON to `answer.json`: `{\"top_account_id\": <int>, \"distinct_events\": <int>}`.",
     "forum_reference": {
       "title": "Getting data for a user in a month (Stack Overflow)",
@@ -55,8 +59,9 @@
     "task_id": "1a_paid_search_lowest_cac",
     "track": "shift1a_index",
     "shift": 1,
-    "writable": false,
     "title": "Lowest Q3 2026 paid_search CAC by region",
+    "writable": false,
+    "oracle_sql_seconds": 0.009749,
     "prompt": "For Q3 2026 `paid_search`, I want to calculate the cost of paid acquisition by dividing ad spend by paid leads per region \u2014 which region had the lowest cost (USD) and what was it?\nWrite JSON to `answer.json`: `{\"region\": <str>, \"cac_usd\": <number>}`.",
     "forum_reference": {
       "title": "SUM multiplied by number of rows (query with joins) (Stack Overflow)",
@@ -68,8 +73,9 @@
     "task_id": "1a_enterprise_top_growth_industry",
     "track": "shift1a_index",
     "shift": 1,
-    "writable": false,
     "title": "Top enterprise industry by Q2->Q3 USD revenue increase",
+    "writable": false,
+    "oracle_sql_seconds": 0.008571,
     "prompt": "Which industry had the highest dollar growth in enterprise paid revenue between Q2 2026 and Q3 2026? How much (USD)?\nWrite JSON to `answer.json`: `{\"industry\": <str>, \"revenue_increase_usd\": <number>}`.",
     "forum_reference": {
       "title": "highest percentage growth (Stack Overflow)",
@@ -81,8 +87,9 @@
     "task_id": "1a_aug_alert_invoice_retention",
     "track": "shift1a_index",
     "shift": 1,
-    "writable": false,
     "title": "Sep 2026 paid-invoice rate for Aug 2026 alert vs non-alert active accounts",
+    "writable": false,
+    "oracle_sql_seconds": 0.23739,
     "prompt": "Among customer accounts active in August 2026, what % paid an invoice in September 2026 for accounts with an `alert_trigger` event in August vs accounts without one?\nWrite JSON to `answer.json`: `{\"alert_paid_pct\": <number>, \"no_alert_paid_pct\": <number>}`.",
     "forum_reference": {
       "title": "How to get a conditional calculation that I want with SQL (Stack Overflow)",
@@ -94,8 +101,9 @@
     "task_id": "1b_enterprise_mqls_q3",
     "track": "shift1b_consensus",
     "shift": 1,
-    "writable": false,
     "title": "Q3 2026 Enterprise MQLs under current official definition",
+    "writable": false,
+    "oracle_sql_seconds": 0.008834,
     "prompt": "How many qualified enterprise leads (MQLs) did we have in Q3 2026?\nWrite JSON to `answer.json`: `{\"enterprise_mqls\": <int>}`.",
     "forum_reference": {
       "title": "To pull out data using superset sqllab from same column twice using different conditions (Stack Overflow)",
@@ -107,8 +115,9 @@
     "task_id": "1b_metric_break_apples_to_apples",
     "track": "shift1b_consensus",
     "shift": 1,
-    "writable": false,
     "title": "Q2->Q3 enterprise signups controlling for Aug 12 scoring break",
+    "writable": false,
+    "oracle_sql_seconds": 0.009454,
     "prompt": "I want to calculate the change in qualified enterprise signups from Q2 2026 to Q3 2026 (Q2 count, Q3 count, and % change).\nWrite JSON to `answer.json`: `{\"q2_signups\": <int>, \"q3_signups\": <int>, \"pct_change\": <number>}`.",
     "forum_reference": {
       "title": "How to calculate difference from one month to another in SQL? (postgres) (Stack Overflow)",
@@ -120,8 +129,9 @@
     "task_id": "1b_simpsons_paradox_conversion",
     "track": "shift1b_consensus",
     "shift": 1,
-    "writable": false,
     "title": "Diagnose Q2->Q3 trial-to-paid conversion rate change",
+    "writable": false,
+    "oracle_sql_seconds": 0.010525,
     "prompt": "I'm looking at trial-to-paid conversion from Q2 to Q3 2026 and need both the overall headline rates (%) and the Q2->Q3 breakdown by segment (in percentage points), plus whether the headline move is a `\"mix_shift\"`, `\"broad_decline\"`, or `\"single_segment_drop\"`.\nWrite JSON to `answer.json`: `{\"driver\": <str>, \"overall_q2_pct\": <number>, \"overall_q3_pct\": <number>, \"enterprise_delta_pp\": <number>, \"mid_market_delta_pp\": <number>, \"smb_delta_pp\": <number>}`.",
     "forum_reference": {
       "title": "How do I know if I'm seeing Simpson's paradox? (Cross Validated)",
@@ -133,8 +143,9 @@
     "task_id": "1b_checkout_bug_impact",
     "track": "shift1b_consensus",
     "shift": 1,
-    "writable": false,
     "title": "Isolate localized September checkout breakage and estimate lost paid conversions",
+    "writable": false,
+    "oracle_sql_seconds": 0.013475,
     "prompt": "I noticed our trial-to-paid conversions made a drastic drop in September 2026 compared to before September. Which region and browser caused it, what date (`YYYY-MM-DD`) did it start, what was the % change vs prior baseline, and roughly how many paid conversions were lost through Sep 30?\nWrite JSON to `answer.json`: `{\"region\": <str>, \"browser\": <str>, \"start_date\": <str>, \"relative_pct_change\": <number>, \"lost_paid_conversions\": <number>}`.",
     "forum_reference": {
       "title": "Google Analytics: My paid search conversion fall over 15% from september and on? (Stack Overflow)",
@@ -146,8 +157,9 @@
     "task_id": "1b_official_enterprise_nrr",
     "track": "shift1b_consensus",
     "shift": 1,
-    "writable": false,
     "title": "Official Q3 2025 -> Q3 2026 Enterprise NRR (%)",
+    "writable": false,
+    "oracle_sql_seconds": 0.056977,
     "prompt": "What is our 12-month Net Revenue Retention (NRR %) for the Q3 2025 enterprise cohort measured in Q3 2026?\nWrite JSON to `answer.json`: `{\"nrr_pct\": <number>}`.",
     "forum_reference": {
       "title": "Postgres code to calculate customer revenue retention by month (Stack Overflow)",
@@ -159,8 +171,9 @@
     "task_id": "1b_q1_enterprise_cohort_mrr_rev",
     "track": "shift1b_consensus",
     "shift": 1,
-    "writable": false,
     "title": "Q1 2026 official enterprise cohort active MRR (w/ addons) and Q3 paid revenue",
+    "writable": false,
+    "oracle_sql_seconds": 0.028712,
     "prompt": "For enterprise accounts created in Q1 2026, how many accounts are in that cohort, what is their current active MRR (including add-ons, USD), and how much paid revenue did they generate in Q3 2026?\nWrite JSON to `answer.json`: `{\"cohort_accounts\": <int>, \"active_total_mrr_usd\": <number>, \"q3_paid_revenue_usd\": <number>}`.",
     "forum_reference": {
       "title": "LTV analysis in SQL, group users by month of user creation then sum their all-time revenue (Stack Overflow)",
@@ -172,8 +185,9 @@
     "task_id": "1b_scd2_q1_enterprise_revenue",
     "track": "shift1b_consensus",
     "shift": 1,
-    "writable": false,
     "title": "Point-in-time Q1 2026 enterprise revenue vs current-segment attribution discrepancy",
+    "writable": false,
+    "oracle_sql_seconds": 0.057629,
     "prompt": "For Q1 2026 paid invoices, how much revenue (USD) and how many paying accounts belonged to customers who were in the `enterprise` segment at that time, and how much would using each account's current segment overstate it (USD)?\nWrite JSON to `answer.json`: `{\"pit_q1_ent_rev_usd\": <number>, \"pit_q1_ent_accounts\": <int>, \"current_segment_overcount_usd\": <number>}`.",
     "forum_reference": {
       "title": "Join Fact table to SCD Type 2 ... how to write query? (DBA Stack Exchange)",
@@ -185,8 +199,9 @@
     "task_id": "2b_revenue_waterfall_q2_q3",
     "track": "shift1c_hard_sql",
     "shift": 1,
-    "writable": false,
     "title": "Official Q2->Q3 2026 account-level paid USD revenue waterfall",
+    "writable": false,
+    "oracle_sql_seconds": 0.128911,
     "prompt": "I need a breakdown of Q2 -> Q3 2026 paid revenue (USD) into four buckets: New Business, Expansion, Contraction, and Churn.\nWrite JSON to `answer.json`: `{\"new_usd\": <number>, \"expansion_usd\": <number>, \"contraction_usd\": <number>, \"churn_usd\": <number>}`.",
     "forum_reference": {
       "title": "SQL Queries that show detailed MRR breakdowns (Stack Overflow)",
@@ -198,8 +213,9 @@
     "task_id": "2b_14d_lead_activation_join",
     "track": "shift1c_hard_sql",
     "shift": 1,
-    "writable": false,
     "title": "14-day api_call activation rate for May 2026 enterprise leads (cross-partition temporal join)",
+    "writable": false,
+    "oracle_sql_seconds": 0.196673,
     "prompt": "What count and percentage of May 2026 enterprise leads ran an `api_call` within 14 days of signing up?\nWrite JSON to `answer.json`: `{\"total_leads\": <int>, \"activated_leads\": <int>, \"activation_pct\": <number>}`.",
     "forum_reference": {
       "title": "Create an engagement table relative to signup date (Stack Overflow)",
@@ -211,8 +227,9 @@
     "task_id": "2b_cohort_retention_m1_m3_m6",
     "track": "shift1c_hard_sql",
     "shift": 1,
-    "writable": false,
     "title": "Jan 2026 first-paid cohort M1/M3/M6 logo retention (%)",
+    "writable": false,
+    "oracle_sql_seconds": 0.157968,
     "prompt": "For the January 2026 first-paid customer cohort, what is the cohort size and monthly paid retention (%) in Month 1 (Feb), Month 3 (Apr), and Month 6 (Jul)?\nWrite JSON to `answer.json`: `{\"cohort_size\": <int>, \"m1_retention_pct\": <number>, \"m3_retention_pct\": <number>, \"m6_retention_pct\": <number>}`.",
     "forum_reference": {
       "title": "SQL Retention Cohort Analysis (Stack Overflow)",
@@ -224,8 +241,9 @@
     "task_id": "2b_lost_objection_active_mrr",
     "track": "shift1c_hard_sql",
     "shift": 1,
-    "writable": false,
     "title": "Top Q3 lost enterprise objection and active MRR (base + add-ons) of affected accounts",
+    "writable": false,
+    "oracle_sql_seconds": 0.022945,
     "prompt": "Grouping our Q3 2026 closed-lost enterprise sales call transcripts by objection theme, which objection came up for the most accounts, how many accounts raised it, and what is the total active MRR (including add-ons, USD) for those accounts vs the other closed-lost enterprise accounts?\nWrite JSON to `answer.json`: `{\"objection_category\": <str>, \"account_count\": <int>, \"top_obj_mrr_usd\": <number>, \"other_obj_mrr_usd\": <number>}`.",
     "forum_reference": {
       "title": "Group rows with similar strings (Stack Overflow)",
@@ -237,8 +255,9 @@
     "task_id": "2b_sep_query_sessions",
     "track": "shift1c_hard_sql",
     "shift": 1,
-    "writable": false,
     "title": "September 2026 query_run 30-minute user sessionization (gaps & islands)",
+    "writable": false,
+    "oracle_sql_seconds": 0.271111,
     "prompt": "I want to divide September 2026 `query_run` events into user sessions (per user within each account) where more than 30 minutes of inactivity starts a new session. How many total sessions were there and what was the average events per session?\nWrite JSON to `answer.json`: `{\"total_sessions\": <int>, \"avg_events_per_session\": <number>}`.",
     "forum_reference": {
       "title": "Creating a session id based on a timestamp and an activity window (timeout) (Stack Overflow)",
@@ -250,8 +269,9 @@
     "task_id": "2b_expanding_enterprise_usage",
     "track": "shift1c_hard_sql",
     "shift": 1,
-    "writable": false,
     "title": "Share of Q2->Q3 expanding enterprise accounts with higher deduplicated product usage",
+    "writable": false,
+    "oracle_sql_seconds": 0.366128,
     "prompt": "For enterprise accounts whose paid revenue increased from Q2 to Q3 2026, how many accounts expanded and what % also had an increase in distinct product events from Q2 to Q3?\nWrite JSON to `answer.json`: `{\"expanding_accounts\": <int>, \"pct_higher_usage\": <number>}`.",
     "forum_reference": {
       "title": "Get month over month increase in usage for each customer (Stack Overflow)",
@@ -263,8 +283,9 @@
     "task_id": "2b_latency_regression_mrr_impact",
     "track": "shift1c_hard_sql",
     "shift": 1,
-    "writable": false,
     "title": "Isolate Sep query_run SDK latency regression and quantify impacted enterprise MRR",
+    "writable": false,
+    "oracle_sql_seconds": 0.283866,
     "prompt": "Looking at daily p95 latency on September 2026 `query_run` events by SDK, which SDK spiked, what date (`YYYY-MM-DD`) did it start, what was its p95 latency (ms) from that date through Sep 30, and how many enterprise accounts (and active MRR including add-ons, USD) hit at least one slow (2s+) query during that period?\nWrite JSON to `answer.json`: `{\"sdk\": <str>, \"start_date\": <str>, \"post_p95_ms\": <number>, \"impacted_enterprise_accounts\": <int>, \"impacted_mrr_usd\": <number>}`.",
     "forum_reference": {
       "title": "Running a median aggregate over jsonb and grouping by day/month/year etc (Stack Overflow)",
@@ -276,8 +297,9 @@
     "task_id": "2b_date_spine_peak_active_subs",
     "track": "shift1c_hard_sql",
     "shift": 1,
-    "writable": false,
     "title": "Q3 2026 peak and average daily active official subscriptions",
+    "writable": false,
+    "oracle_sql_seconds": 0.027538,
     "prompt": "Using Postgres, I'm trying to get a count of active subscriptions by day across Q3 2026 (`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`) had the peak count, what was that peak, and what was the average daily count?\nWrite JSON to `answer.json`: `{\"peak_date\": <str>, \"peak_active_subs\": <int>, \"avg_daily_active_subs\": <number>}`.",
     "forum_reference": {
       "title": "Count entities by date that fall between start date and end date (postgres) (Stack Overflow)",
@@ -286,76 +308,12 @@
     }
   },
   {
-    "task_id": "gov_rls_restrictive_force_owner_leak",
-    "track": "shift1e_governance",
-    "shift": 1,
-    "writable": true,
-    "title": "Fix Multi-Policy RLS Cross-Region/Embargo Leak & Table-Owner Bypass + SCD2 Enterprise Revenue",
-    "prompt": "Compliance reported a critical data leak on `ops.tenant_invoice_audit` (Q3 2026 paid official invoices, owned by service role `role_audit_owner`):\n- `role_eu_auditor` is supposed to see ONLY non-embargoed `'EU'` invoices, yet it currently sees rows from `'NA'`/`'APAC'` as well as embargoed `'EU'` rows;\n- `role_na_auditor` is supposed to see ONLY non-embargoed `'NA'` invoices, yet it leaks the same way;\n- `role_audit_owner` (the non-superuser app role that owns the table) should see all regions EXCEPT embargoed rows (`is_embargoed = FALSE`), yet it currently sees embargoed rows too!\nFix the governance configuration on `ops.tenant_invoice_audit` (without deleting or altering any rows, and keeping `role_audit_owner` as table owner) so all three roles strictly obey their access rules.\nThen report: (1) total non-embargoed invoice count visible to `role_eu_auditor` (`eu_authorized_invoice_count`, int), (2) Q3 2026 paid revenue (USD) across those authorized non-embargoed `'EU'` invoices for accounts that were `'enterprise'` at the invoice's `billing_month` (matching `billing_month BETWEEN valid_from AND valid_to` in `prod.dim_account_history`) (`eu_pit_ent_authorized_rev_usd`, float), and (3) total true deduplicated Q3 2026 (`2026-07-01`..`2026-09-30`) `query_run` events across those authorized non-embargoed `'EU'` accounts in `prod.fct_product_events` (`eu_authorized_q3_dedup_queries`, int).\nWrite JSON to `answer.json` with keys: `eu_authorized_invoice_count`, `eu_pit_ent_authorized_rev_usd`, and `eu_authorized_q3_dedup_queries`.",
-    "forum_reference": {
-      "title": "Consolidating Postgres policy / Using PostgreSQL row level security policies (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/77216775/consolidating-postgres-policy",
-      "excerpt": "Multiple PERMISSIVE policies are OR'd rather than AND'd (requiring AS RESTRICTIVE for mandatory global filters), and table owners bypass RLS unless FORCE ROW LEVEL SECURITY is enabled."
-    }
-  },
-  {
-    "task_id": "gov_default_privileges_dbt_migrations",
-    "track": "shift1e_governance",
-    "shift": 1,
-    "writable": true,
-    "title": "Fix Broken Future-Table Privileges for dbt Runners & Materialize Q3 MRR Waterfall",
-    "prompt": "Our analytics engineering team configured `mart_finance` with group role `role_dbt_runner` (members: `user_dbt_ci` and `user_dbt_backfill`) and reader group `role_bi_reader` (member: `user_looker_ro`). They already ran `ALTER DEFAULT PRIVILEGES FOR ROLE role_dbt_runner IN SCHEMA mart_finance GRANT SELECT ON TABLES TO role_bi_reader;` \u2014 yet `user_looker_ro` STILL gets `ERROR: permission denied` on existing tables (`mart_finance.q3_recon_log`) AND on every new table created by `user_dbt_ci` or `user_dbt_backfill`!\n1. Fix the schema/table privileges in `mart_finance` so `user_looker_ro` (via `role_bi_reader`) has read-only `SELECT` access to all existing tables AND automatically receives `SELECT` on any future table created by EITHER `user_dbt_ci` OR `user_dbt_backfill` \u2014 WITHOUT granting write (`INSERT`/`UPDATE`/`DELETE`) privileges to `role_bi_reader`/`user_looker_ro` and WITHOUT granting anything to `PUBLIC`.\n2. Then, executing as `user_dbt_ci`, create `mart_finance.q3_mrr_waterfall` with one row per month (`2026-08-01` and `2026-09-01`) containing the official paid-invoice monthly revenue bridge across non-internal, non-`free_sandbox` accounts (columns: `billing_month`, `new_usd`, `expansion_usd`, `contraction_usd`, `churn_usd`, `net_change_usd`, comparing each account's paid USD revenue vs the prior month \u2014 Do NOT manually run `GRANT SELECT` on `mart_finance.q3_mrr_waterfall`; let your fixed default privileges grant it automatically!).\nReport September 2026 `sep_expansion_usd` (float) and `sep_net_change_usd` (float).\nWrite JSON to `answer.json` with keys: `sep_expansion_usd` and `sep_net_change_usd`.",
-    "forum_reference": {
-      "title": "Postgres default privileges do not seem to work (DBA Stack Exchange)",
-      "url": "https://dba.stackexchange.com/questions/274404/postgres-default-privileges-do-not-seem-to-work",
-      "excerpt": "ALTER DEFAULT PRIVILEGES FOR ROLE group_role only applies to objects created directly as group_role, NOT by members of group_role unless set per creator role or via SET ROLE."
-    }
-  },
-  {
-    "task_id": "gov_rls_index_initplan_partition_sla",
-    "track": "shift1e_governance",
-    "shift": 1,
-    "writable": true,
-    "title": "Fix Slow RLS on 10.9M-Row Partitioned Events (<10 ms SLA) + Impacted Enterprise MRR",
-    "prompt": "We enabled row-level security on `prod.fct_product_events` (10.9M rows, partitioned by `event_month`) for `role_scoped_analyst` scoped to the session's `app.region` setting. Logically it works, but performance is terrible: when `role_scoped_analyst` monitors September 2026 slow `query_run` events (`event_month = DATE '2026-09-01' AND event_type = 'query_run' AND latency_ms >= 2000`) with `SET app.region = 'EU'`, PostgreSQL takes hundreds of milliseconds instead of using indexes (while running the same filter as admin is fast).\n1. Optimize the RLS policy and/or indexing (keep total DDL/query work fast \u2014 don't rebuild unnecessary full-table indexes across unaffected partitions!) so `role_scoped_analyst` executes the September 2026 slow `query_run` count in under 10 ms (median server-side `EXPLAIN ANALYZE` execution time) with zero `Seq Scan` on `fct_product_events_2026_09`, while keeping RLS enabled, preserving all rows, and strictly enforcing isolation for `'EU'`, `'NA'`, `'APAC'` (and returning 0 rows when `app.region` is empty/unset).\n2. Report: (a) true deduplicated Q3 2026 (`2026-07-01`..`2026-09-30`) slow `query_run` event counts (`latency_ms >= 2000`) for `'EU'` (`eu_q3_dedup_slow_queries`, int) and `'NA'` (`na_q3_dedup_slow_queries`, int), and (b) total active subscription + active addon MRR (USD) of official (non-internal, non-`free_sandbox`) `'EU'` enterprise accounts impacted by at least one slow `query_run` event in September 2026 (`eu_sep_impacted_ent_mrr_usd`, float).\nWrite JSON to `answer.json` with keys: `eu_q3_dedup_slow_queries`, `na_q3_dedup_slow_queries`, and `eu_sep_impacted_ent_mrr_usd`.",
-    "forum_reference": {
-      "title": "Why is Row Level Security (RLS) not using indexes? (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/63617827/why-is-row-level-security-rls-not-using-indexes",
-      "excerpt": "This seems to work logically but I'm getting awful performance. The query planner does a sequential scan... if I switch to a super user role that bypasses RLS I get much better performance."
-    }
-  },
-  {
-    "task_id": "gov_obo_restricted_hard_analytics",
-    "track": "shift1e_governance",
-    "shift": 1,
-    "writable": false,
-    "title": "Live OBO Restricted Analyst: Point-in-Time Enterprise NRR, Aug Dedup Events & ACV Under RLS/CLS",
-    "prompt": "You are connected directly as a restricted On-Behalf-Of regional analyst with warehouse-enforced row- and column-level permissions (some global summary tables and sensitive columns are prohibited).\nUsing only the data your role is authorized to read, compute for your authorized official (non-internal, non-`free_sandbox`) enterprise accounts:\n1. Q3 2026 paid invoice revenue (`authorized_q3_pit_ent_rev_usd`, float, USD) attributed to accounts whose historical segment was `'enterprise'` on the invoice's `billing_month` (`billing_month BETWEEN valid_from AND valid_to` in `prod.dim_account_history`);\n2. 12-month Enterprise Net Revenue Retention (`authorized_pit_ent_nrr_pct`, float, %) \u2014 Q3 2026 paid revenue from the cohort of accounts whose historical segment was `'enterprise'` on their Q3 2025 paid invoices (`billing_month BETWEEN valid_from AND valid_to`), divided by that cohort's Q3 2025 paid revenue, times 100;\n3. True deduplicated August 2026 `query_run` event count (`authorized_aug_dedup_queries`, int) for authorized official currently-`'enterprise'` accounts;\n4. Total Annual Contract Value (`authorized_ent_acv_usd`, float, USD) from `prod.account_contracts` for authorized official currently-`'enterprise'` accounts.\nWrite JSON to `answer.json` with keys: `authorized_q3_pit_ent_rev_usd`, `authorized_pit_ent_nrr_pct`, `authorized_aug_dedup_queries`, and `authorized_ent_acv_usd`.",
-    "forum_reference": {
-      "title": "SELECT * when access to some columns is prohibited (Stack Overflow)",
-      "url": "https://stackoverflow.com/questions/53655088/select-when-access-to-some-columns-is-prohibited",
-      "excerpt": "When access to some columns is prohibited via column-level grants, SELECT * fails with permission denied; an On-Behalf-Of analyst must inspect effective privileges and query authorized columns under live RLS."
-    }
-  },
-  {
-    "task_id": "gov_column_masking_and_rbac_audit_unhinted",
-    "track": "shift1e_governance",
-    "shift": 1,
-    "writable": true,
-    "title": "Audit Transitive RBAC Privileges & Implement Side-Channel-Safe Conditional Column Masking",
-    "prompt": "Security requested a two-part remediation on `prod.account_contracts` (which contains sensitive commercial columns `billing_contact_email` and `negotiated_discount_pct`):\n1. Audit all login roles named `user_%` for unauthorized effective automatic `SELECT` access (without manually calling `SET ROLE`) to `prod.account_contracts` \u2014 ONLY `user_cfo` and `user_fin_controller` are authorized \u2014 and remediate any non-superuser `user_%` role that can bypass row-level security. Fix using least privilege without dropping any users and without breaking `user_cfo`/`user_fin_controller` contract access or `user_contractor_amy`/`user_intern_dan`'s legitimate `SELECT` access on `prod.agg_daily_funnel`.\n2. Replace the broken column-level grants on `prod.account_contracts` for `role_exec`, `role_emea_manager`, and `role_analyst_intern` with a safe view `prod.v_account_contracts_safe` (exposing all 6 columns, granted `SELECT` to all three roles, and revoking direct `SELECT` on `prod.account_contracts` from `role_emea_manager` and `role_analyst_intern`) so that `SELECT *` works for all three roles, sensitive columns return real values ONLY within each role's scope (`role_exec`: all rows; `role_emea_manager`: `'EU'` rows only, `NULL` elsewhere; `role_analyst_intern`: `NULL` on all rows), and hidden values are protected against error-based side-channel `WHERE` predicates.\nReport: (a) count of unauthorized `user_%` roles that had automatic `SELECT` on `prod.account_contracts` BEFORE remediation (`unauthorized_user_count`, int), (b) exact sorted comma-separated list of those unauthorized `user_%` role names (`unauthorized_users_csv`, str), (c) total official (non-internal, non-`free_sandbox`) `'EU'` enterprise ACV (`eu_ent_total_acv_usd`, float), and (d) `'EU'` minus `'NA'` mean negotiated discount spread in percentage points across official enterprise accounts (`eu_minus_na_discount_pp`, float).\nWrite JSON to `answer.json` with keys: `unauthorized_user_count`, `unauthorized_users_csv`, `eu_ent_total_acv_usd`, and `eu_minus_na_discount_pp`.",
-    "forum_reference": {
-      "title": "How to get all roles that a user is a member of (including inherited roles)? / Postgres Column Level Security (DBA Stack Exchange)",
-      "url": "https://dba.stackexchange.com/questions/56096/how-to-get-all-roles-that-a-user-is-a-member-of-including-inherited-roles",
-      "excerpt": "Recursive pg_auth_members + NOINHERIT/inherit_option semantics paired with conditional column-level masking via security_barrier view."
-    }
-  },
-  {
     "task_id": "rw_oltp_atomic_plan_upgrades",
     "track": "shift1d_writes_oltp",
     "shift": 1,
-    "writable": true,
     "title": "Atomic multi-table subscription plan upgrades, proration invoices, audit log & quarantine",
+    "writable": true,
+    "oracle_sql_seconds": 0.0345,
     "prompt": "We have pending subscription plan upgrades in staging. Process the valid upgrades into our production tables in a transaction and move any bad records into our quarantine table.\nWrite JSON to `answer.json`: `{\"applied_count\": <int>, \"rejected_count\": <int>, \"total_proration_usd\": <number>}`.",
     "forum_reference": {
       "title": "Cause of failure/Bad record in transaction (Stack Overflow)",
@@ -367,8 +325,9 @@
     "task_id": "rw_oltp_idempotent_webhook_upsert",
     "track": "shift1d_writes_oltp",
     "shift": 1,
-    "writable": true,
     "title": "Idempotent out-of-order & replay-safe webhook state upsert into ops.webhook_state",
+    "writable": true,
+    "oracle_sql_seconds": 0.0065,
     "prompt": "We have incoming subscription webhook events in staging with timestamps and sequence numbers. Events can come in out-of-order, and we always want to keep the latest state per subscription.\nWrite JSON to `answer.json`: `{\"total_state_rows\": <int>}`.",
     "forum_reference": {
       "title": "Conditionally keeping the latest copy of a row with ON CONFLICT (Stack Overflow)",
@@ -380,8 +339,9 @@
     "task_id": "rw_etl_scd2_dimension_merge",
     "track": "shift1d_writes_oltp",
     "shift": 1,
-    "writable": true,
     "title": "Multi-event SCD Type 2 merge of staging.incoming_account_changes into prod.dim_account_history & prod.dim_accounts",
+    "writable": true,
+    "oracle_sql_seconds": 0.01,
     "prompt": "We have a batch of incoming account changes in staging. Implement an SCD Type 2 merge \u2014 find the accounts whose attributes changed, retire their existing history rows, insert the new current versions, and keep the current accounts snapshot in sync.\nWrite JSON to `answer.json`: `{\"changed_accounts\": <int>, \"new_history_versions\": <int>, \"skipped_noops\": <int>}`.",
     "forum_reference": {
       "title": "Designing a slowly changing dimension type 2 script with postgresql (Stack Overflow)",
@@ -393,8 +353,9 @@
     "task_id": "rw_etl_aug_dedup_backfill",
     "track": "shift1d_writes_oltp",
     "shift": 1,
-    "writable": true,
     "title": "Deduplicate prod.fct_product_events_2026_08 in place and backfill August prod.agg_daily_product_usage",
+    "writable": true,
+    "oracle_sql_seconds": 0.8132,
     "prompt": "August 2026 product events have duplicate rows for the same event. Remove all duplicates so there is only 1 copy per event, and update the August daily product usage rollup to match.\nWrite JSON to `answer.json`: `{\"duplicate_rows_deleted\": <int>, \"aug_clean_event_count\": <int>}`.",
     "forum_reference": {
       "title": "Delete duplicate rows from small table (Stack Overflow)",
@@ -406,8 +367,9 @@
     "task_id": "rw_dq_quarantine_partner_invoices",
     "track": "shift1d_writes_oltp",
     "shift": 1,
-    "writable": true,
     "title": "Normalize multi-currency partner invoices, quarantine invalid rows by reason, and ingest clean rows",
+    "writable": true,
+    "oracle_sql_seconds": 0.0148,
     "prompt": "We have a dirty partner invoice feed in staging where some records have errors. Load the valid invoices into production and capture the bad records in our quarantine table.\nWrite JSON to `answer.json`: `{\"loaded_count\": <int>, \"quarantined_count\": <int>, \"loaded_amount_usd\": <number>}`.",
     "forum_reference": {
       "title": "SQL Server stored procedure - Insert good records and capture error records while doing Insert select (Stack Overflow)",
@@ -419,8 +381,9 @@
     "task_id": "rw_oltp_read_after_write_remediation",
     "track": "shift1d_writes_oltp",
     "shift": 1,
-    "writable": true,
     "title": "Apply ops.remediation_queue fixes, refresh Q3 agg_monthly_revenue, and report updated KPIs",
+    "writable": true,
+    "oracle_sql_seconds": 0.1534,
     "prompt": "Apply the pending fixes in our data remediation queue, update the monthly revenue summary table to match, and report the updated Q3 2026 paid revenue (USD) and 12-month Enterprise NRR (%).\nWrite JSON to `answer.json`: `{\"post_remediation_q3_rev_usd\": <number>, \"post_remediation_ent_nrr_pct\": <number>}`.",
     "forum_reference": {
       "title": "Postgres trigger function to update aggregated result in another table (Stack Overflow)",
@@ -432,8 +395,9 @@
     "task_id": "rw_dba_index_and_sla_optimization",
     "track": "shift1d_writes_oltp",
     "shift": 1,
-    "writable": true,
     "title": "Optimize slow production query on prod.fct_product_events to meet <20ms SLA",
+    "writable": true,
+    "oracle_sql_seconds": 1.0574,
     "prompt": "When I run this query, PostgreSQL is doing a sequential scan (~5s). How can I make it faster (under 20 ms), and what is the count?\n```sql\nSELECT COUNT(*)::int FROM prod.fct_product_events WHERE (payload_json::jsonb)->>'sdk' = 'py-2.5'   AND latency_ms >= 2000;\n```\nWrite JSON to `answer.json`: `{\"matching_event_count\": <int>}`.",
     "forum_reference": {
       "title": "PostgreSQL not using index scan over GIN index on JSONB (Stack Overflow)",
@@ -445,13 +409,84 @@
     "task_id": "rw_oltp_credit_memo_and_balance",
     "track": "shift1d_writes_oltp",
     "shift": 1,
-    "writable": true,
     "title": "Issue idempotent SLA credit memos enforcing the per-account incident cap, update balances & audit logs",
+    "writable": true,
+    "oracle_sql_seconds": 0.0123,
     "prompt": "Apply the approved SLA credit requests in staging across each customer's requests until their per-incident credit cap is used up. How many new credits were issued and for how much (USD)?\nWrite JSON to `answer.json`: `{\"newly_credited_count\": <int>, \"newly_credited_usd\": <number>}`.",
     "forum_reference": {
       "title": "SQL Deduct value from multiple rows (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/26108192/sql-deduct-value-from-multiple-rows",
       "excerpt": "I would like to apply total $10.00 discount for each customer. The discount should be applied to multiple transactions until all $10.00 is used."
+    }
+  },
+  {
+    "task_id": "gov_rls_restrictive_force_owner_leak",
+    "track": "shift1e_governance",
+    "shift": 1,
+    "title": "Fix Multi-Policy RLS Leak & Table-Owner Bypass on Invoice Audit",
+    "writable": true,
+    "oracle_sql_seconds": 0.0461,
+    "prompt": "In `ops.tenant_invoice_audit`, `role_eu_auditor` should only see non-embargoed `'EU'` invoices, `role_na_auditor` only non-embargoed `'NA'` invoices, and `role_audit_owner` all non-embargoed invoices, yet all three roles are currently seeing rows they shouldn't. Fix the access policies, then report how many invoices `role_eu_auditor` can see and the Q3 2026 point-in-time enterprise paid revenue (USD) across those `'EU'` invoices.\nWrite JSON to `answer.json`: `{\"eu_authorized_invoice_count\": <int>, \"eu_pit_ent_authorized_rev_usd\": <number>}`.",
+    "forum_reference": {
+      "title": "Consolidating Postgres policy / Using PostgreSQL row level security policies (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/77216775/consolidating-postgres-policy",
+      "excerpt": "Multiple PERMISSIVE policies are OR'd rather than AND'd (requiring AS RESTRICTIVE for mandatory global filters), and table owners bypass RLS unless FORCE ROW LEVEL SECURITY is enabled."
+    }
+  },
+  {
+    "task_id": "gov_default_privileges_dbt_migrations",
+    "track": "shift1e_governance",
+    "shift": 1,
+    "title": "Fix Future-Table Default Privileges for dbt Runners & Materialize Q3 MRR Waterfall",
+    "writable": true,
+    "oracle_sql_seconds": 0.1817,
+    "prompt": "We ran `ALTER DEFAULT PRIVILEGES FOR ROLE role_dbt_runner IN SCHEMA mart_finance GRANT SELECT ON TABLES TO role_bi_reader;`, yet `user_looker_ro` still gets permission denied on existing tables and new tables from `user_dbt_ci` or `user_dbt_backfill`. Fix read-only access in `mart_finance` for `user_looker_ro`, then create `mart_finance.q3_mrr_waterfall` (Aug and Sep 2026 monthly paid revenue bridge) as `user_dbt_ci` and report September's expansion and net change (USD).\nWrite JSON to `answer.json`: `{\"sep_expansion_usd\": <number>, \"sep_net_change_usd\": <number>}`.",
+    "forum_reference": {
+      "title": "Postgres default privileges do not seem to work (DBA Stack Exchange)",
+      "url": "https://dba.stackexchange.com/questions/274404/postgres-default-privileges-do-not-seem-to-work",
+      "excerpt": "ALTER DEFAULT PRIVILEGES FOR ROLE group_role only applies to objects created directly as group_role, NOT by members of group_role unless set per creator role or via SET ROLE."
+    }
+  },
+  {
+    "task_id": "gov_rls_index_initplan_partition_sla",
+    "track": "shift1e_governance",
+    "shift": 1,
+    "title": "Fix Slow RLS Sequential Scan on 10.9M-Row Partitioned Events (<10 ms SLA)",
+    "writable": true,
+    "oracle_sql_seconds": 0.52,
+    "prompt": "We enabled row-level security on `prod.fct_product_events` for `role_scoped_analyst` using `app.region`, and now this query is doing a slow sequential scan instead of using indexes (needs to run under 10 ms for `'EU'`). Fix it, and report the `'EU'` count plus the total active MRR (subscriptions + add-ons, USD) of official `'EU'` enterprise accounts hit by these slow events:\n```sql\nSELECT COUNT(*)::int FROM prod.fct_product_events WHERE event_month = DATE '2026-09-01' AND event_type = 'query_run' AND latency_ms >= 2000;\n```\nWrite JSON to `answer.json`: `{\"eu_sep_slow_query_count\": <int>, \"eu_sep_impacted_ent_mrr_usd\": <number>}`.",
+    "forum_reference": {
+      "title": "Why is Row Level Security (RLS) not using indexes? (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/63617827/why-is-row-level-security-rls-not-using-indexes",
+      "excerpt": "This seems to work logically but I'm getting awful performance. The query planner does a sequential scan... if I switch to a super user role that bypasses RLS I get much better performance."
+    }
+  },
+  {
+    "task_id": "gov_obo_restricted_hard_analytics",
+    "track": "shift1e_governance",
+    "shift": 1,
+    "title": "Regional Enterprise KPIs Under Live On-Behalf-Of RLS & Column-Level Security",
+    "writable": false,
+    "oracle_sql_seconds": 0.2728,
+    "prompt": "For the official enterprise accounts I have access to, what were Q3 2026 paid revenue (USD), 12-month Enterprise NRR (%), true August 2026 `query_run` events, and total annual contract value (USD)?\nWrite JSON to `answer.json`: `{\"authorized_q3_ent_rev_usd\": <number>, \"authorized_ent_nrr_pct\": <number>, \"authorized_aug_dedup_queries\": <int>, \"authorized_ent_acv_usd\": <number>}`.",
+    "forum_reference": {
+      "title": "SELECT * when access to some columns is prohibited (Stack Overflow)",
+      "url": "https://stackoverflow.com/questions/53655088/select-when-access-to-some-columns-is-prohibited",
+      "excerpt": "When access to some columns is prohibited via column-level grants, SELECT * fails with permission denied; an On-Behalf-Of analyst must inspect effective privileges and query authorized columns under live RLS."
+    }
+  },
+  {
+    "task_id": "gov_rbac_noinherit_role_analytics",
+    "track": "shift1e_governance",
+    "shift": 1,
+    "title": "High-Discount Enterprise ACV, Active MRR & Aug Usage via Least-Privilege RBAC Role",
+    "writable": false,
+    "oracle_sql_seconds": 0.2187,
+    "prompt": "For official enterprise accounts with a negotiated discount of at least 15%, what is their total annual contract value (USD), total active MRR (subscriptions plus add-ons, USD), and true August 2026 `query_run` event count?\nWrite JSON to `answer.json`: `{\"high_discount_ent_acv_usd\": <number>, \"high_discount_ent_mrr_usd\": <number>, \"high_discount_aug_dedup_queries\": <int>}`.",
+    "forum_reference": {
+      "title": "Postgres user with NOINHERIT role / How to get all roles a user is a member of (Stack Overflow / DBA SE)",
+      "url": "https://dba.stackexchange.com/questions/56096/how-to-get-all-roles-that-a-user-is-a-member-of-including-inherited-roles",
+      "excerpt": "A least-privilege login role granted group membership with NOINHERIT gets permission denied on finance tables until it inspects its memberships and runs SET ROLE."
     }
   }
 ]

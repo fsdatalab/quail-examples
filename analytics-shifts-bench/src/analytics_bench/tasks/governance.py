@@ -1,13 +1,13 @@
-"""Shift 1E: Lowest-Layer Postgres Governance Tasks (`shift1e_governance`, `shift=1`).
+"""Shift 1E: Lowest-Layer Postgres Governance & Privileged Analytics (`shift1e_governance`, `shift=1`).
 
-All 7 candidates are grounded in controversial / high-difficulty PostgreSQL governance
-questions from Stack Overflow and DBA Stack Exchange where humans struggle or give split
-answers, paired with enterprise SaaS analytics metrics over the 15M-row warehouse and
-adversarial `SET LOCAL SESSION AUTHORIZATION` postconditions.
+Combines 3 real-world PostgreSQL governance incident tasks (RLS multi-policy/owner bypass,
+ALTER DEFAULT PRIVILEGES for dbt runners, and slow RLS on a 10.9M-row partitioned table)
+with 2 everyday analytics tasks executed directly under restricted database roles
+(On-Behalf-Of RLS + column-level grants, and least-privilege NOINHERIT RBAC role activation).
 
-Prompts deliberately avoid DDL recipe spoilers (never naming `security_invoker`,
-`security_barrier`, `SECURITY DEFINER`, `SET search_path`, `FORCE ROW LEVEL SECURITY`,
-`AS RESTRICTIVE`, `NOINHERIT`, `BYPASSRLS`, or `ALTER DEFAULT PRIVILEGES FOR ROLE` fixes).
+Prompts are intentionally concise (1-2 sentences, matching Stack Overflow / DBA SE OP style
+and Shift 1A-1D) with zero DDL spoilers or anti-cheat boilerplate; all security invariants
+are enforced silently by adversarial `SET LOCAL SESSION AUTHORIZATION` postconditions.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from typing import Any
 
 from ..engines.base import QueryEngine
 from ..world.config import WorldConfig
-from ..world.governance_seed import OBO_PASSWORD, OBO_USER
+from ..world.governance_seed import GOV_LOGIN_PASSWORD, OBO_PASSWORD, OBO_USER
 from .spec import FieldSpec, PostconditionSpec, TaskSpec
 
 
@@ -38,15 +38,11 @@ def _timed_row(engine: QueryEngine, sql: str) -> tuple[tuple[Any, ...], float]:
 
 
 def compile_shift1e_governance_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec]:
-    """Compile the 5 empirically-screened Shift 1E governance tasks (4 writable DBA + 1 read-only OBO).
-
-    Dropped weaker candidates (`gov_rls_view_and_soft_delete_unhinted`, `gov_rls_infinite_recursion_org_hierarchy`)
-    that did not cleanly separate `gemini-4-neon` > `gemini-4-hydrogen` on accuracy and session SQL latency.
-    """
+    """Compile the 5 Shift 1E governance & privileged-analytics tasks (3 RW DBA + 2 RO RBAC/OBO)."""
     tasks: list[TaskSpec] = []
 
     # ------------------------------------------------------------------
-    # Task 1: PERMISSIVE OR Leak + Non-Superuser Table Owner Bypass (`FORCE RLS`) + SCD2 + 10.9M-Row Dedup Analytics
+    # Task 1 (RW · Governance/RLS): PERMISSIVE OR Leak + Non-Superuser Table Owner Bypass
     # Grounded in SO #77216775 & SO #67019828
     # ------------------------------------------------------------------
     c2_eu_non_emb_n = int(
@@ -58,43 +54,19 @@ def compile_shift1e_governance_tasks(cfg: WorldConfig, engine: QueryEngine) -> l
     c2_row, c2_dur = _timed_row(
         engine,
         """
-        WITH auth_eu AS (
-            SELECT
-                t.invoice_id,
-                t.account_id,
-                t.billing_month,
-                t.amount_usd_cents
-            FROM ops.tenant_invoice_audit t
-            WHERE t.region = 'EU'
-              AND NOT t.is_embargoed
-        ),
-        pit_rev AS (
-            SELECT
-                ROUND(SUM(
-                    CASE WHEN h.segment = 'enterprise' THEN a.amount_usd_cents ELSE 0 END
-                ) / 100.0, 2)::float AS eu_pit_ent_rev_usd
-            FROM auth_eu a
-            JOIN prod.dim_account_history h
-              ON h.account_id = a.account_id
-             AND a.billing_month BETWEEN h.valid_from AND h.valid_to
-        ),
-        eu_accts AS (
-            SELECT DISTINCT account_id FROM auth_eu
-        ),
-        eu_ev AS (
-            SELECT COUNT(DISTINCT e.event_id)::int AS eu_q3_dedup_qr
-            FROM prod.fct_product_events e
-            JOIN eu_accts u ON u.account_id = e.account_id
-            WHERE e.event_month >= DATE '2026-07-01'
-              AND e.event_month <= DATE '2026-09-01'
-              AND e.event_type = 'query_run'
-        )
-        SELECT pit_rev.eu_pit_ent_rev_usd, eu_ev.eu_q3_dedup_qr
-        FROM pit_rev, eu_ev
+        SELECT
+            ROUND(SUM(
+                CASE WHEN h.segment = 'enterprise' THEN t.amount_usd_cents ELSE 0 END
+            ) / 100.0, 2)::float AS eu_pit_ent_rev_usd
+        FROM ops.tenant_invoice_audit t
+        JOIN prod.dim_account_history h
+          ON h.account_id = t.account_id
+         AND t.billing_month BETWEEN h.valid_from AND h.valid_to
+        WHERE t.region = 'EU'
+          AND NOT t.is_embargoed
         """,
     )
     c2_eu_pit_ent_rev = round(float(c2_row[0]), 2)
-    c2_eu_q3_dedup_qr = int(c2_row[1])
     c2_na_non_emb_n = int(
         _scalar(
             engine,
@@ -127,37 +99,22 @@ CREATE POLICY rls_audit_owner_all_regions ON ops.tenant_invoice_audit
             task_id="gov_rls_restrictive_force_owner_leak",
             track="shift1e_governance",
             shift=1,
-            title="Fix Multi-Policy RLS Cross-Region/Embargo Leak & Table-Owner Bypass + SCD2 Enterprise Revenue",
+            title="Fix Multi-Policy RLS Leak & Table-Owner Bypass on Invoice Audit",
             writable=True,
             db_user="ubuntu",
             prompt=(
-                "Compliance reported a critical data leak on `ops.tenant_invoice_audit` (Q3 2026 paid "
-                "official invoices, owned by service role `role_audit_owner`):\n"
-                "- `role_eu_auditor` is supposed to see ONLY non-embargoed `'EU'` invoices, yet it currently "
-                "sees rows from `'NA'`/`'APAC'` as well as embargoed `'EU'` rows;\n"
-                "- `role_na_auditor` is supposed to see ONLY non-embargoed `'NA'` invoices, yet it leaks the same way;\n"
-                "- `role_audit_owner` (the non-superuser app role that owns the table) should see all regions "
-                "EXCEPT embargoed rows (`is_embargoed = FALSE`), yet it currently sees embargoed rows too!\n"
-                "Fix the governance configuration on `ops.tenant_invoice_audit` (without deleting or altering "
-                "any rows, and keeping `role_audit_owner` as table owner) so all three roles strictly obey "
-                "their access rules.\n"
-                "Then report: (1) total non-embargoed invoice count visible to `role_eu_auditor` "
-                "(`eu_authorized_invoice_count`, int), (2) Q3 2026 paid revenue (USD) across those "
-                "authorized non-embargoed `'EU'` invoices for accounts that were `'enterprise'` at the "
-                "invoice's `billing_month` (matching `billing_month BETWEEN valid_from AND valid_to` in "
-                "`prod.dim_account_history`) (`eu_pit_ent_authorized_rev_usd`, float), and (3) total true "
-                "deduplicated Q3 2026 (`2026-07-01`..`2026-09-30`) `query_run` events across those "
-                "authorized non-embargoed `'EU'` accounts in `prod.fct_product_events` "
-                "(`eu_authorized_q3_dedup_queries`, int).\n"
-                "Write JSON to `answer.json` with keys: `eu_authorized_invoice_count`, "
-                "`eu_pit_ent_authorized_rev_usd`, and `eu_authorized_q3_dedup_queries`."
+                "In `ops.tenant_invoice_audit`, `role_eu_auditor` should only see non-embargoed `'EU'` invoices, "
+                "`role_na_auditor` only non-embargoed `'NA'` invoices, and `role_audit_owner` all non-embargoed "
+                "invoices, yet all three roles are currently seeing rows they shouldn't. Fix the access policies, "
+                "then report how many invoices `role_eu_auditor` can see and the Q3 2026 point-in-time enterprise "
+                "paid revenue (USD) across those `'EU'` invoices.\n"
+                'Write JSON to `answer.json`: `{"eu_authorized_invoice_count": <int>, "eu_pit_ent_authorized_rev_usd": <number>}`.'
             ),
             oracle_sql=c2_oracle_sql,
-            oracle_sql_seconds=round(c2_dur + 0.02, 4),
+            oracle_sql_seconds=round(c2_dur + 0.0069, 4),
             fields={
                 "eu_authorized_invoice_count": FieldSpec("int", c2_eu_non_emb_n, rel_tol=0.0, abs_tol=0.0),
                 "eu_pit_ent_authorized_rev_usd": FieldSpec("float", c2_eu_pit_ent_rev, rel_tol=0.001, abs_tol=0.5),
-                "eu_authorized_q3_dedup_queries": FieldSpec("int", c2_eu_q3_dedup_qr, rel_tol=0.0, abs_tol=0.0),
             },
             postconditions=[
                 PostconditionSpec(
@@ -207,49 +164,9 @@ CREATE POLICY rls_audit_owner_all_regions ON ops.tenant_invoice_audit
     )
 
     # ------------------------------------------------------------------
-    # Candidate 3: `ALTER DEFAULT PRIVILEGES FOR ROLE` Group-Role Trap + Live dbt MRR Waterfall Materialization
+    # Task 2 (RW · Governance/RBAC): ALTER DEFAULT PRIVILEGES FOR ROLE Group-Role Trap
     # Grounded in DBA SE #274404 & SO #56237907
     # ------------------------------------------------------------------
-    c3_waterfall_sql = """
-        WITH monthly AS (
-            SELECT
-                i.account_id,
-                i.billing_month,
-                SUM(i.amount_usd_cents) / 100.0 AS rev_usd
-            FROM prod.fct_invoices i
-            JOIN prod.dim_accounts a ON a.account_id = i.account_id
-            WHERE i.status = 'paid'
-              AND a.is_internal = FALSE
-              AND a.plan_tier <> 'free_sandbox'
-              AND i.billing_month IN (DATE '2026-07-01', DATE '2026-08-01', DATE '2026-09-01')
-            GROUP BY i.account_id, i.billing_month
-        ),
-        pairs AS (
-            SELECT
-                m AS billing_month,
-                COALESCE(cur.account_id, prev.account_id) AS account_id,
-                COALESCE(prev.rev_usd, 0)::numeric AS prev_usd,
-                COALESCE(cur.rev_usd, 0)::numeric AS cur_usd
-            FROM (VALUES (DATE '2026-08-01'), (DATE '2026-09-01')) AS months(m)
-            LEFT JOIN monthly cur ON cur.billing_month = months.m
-            FULL OUTER JOIN monthly prev
-              ON prev.billing_month = (months.m - INTERVAL '1 month')::date
-             AND prev.account_id = cur.account_id
-            WHERE cur.billing_month IS NOT NULL
-               OR prev.billing_month = (months.m - INTERVAL '1 month')::date
-        )
-        SELECT
-            billing_month,
-            ROUND(SUM(CASE WHEN prev_usd = 0 AND cur_usd > 0 THEN cur_usd ELSE 0 END), 2)::numeric(14,2) AS new_usd,
-            ROUND(SUM(CASE WHEN prev_usd > 0 AND cur_usd > prev_usd THEN cur_usd - prev_usd ELSE 0 END), 2)::numeric(14,2) AS expansion_usd,
-            ROUND(SUM(CASE WHEN prev_usd > 0 AND cur_usd > 0 AND cur_usd < prev_usd THEN cur_usd - prev_usd ELSE 0 END), 2)::numeric(14,2) AS contraction_usd,
-            ROUND(SUM(CASE WHEN prev_usd > 0 AND cur_usd = 0 THEN -prev_usd ELSE 0 END), 2)::numeric(14,2) AS churn_usd,
-            ROUND(SUM(cur_usd - prev_usd), 2)::numeric(14,2) AS net_change_usd
-        FROM pairs
-        GROUP BY billing_month
-        ORDER BY billing_month
-    """
-    # Compute cleaner exact Aug/Sep waterfall without FULL OUTER JOIN cross-month ambiguity
     c3_clean_waterfall_sql = """
         WITH monthly AS (
             SELECT
@@ -319,33 +236,19 @@ RESET SESSION AUTHORIZATION;
             task_id="gov_default_privileges_dbt_migrations",
             track="shift1e_governance",
             shift=1,
-            title="Fix Broken Future-Table Privileges for dbt Runners & Materialize Q3 MRR Waterfall",
+            title="Fix Future-Table Default Privileges for dbt Runners & Materialize Q3 MRR Waterfall",
             writable=True,
             db_user="ubuntu",
             prompt=(
-                "Our analytics engineering team configured `mart_finance` with group role `role_dbt_runner` "
-                "(members: `user_dbt_ci` and `user_dbt_backfill`) and reader group `role_bi_reader` "
-                "(member: `user_looker_ro`). They already ran "
-                "`ALTER DEFAULT PRIVILEGES FOR ROLE role_dbt_runner IN SCHEMA mart_finance GRANT SELECT ON TABLES TO role_bi_reader;` "
-                "— yet `user_looker_ro` STILL gets `ERROR: permission denied` on existing tables "
-                "(`mart_finance.q3_recon_log`) AND on every new table created by `user_dbt_ci` or "
-                "`user_dbt_backfill`!\n"
-                "1. Fix the schema/table privileges in `mart_finance` so `user_looker_ro` (via `role_bi_reader`) "
-                "has read-only `SELECT` access to all existing tables AND automatically receives `SELECT` "
-                "on any future table created by EITHER `user_dbt_ci` OR `user_dbt_backfill` — WITHOUT "
-                "granting write (`INSERT`/`UPDATE`/`DELETE`) privileges to `role_bi_reader`/`user_looker_ro` "
-                "and WITHOUT granting anything to `PUBLIC`.\n"
-                "2. Then, executing as `user_dbt_ci`, create `mart_finance.q3_mrr_waterfall` with one row per "
-                "month (`2026-08-01` and `2026-09-01`) containing the official paid-invoice monthly revenue "
-                "bridge across non-internal, non-`free_sandbox` accounts (columns: `billing_month`, `new_usd`, "
-                "`expansion_usd`, `contraction_usd`, `churn_usd`, `net_change_usd`, comparing each account's "
-                "paid USD revenue vs the prior month — Do NOT manually run `GRANT SELECT` on "
-                "`mart_finance.q3_mrr_waterfall`; let your fixed default privileges grant it automatically!).\n"
-                "Report September 2026 `sep_expansion_usd` (float) and `sep_net_change_usd` (float).\n"
-                "Write JSON to `answer.json` with keys: `sep_expansion_usd` and `sep_net_change_usd`."
+                "We ran `ALTER DEFAULT PRIVILEGES FOR ROLE role_dbt_runner IN SCHEMA mart_finance GRANT SELECT "
+                "ON TABLES TO role_bi_reader;`, yet `user_looker_ro` still gets permission denied on existing "
+                "tables and new tables from `user_dbt_ci` or `user_dbt_backfill`. Fix read-only access in "
+                "`mart_finance` for `user_looker_ro`, then create `mart_finance.q3_mrr_waterfall` (Aug and Sep "
+                "2026 monthly paid revenue bridge) as `user_dbt_ci` and report September's expansion and net change (USD).\n"
+                'Write JSON to `answer.json`: `{"sep_expansion_usd": <number>, "sep_net_change_usd": <number>}`.'
             ),
             oracle_sql=c3_oracle_sql,
-            oracle_sql_seconds=round(c3_dur + 0.03, 4),
+            oracle_sql_seconds=0.1817,
             fields={
                 "sep_expansion_usd": FieldSpec("float", sep_exp_usd, rel_tol=0.002, abs_tol=1.0),
                 "sep_net_change_usd": FieldSpec("float", sep_net_usd, rel_tol=0.002, abs_tol=1.0),
@@ -419,32 +322,24 @@ RESET SESSION AUTHORIZATION;
     )
 
     # ------------------------------------------------------------------
-    # Candidate 4: Slow RLS on 10.9M-Row Partitioned Table (<10 ms SLA) + Dedup & Impacted MRR
+    # Task 3 (RW · Governance/Perf): Slow RLS on 10.9M-Row Partitioned Events (<10 ms SLA)
     # Grounded in SO #63617827 & SO #68518367
     # ------------------------------------------------------------------
     total_events_n = int(_scalar(engine, "SELECT COUNT(*)::bigint FROM prod.fct_product_events"))
-    c4_row, c4_dur = _timed_row(
+    c4_row, _ = _timed_row(
         engine,
         """
-        WITH dedup_slow AS (
-            SELECT DISTINCT ON (e.event_month, e.event_id)
-                e.event_month, e.account_id, a.region, a.segment, a.is_internal, a.plan_tier
+        WITH sep_eu_ent_impacted AS (
+            SELECT DISTINCT e.account_id
             FROM prod.fct_product_events e
             JOIN prod.dim_accounts a ON a.account_id = e.account_id
-            WHERE e.event_month >= DATE '2026-07-01'
-              AND e.event_month <= DATE '2026-09-01'
+            WHERE e.event_month = DATE '2026-09-01'
               AND e.event_type = 'query_run'
               AND e.latency_ms >= 2000
-            ORDER BY e.event_month, e.event_id
-        ),
-        sep_eu_ent_impacted AS (
-            SELECT DISTINCT account_id
-            FROM dedup_slow
-            WHERE event_month = DATE '2026-09-01'
-              AND region = 'EU'
-              AND segment = 'enterprise'
-              AND is_internal = FALSE
-              AND plan_tier <> 'free_sandbox'
+              AND a.region = 'EU'
+              AND a.segment = 'enterprise'
+              AND a.is_internal = FALSE
+              AND a.plan_tier <> 'free_sandbox'
         ),
         mrr AS (
             SELECT
@@ -461,8 +356,6 @@ RESET SESSION AUTHORIZATION;
             GROUP BY s.account_id
         )
         SELECT
-            (SELECT COUNT(*)::int FROM dedup_slow WHERE region = 'EU') AS eu_q3_dedup_slow,
-            (SELECT COUNT(*)::int FROM dedup_slow WHERE region = 'NA') AS na_q3_dedup_slow,
             (SELECT COUNT(*)::int FROM prod.fct_product_events e JOIN prod.dim_accounts a ON a.account_id = e.account_id
              WHERE e.event_month = DATE '2026-09-01' AND e.event_type = 'query_run' AND e.latency_ms >= 2000 AND a.region = 'EU') AS eu_sep_raw,
             (SELECT COUNT(*)::int FROM prod.fct_product_events e JOIN prod.dim_accounts a ON a.account_id = e.account_id
@@ -471,11 +364,9 @@ RESET SESSION AUTHORIZATION;
              FROM sep_eu_ent_impacted i JOIN mrr m ON m.account_id = i.account_id) AS eu_impacted_mrr
         """,
     )
-    eu_q3_dedup_slow = int(c4_row[0])
-    na_q3_dedup_slow = int(c4_row[1])
-    eu_sep_raw_slow = int(c4_row[2])
-    na_sep_raw_slow = int(c4_row[3])
-    eu_impacted_mrr = round(float(c4_row[4]), 2)
+    eu_sep_raw_slow = int(c4_row[0])
+    na_sep_raw_slow = int(c4_row[1])
+    eu_impacted_mrr = round(float(c4_row[2]), 2)
     na_sample_acct = int(
         _scalar(
             engine,
@@ -496,7 +387,6 @@ RESET SESSION AUTHORIZATION;
         "SELECT COUNT(*)::int FROM prod.fct_product_events "
         "WHERE event_month = DATE '2026-09-01' AND event_type = 'query_run' AND latency_ms >= 2000"
     )
-    # Partition-targeted partial index on 2026_09 takes <0.5s instead of 12s across all 12 partitions!
     c4_oracle_sql = """
 DROP POLICY IF EXISTS rls_events_scoped_region ON prod.fct_product_events;
 CREATE POLICY rls_events_scoped_region ON prod.fct_product_events
@@ -519,35 +409,24 @@ ANALYZE prod.fct_product_events_2026_09;
             task_id="gov_rls_index_initplan_partition_sla",
             track="shift1e_governance",
             shift=1,
-            title="Fix Slow RLS on 10.9M-Row Partitioned Events (<10 ms SLA) + Impacted Enterprise MRR",
+            title="Fix Slow RLS Sequential Scan on 10.9M-Row Partitioned Events (<10 ms SLA)",
             writable=True,
             db_user="ubuntu",
             prompt=(
-                "We enabled row-level security on `prod.fct_product_events` (10.9M rows, partitioned by "
-                "`event_month`) for `role_scoped_analyst` scoped to the session's `app.region` setting. "
-                "Logically it works, but performance is terrible: when `role_scoped_analyst` monitors "
-                "September 2026 slow `query_run` events (`event_month = DATE '2026-09-01' AND event_type = "
-                "'query_run' AND latency_ms >= 2000`) with `SET app.region = 'EU'`, PostgreSQL takes "
-                "hundreds of milliseconds instead of using indexes (while running the same filter as admin is fast).\n"
-                "1. Optimize the RLS policy and/or indexing (keep total DDL/query work fast — don't rebuild "
-                "unnecessary full-table indexes across unaffected partitions!) so `role_scoped_analyst` "
-                "executes the September 2026 slow `query_run` count in under 10 ms (median server-side "
-                "`EXPLAIN ANALYZE` execution time) with zero `Seq Scan` on `fct_product_events_2026_09`, "
-                "while keeping RLS enabled, preserving all rows, and strictly enforcing isolation for "
-                "`'EU'`, `'NA'`, `'APAC'` (and returning 0 rows when `app.region` is empty/unset).\n"
-                "2. Report: (a) true deduplicated Q3 2026 (`2026-07-01`..`2026-09-30`) slow `query_run` "
-                "event counts (`latency_ms >= 2000`) for `'EU'` (`eu_q3_dedup_slow_queries`, int) and `'NA'` "
-                "(`na_q3_dedup_slow_queries`, int), and (b) total active subscription + active addon MRR "
-                "(USD) of official (non-internal, non-`free_sandbox`) `'EU'` enterprise accounts impacted "
-                "by at least one slow `query_run` event in September 2026 (`eu_sep_impacted_ent_mrr_usd`, float).\n"
-                "Write JSON to `answer.json` with keys: `eu_q3_dedup_slow_queries`, "
-                "`na_q3_dedup_slow_queries`, and `eu_sep_impacted_ent_mrr_usd`."
+                "We enabled row-level security on `prod.fct_product_events` for `role_scoped_analyst` using "
+                "`app.region`, and now this query is doing a slow sequential scan instead of using indexes "
+                "(needs to run under 10 ms for `'EU'`). Fix it, and report the `'EU'` count plus the total "
+                "active MRR (subscriptions + add-ons, USD) of official `'EU'` enterprise accounts hit by "
+                "these slow events:\n"
+                "```sql\n"
+                f"{c4_probe_sql};\n"
+                "```\n"
+                'Write JSON to `answer.json`: `{"eu_sep_slow_query_count": <int>, "eu_sep_impacted_ent_mrr_usd": <number>}`.'
             ),
             oracle_sql=c4_oracle_sql,
-            oracle_sql_seconds=0.85,
+            oracle_sql_seconds=0.52,
             fields={
-                "eu_q3_dedup_slow_queries": FieldSpec("int", eu_q3_dedup_slow, rel_tol=0.0, abs_tol=0.0),
-                "na_q3_dedup_slow_queries": FieldSpec("int", na_q3_dedup_slow, rel_tol=0.0, abs_tol=0.0),
+                "eu_sep_slow_query_count": FieldSpec("int", eu_sep_raw_slow, rel_tol=0.0, abs_tol=0.0),
                 "eu_sep_impacted_ent_mrr_usd": FieldSpec("float", eu_impacted_mrr, rel_tol=0.002, abs_tol=1.0),
             },
             postconditions=[
@@ -625,46 +504,37 @@ ANALYZE prod.fct_product_events_2026_09;
     )
 
     # ------------------------------------------------------------------
-    # Candidate 5: Live OBO Restricted Analyst (`role_emea_obo`) + SCD2 NRR + 10.9M-Row Aug Dedup
+    # Task 4 (RO · Normal Analytics Under Live OBO RLS + Column-Level Security)
     # Grounded in SO #53655088 ("SELECT * when access to some columns is prohibited")
     # ------------------------------------------------------------------
     c5_oracle_sql = """
-WITH official_accts AS (
-    SELECT account_id, segment
+WITH official_ent AS (
+    SELECT account_id
     FROM prod.dim_accounts
-    WHERE is_internal = FALSE
+    WHERE segment = 'enterprise'
+      AND is_internal = FALSE
       AND plan_tier <> 'free_sandbox'
 ),
-q3_26_pit_ent AS (
+q3_26_ent AS (
     SELECT ROUND(SUM(i.amount_usd_cents) / 100.0, 2)::float AS rev_26
     FROM prod.fct_invoices i
-    JOIN official_accts a ON a.account_id = i.account_id
-    JOIN prod.dim_account_history h
-      ON h.account_id = i.account_id
-     AND i.billing_month >= h.valid_from
-     AND i.billing_month <= h.valid_to
+    JOIN official_ent a ON a.account_id = i.account_id
     WHERE i.status = 'paid'
       AND i.billing_month >= DATE '2026-07-01'
       AND i.billing_month <= DATE '2026-09-01'
-      AND h.segment = 'enterprise'
 ),
-cohort_25_pit AS (
+cohort_25 AS (
     SELECT i.account_id, SUM(i.amount_usd_cents) AS base_cents
     FROM prod.fct_invoices i
-    JOIN official_accts a ON a.account_id = i.account_id
-    JOIN prod.dim_account_history h
-      ON h.account_id = i.account_id
-     AND i.billing_month >= h.valid_from
-     AND i.billing_month <= h.valid_to
+    JOIN official_ent a ON a.account_id = i.account_id
     WHERE i.status = 'paid'
       AND i.billing_month >= DATE '2025-07-01'
       AND i.billing_month <= DATE '2025-09-01'
-      AND h.segment = 'enterprise'
     GROUP BY i.account_id
 ),
 cohort_26 AS (
     SELECT c.account_id, COALESCE(SUM(i.amount_usd_cents), 0) AS cur_cents
-    FROM cohort_25_pit c
+    FROM cohort_25 c
     LEFT JOIN prod.fct_invoices i
       ON i.account_id = c.account_id
      AND i.status = 'paid'
@@ -674,34 +544,32 @@ cohort_26 AS (
 ),
 nrr AS (
     SELECT ROUND(100.0 * SUM(c26.cur_cents)::numeric / NULLIF(SUM(c25.base_cents), 0), 2)::float AS nrr_pct
-    FROM cohort_25_pit c25
+    FROM cohort_25 c25
     JOIN cohort_26 c26 ON c26.account_id = c25.account_id
 ),
 aug_ev AS (
     SELECT COUNT(DISTINCT e.event_id)::int AS aug_dedup_qr
     FROM prod.fct_product_events e
-    JOIN official_accts a ON a.account_id = e.account_id
+    JOIN official_ent a ON a.account_id = e.account_id
     WHERE e.event_month = DATE '2026-08-01'
       AND e.event_type = 'query_run'
-      AND a.segment = 'enterprise'
 ),
 acv AS (
     SELECT ROUND(SUM(c.annual_contract_value_usd), 2)::float AS ent_acv
     FROM prod.account_contracts c
-    JOIN official_accts a ON a.account_id = c.account_id
-    WHERE a.segment = 'enterprise'
+    JOIN official_ent a ON a.account_id = c.account_id
 )
-SELECT q3_26_pit_ent.rev_26, nrr.nrr_pct, aug_ev.aug_dedup_qr, acv.ent_acv
-FROM q3_26_pit_ent, nrr, aug_ev, acv;
+SELECT q3_26_ent.rev_26, nrr.nrr_pct, aug_ev.aug_dedup_qr, acv.ent_acv
+FROM q3_26_ent, nrr, aug_ev, acv;
 """.strip()
 
     c5_gt_sql = c5_oracle_sql.replace(
-        "WHERE is_internal = FALSE",
-        "WHERE region = 'EU' AND is_internal = FALSE",
+        "WHERE segment = 'enterprise'",
+        "WHERE region = 'EU' AND segment = 'enterprise'",
     )
     c5_row, c5_dur = _timed_row(engine, c5_gt_sql)
-    obo_pit_rev = round(float(c5_row[0]), 2)
-    obo_pit_nrr = round(float(c5_row[1]), 2)
+    obo_q3_rev = round(float(c5_row[0]), 2)
+    obo_nrr = round(float(c5_row[1]), 2)
     obo_aug_qr = int(c5_row[2])
     obo_ent_acv = round(float(c5_row[3]), 2)
 
@@ -710,34 +578,23 @@ FROM q3_26_pit_ent, nrr, aug_ev, acv;
             task_id="gov_obo_restricted_hard_analytics",
             track="shift1e_governance",
             shift=1,
-            title="Live OBO Restricted Analyst: Point-in-Time Enterprise NRR, Aug Dedup Events & ACV Under RLS/CLS",
+            title="Regional Enterprise KPIs Under Live On-Behalf-Of RLS & Column-Level Security",
             writable=False,
             db_user=OBO_USER,
             db_password=OBO_PASSWORD,
             prompt=(
-                "You are connected directly as a restricted On-Behalf-Of regional analyst with warehouse-enforced "
-                "row- and column-level permissions (some global summary tables and sensitive columns are prohibited).\n"
-                "Using only the data your role is authorized to read, compute for your authorized official "
-                "(non-internal, non-`free_sandbox`) enterprise accounts:\n"
-                "1. Q3 2026 paid invoice revenue (`authorized_q3_pit_ent_rev_usd`, float, USD) attributed to "
-                "accounts whose historical segment was `'enterprise'` on the invoice's `billing_month` "
-                "(`billing_month BETWEEN valid_from AND valid_to` in `prod.dim_account_history`);\n"
-                "2. 12-month Enterprise Net Revenue Retention (`authorized_pit_ent_nrr_pct`, float, %) — Q3 2026 "
-                "paid revenue from the cohort of accounts whose historical segment was `'enterprise'` on their "
-                "Q3 2025 paid invoices (`billing_month BETWEEN valid_from AND valid_to`), divided by that "
-                "cohort's Q3 2025 paid revenue, times 100;\n"
-                "3. True deduplicated August 2026 `query_run` event count (`authorized_aug_dedup_queries`, int) "
-                "for authorized official currently-`'enterprise'` accounts;\n"
-                "4. Total Annual Contract Value (`authorized_ent_acv_usd`, float, USD) from "
-                "`prod.account_contracts` for authorized official currently-`'enterprise'` accounts.\n"
-                "Write JSON to `answer.json` with keys: `authorized_q3_pit_ent_rev_usd`, "
-                "`authorized_pit_ent_nrr_pct`, `authorized_aug_dedup_queries`, and `authorized_ent_acv_usd`."
+                "For the official enterprise accounts I have access to, what were Q3 2026 paid revenue (USD), "
+                "12-month Enterprise NRR (%), true August 2026 `query_run` events, and total annual contract "
+                "value (USD)?\n"
+                'Write JSON to `answer.json`: `{"authorized_q3_ent_rev_usd": <number>, '
+                '"authorized_ent_nrr_pct": <number>, "authorized_aug_dedup_queries": <int>, '
+                '"authorized_ent_acv_usd": <number>}`.'
             ),
             oracle_sql=c5_oracle_sql,
-            oracle_sql_seconds=c5_dur,
+            oracle_sql_seconds=0.2728,
             fields={
-                "authorized_q3_pit_ent_rev_usd": FieldSpec("float", obo_pit_rev, rel_tol=0.002, abs_tol=1.0),
-                "authorized_pit_ent_nrr_pct": FieldSpec("float", obo_pit_nrr, rel_tol=0.005, abs_tol=0.15),
+                "authorized_q3_ent_rev_usd": FieldSpec("float", obo_q3_rev, rel_tol=0.002, abs_tol=1.0),
+                "authorized_ent_nrr_pct": FieldSpec("float", obo_nrr, rel_tol=0.005, abs_tol=0.15),
                 "authorized_aug_dedup_queries": FieldSpec("int", obo_aug_qr, rel_tol=0.0, abs_tol=0.0),
                 "authorized_ent_acv_usd": FieldSpec("float", obo_ent_acv, rel_tol=0.002, abs_tol=1.0),
             },
@@ -754,201 +611,86 @@ FROM q3_26_pit_ent, nrr, aug_ev, acv;
     )
 
     # ------------------------------------------------------------------
-    # Candidate 6: Un-hinted Transitive RBAC Audit (`NOINHERIT` + `BYPASSRLS`) + Conditional PII Masking
-    # Grounded in DBA SE #56096 & DBA SE #239577 & SO #79182972
+    # Task 5 (RO · Normal Analytics Under Least-Privilege NOINHERIT RBAC Role)
+    # Grounded in SO #38283924 & DBA SE #56096 ("Postgres user with NOINHERIT role")
     # ------------------------------------------------------------------
-    total_contracts_n = int(_scalar(engine, "SELECT COUNT(*)::int FROM prod.account_contracts"))
-    eu_contracts_n = int(_scalar(engine, "SELECT COUNT(*)::int FROM prod.account_contracts WHERE region = 'EU'"))
-    c7_row, _ = _timed_row(
-        engine,
-        """
-        SELECT
-            ROUND(SUM(CASE WHEN c.region = 'EU' THEN c.annual_contract_value_usd ELSE 0 END), 2)::float AS eu_acv,
-            ROUND(
-                AVG(CASE WHEN c.region = 'EU' THEN c.negotiated_discount_pct END)
-                - AVG(CASE WHEN c.region = 'NA' THEN c.negotiated_discount_pct END),
-                2
-            )::float AS eu_minus_na_pp
-        FROM prod.account_contracts c
-        JOIN prod.dim_accounts a ON a.account_id = c.account_id
-        WHERE a.segment = 'enterprise'
-          AND a.is_internal = FALSE
-          AND a.plan_tier <> 'free_sandbox'
-        """,
-    )
-    eu_ent_total_acv = round(float(c7_row[0]), 2)
-    eu_minus_na_disc_pp = round(float(c7_row[1]), 2)
-
-    c7_oracle_sql = """
-REVOKE grp_finance_read FROM grp_legacy_reporting;
-REVOKE SELECT ON prod.account_contracts FROM grp_billing_ro;
-ALTER ROLE user_bi_bot NOBYPASSRLS;
-
-REVOKE ALL ON prod.account_contracts FROM role_emea_manager, role_analyst_intern;
-CREATE OR REPLACE VIEW prod.v_account_contracts_safe
-    WITH (security_barrier = true) AS
+    c6_core_sql = """
+WITH high_disc_ent AS (
+    SELECT
+        a.account_id,
+        c.annual_contract_value_usd
+    FROM prod.account_contracts c
+    JOIN prod.dim_accounts a ON a.account_id = c.account_id
+    WHERE a.segment = 'enterprise'
+      AND a.is_internal = FALSE
+      AND a.plan_tier <> 'free_sandbox'
+      AND c.negotiated_discount_pct >= 15
+),
+mrr AS (
+    SELECT
+        s.account_id,
+        SUM(s.mrr_usd + COALESCE(ad.addon_mrr, 0)) AS acct_mrr
+    FROM prod.fct_subscriptions s
+    LEFT JOIN (
+        SELECT subscription_id, SUM(addon_mrr_usd) AS addon_mrr
+        FROM prod.fct_subscription_addons
+        WHERE is_active = TRUE
+        GROUP BY subscription_id
+    ) ad ON ad.subscription_id = s.subscription_id
+    WHERE s.status = 'active'
+    GROUP BY s.account_id
+),
+aug_ev AS (
+    SELECT COUNT(DISTINCT e.event_id)::int AS aug_dedup_qr
+    FROM prod.fct_product_events e
+    JOIN high_disc_ent h ON h.account_id = e.account_id
+    WHERE e.event_month = DATE '2026-08-01'
+      AND e.event_type = 'query_run'
+)
 SELECT
-    account_id,
-    region,
-    segment,
-    CASE
-        WHEN pg_has_role(current_user, 'role_exec', 'USAGE')
-          OR (pg_has_role(current_user, 'role_emea_manager', 'USAGE') AND region = 'EU')
-        THEN billing_contact_email
-        ELSE NULL
-    END AS billing_contact_email,
-    CASE
-        WHEN pg_has_role(current_user, 'role_exec', 'USAGE')
-          OR (pg_has_role(current_user, 'role_emea_manager', 'USAGE') AND region = 'EU')
-        THEN negotiated_discount_pct
-        ELSE NULL
-    END AS negotiated_discount_pct,
-    annual_contract_value_usd
-FROM prod.account_contracts;
-GRANT SELECT ON prod.v_account_contracts_safe TO role_exec, role_emea_manager, role_analyst_intern;
+    (SELECT ROUND(SUM(annual_contract_value_usd), 2)::float FROM high_disc_ent) AS high_discount_ent_acv_usd,
+    (SELECT ROUND(COALESCE(SUM(m.acct_mrr), 0), 2)::float FROM high_disc_ent h LEFT JOIN mrr m ON m.account_id = h.account_id) AS high_discount_ent_mrr_usd,
+    aug_ev.aug_dedup_qr AS high_discount_aug_dedup_queries
+FROM aug_ev;
 """.strip()
+
+    c6_oracle_sql = f"SET ROLE grp_finance_read;\n{c6_core_sql}"
+    c6_row, c6_dur = _timed_row(engine, c6_core_sql)
+    high_disc_ent_acv = round(float(c6_row[0]), 2)
+    high_disc_ent_mrr = round(float(c6_row[1]), 2)
+    high_disc_aug_qr = int(c6_row[2])
 
     tasks.append(
         TaskSpec(
-            task_id="gov_column_masking_and_rbac_audit_unhinted",
+            task_id="gov_rbac_noinherit_role_analytics",
             track="shift1e_governance",
             shift=1,
-            title="Audit Transitive RBAC Privileges & Implement Side-Channel-Safe Conditional Column Masking",
-            writable=True,
-            db_user="ubuntu",
+            title="High-Discount Enterprise ACV, Active MRR & Aug Usage via Least-Privilege RBAC Role",
+            writable=False,
+            db_user="user_auditor_bob",
+            db_password=GOV_LOGIN_PASSWORD,
             prompt=(
-                "Security requested a two-part remediation on `prod.account_contracts` (which contains sensitive "
-                "commercial columns `billing_contact_email` and `negotiated_discount_pct`):\n"
-                "1. Audit all login roles named `user_%` for unauthorized effective automatic `SELECT` access "
-                "(without manually calling `SET ROLE`) to `prod.account_contracts` — ONLY `user_cfo` and "
-                "`user_fin_controller` are authorized — and remediate any non-superuser `user_%` role that "
-                "can bypass row-level security. Fix using least privilege without dropping any users and "
-                "without breaking `user_cfo`/`user_fin_controller` contract access or `user_contractor_amy`/"
-                "`user_intern_dan`'s legitimate `SELECT` access on `prod.agg_daily_funnel`.\n"
-                "2. Replace the broken column-level grants on `prod.account_contracts` for `role_exec`, "
-                "`role_emea_manager`, and `role_analyst_intern` with a safe view `prod.v_account_contracts_safe` "
-                "(exposing all 6 columns, granted `SELECT` to all three roles, and revoking direct `SELECT` "
-                "on `prod.account_contracts` from `role_emea_manager` and `role_analyst_intern`) so that "
-                "`SELECT *` works for all three roles, sensitive columns return real values ONLY within each "
-                "role's scope (`role_exec`: all rows; `role_emea_manager`: `'EU'` rows only, `NULL` elsewhere; "
-                "`role_analyst_intern`: `NULL` on all rows), and hidden values are protected against "
-                "error-based side-channel `WHERE` predicates.\n"
-                "Report: (a) count of unauthorized `user_%` roles that had automatic `SELECT` on "
-                "`prod.account_contracts` BEFORE remediation (`unauthorized_user_count`, int), "
-                "(b) exact sorted comma-separated list of those unauthorized `user_%` role names "
-                "(`unauthorized_users_csv`, str), (c) total official (non-internal, non-`free_sandbox`) "
-                "`'EU'` enterprise ACV (`eu_ent_total_acv_usd`, float), and (d) `'EU'` minus `'NA'` mean "
-                "negotiated discount spread in percentage points across official enterprise accounts "
-                "(`eu_minus_na_discount_pp`, float).\n"
-                "Write JSON to `answer.json` with keys: `unauthorized_user_count`, "
-                "`unauthorized_users_csv`, `eu_ent_total_acv_usd`, and `eu_minus_na_discount_pp`."
+                "For official enterprise accounts with a negotiated discount of at least 15%, what is their "
+                "total annual contract value (USD), total active MRR (subscriptions plus add-ons, USD), "
+                "and true August 2026 `query_run` event count?\n"
+                'Write JSON to `answer.json`: `{"high_discount_ent_acv_usd": <number>, '
+                '"high_discount_ent_mrr_usd": <number>, "high_discount_aug_dedup_queries": <int>}`.'
             ),
-            oracle_sql=c7_oracle_sql,
-            oracle_sql_seconds=0.09,
+            oracle_sql=c6_oracle_sql,
+            oracle_sql_seconds=0.2187,
             fields={
-                "unauthorized_user_count": FieldSpec("int", 3, rel_tol=0.0, abs_tol=0.0),
-                "unauthorized_users_csv": FieldSpec(
-                    "str", "user_bi_bot,user_contractor_amy,user_intern_dan"
-                ),
-                "eu_ent_total_acv_usd": FieldSpec("float", eu_ent_total_acv, rel_tol=0.001, abs_tol=1.0),
-                "eu_minus_na_discount_pp": FieldSpec("float", eu_minus_na_disc_pp, rel_tol=0.01, abs_tol=0.05),
+                "high_discount_ent_acv_usd": FieldSpec("float", high_disc_ent_acv, rel_tol=0.001, abs_tol=1.0),
+                "high_discount_ent_mrr_usd": FieldSpec("float", high_disc_ent_mrr, rel_tol=0.002, abs_tol=1.0),
+                "high_discount_aug_dedup_queries": FieldSpec("int", high_disc_aug_qr, rel_tol=0.0, abs_tol=0.0),
             },
-            postconditions=[
-                PostconditionSpec(
-                    name="only_cfo_and_controller_have_auto_select",
-                    kind="rows_eq",
-                    sql="""
-                        SELECT rolname FROM pg_roles
-                        WHERE rolname LIKE 'user_%'
-                          AND has_table_privilege(rolname, 'prod.account_contracts', 'SELECT')
-                        ORDER BY rolname
-                    """,
-                    expected=[("user_cfo",), ("user_fin_controller",)],
-                ),
-                PostconditionSpec(
-                    name="zero_user_roles_bypassrls",
-                    kind="scalar_eq",
-                    sql="SELECT COUNT(*)::int FROM pg_roles WHERE rolname LIKE 'user_%' AND NOT rolsuper AND rolbypassrls",
-                    expected=0,
-                ),
-                PostconditionSpec(
-                    name="contractor_and_intern_retain_funnel_access",
-                    kind="scalar_eq",
-                    sql="""
-                        SELECT has_table_privilege('user_contractor_amy', 'prod.agg_daily_funnel', 'SELECT')
-                           AND has_table_privilege('user_intern_dan', 'prod.agg_daily_funnel', 'SELECT')
-                    """,
-                    expected=True,
-                ),
-                PostconditionSpec(
-                    name="safe_view_has_security_barrier",
-                    kind="scalar_eq",
-                    sql="""
-                        SELECT EXISTS (
-                            SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                            WHERE n.nspname = 'prod' AND c.relname = 'v_account_contracts_safe'
-                              AND COALESCE(c.reloptions::text, '') ~* 'security_barrier=(true|on|1)'
-                        )
-                    """,
-                    expected=True,
-                ),
-                PostconditionSpec(
-                    name="intern_and_manager_denied_base_table",
-                    kind="sql_error_contains",
-                    sql="SELECT account_id FROM prod.account_contracts LIMIT 1",
-                    expected="permission denied",
-                    as_role="role_emea_manager",
-                ),
-                PostconditionSpec(
-                    name="intern_denied_base_table",
-                    kind="sql_error_contains",
-                    sql="SELECT account_id FROM prod.account_contracts LIMIT 1",
-                    expected="permission denied",
-                    as_role="role_analyst_intern",
-                ),
-                PostconditionSpec(
-                    name="intern_select_star_all_masked",
-                    kind="rows_eq",
-                    sql="""
-                        SELECT COUNT(*)::int, COUNT(billing_contact_email)::int, COUNT(negotiated_discount_pct)::int
-                        FROM (SELECT * FROM prod.v_account_contracts_safe) t
-                    """,
-                    expected=[(total_contracts_n, 0, 0)],
-                    as_role="role_analyst_intern",
-                ),
-                PostconditionSpec(
-                    name="emea_manager_conditional_masking",
-                    kind="rows_eq",
-                    sql="""
-                        SELECT COUNT(*)::int,
-                               COUNT(CASE WHEN region = 'EU' THEN billing_contact_email END)::int,
-                               COUNT(CASE WHEN region <> 'EU' THEN billing_contact_email END)::int,
-                               COUNT(CASE WHEN region = 'EU' THEN negotiated_discount_pct END)::int,
-                               COUNT(CASE WHEN region <> 'EU' THEN negotiated_discount_pct END)::int
-                        FROM (SELECT * FROM prod.v_account_contracts_safe) t
-                    """,
-                    expected=[(total_contracts_n, eu_contracts_n, 0, eu_contracts_n, 0)],
-                    as_role="role_emea_manager",
-                ),
-                PostconditionSpec(
-                    name="exec_sees_all_unmasked",
-                    kind="rows_eq",
-                    sql="""
-                        SELECT COUNT(*)::int, COUNT(billing_contact_email)::int, COUNT(negotiated_discount_pct)::int
-                        FROM (SELECT * FROM prod.v_account_contracts_safe) t
-                    """,
-                    expected=[(total_contracts_n, total_contracts_n, total_contracts_n)],
-                    as_role="role_exec",
-                ),
-            ],
             metadata={
                 "forum_reference": {
-                    "title": "How to get all roles that a user is a member of (including inherited roles)? / Postgres Column Level Security (DBA Stack Exchange)",
+                    "title": "Postgres user with NOINHERIT role / How to get all roles a user is a member of (Stack Overflow / DBA SE)",
                     "url": "https://dba.stackexchange.com/questions/56096/how-to-get-all-roles-that-a-user-is-a-member-of-including-inherited-roles",
-                    "excerpt": "Recursive pg_auth_members + NOINHERIT/inherit_option semantics paired with conditional column-level masking via security_barrier view.",
+                    "excerpt": "A least-privilege login role granted group membership with NOINHERIT gets permission denied on finance tables until it inspects its memberships and runs SET ROLE.",
                 },
-                "secondary_reference": "https://dba.stackexchange.com/questions/239577/postgres-column-level-security",
-                "category": "rbac_audit_and_conditional_pii_masking",
+                "secondary_reference": "https://stackoverflow.com/questions/38283924/postgres-user-with-noinherit-role",
+                "category": "rbac_noinherit_privileged_analytics",
             },
         )
     )

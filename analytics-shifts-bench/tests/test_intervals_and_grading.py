@@ -268,15 +268,23 @@ class TestReflinkCoWBranching(unittest.TestCase):
                 finally:
                     brancher.drop_branch(h)
             else:
+                role_user = task.db_user or OBO_USER
+                role_pw = task.db_password if task.db_password is not None else OBO_PASSWORD
                 obo = PostgresEngine(
-                    f"host=127.0.0.1 dbname={cfg.db_name} user={OBO_USER} password={OBO_PASSWORD}"
+                    f"host=127.0.0.1 dbname={cfg.db_name} user={role_user} password={role_pw}"
                 )
                 try:
+                    if role_user == "user_auditor_bob":
+                        denied = obo.execute_readonly(
+                            "SELECT COUNT(*) FROM prod.account_contracts", timeout_s=10.0
+                        )
+                        self.assertIsNotNone(denied.error)
+                        self.assertIn("permission denied", denied.error.lower())
                     res = obo.execute_readonly(task.oracle_sql, timeout_s=30.0)
-                    self.assertIsNone(res.error, f"{task.task_id} OBO error: {res.error}")
+                    self.assertIsNone(res.error, f"{task.task_id} role={role_user} error: {res.error}")
                     ans = dict(zip(task.fields.keys(), res.rows[0]))
                     g = grade_answer(task, ans)
-                    self.assertTrue(g.passed, f"{task.task_id} OBO mismatch: {g.field_results}")
+                    self.assertTrue(g.passed, f"{task.task_id} role={role_user} mismatch: {g.field_results}")
                 finally:
                     obo.close()
 
@@ -427,10 +435,32 @@ class TestPromptRealismAndForumReferences(unittest.TestCase):
                 self.assertIsInstance(fr, dict, f"Missing forum_reference on {gt.task_id}")
                 self.assertTrue(str(fr.get("url", "")).startswith("https://"))
                 self.assertTrue(fr.get("title") and fr.get("excerpt"))
-                # Governance prompts must not spoil Postgres mechanism recipes
+                # Governance prompts must be concise (realistic human ask) and must not spoil Postgres recipes or anti-cheat rules
+                self.assertLessEqual(
+                    len(gt.prompt),
+                    650,
+                    f"Governance prompt too verbose ({len(gt.prompt)} chars) on {gt.task_id}",
+                )
                 low = gt.prompt.lower()
-                for spoiler in ("security_invoker", "security_barrier", "force row level security", "as restrictive", "noinherit", "bypassrls", "initplan"):
+                for spoiler in (
+                    "security_invoker",
+                    "security_barrier",
+                    "force row level security",
+                    "as restrictive",
+                    "noinherit",
+                    "bypassrls",
+                    "initplan",
+                    "without deleting",
+                    "without granting",
+                    "do not manually",
+                    "set role",
+                ):
                     self.assertNotIn(spoiler, low, f"Governance spoiler {spoiler!r} leaked into {gt.task_id}")
+                if not gt.writable:
+                    self.assertIsNone(
+                        re.search(r"\b(prod|staging|ops|raw|legacy|gtm)\.[a-z_]+", low),
+                        f"Schema-qualified table name leaked into RO governance task {gt.task_id}: {gt.prompt}",
+                    )
             banned_phrases = [
                 "without modifying",
                 "without mutating",

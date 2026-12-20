@@ -60,7 +60,7 @@ A data analyst agent benchmark aligned with the **Three Left Shifts** framework 
 | `shift1b_consensus` (7 RO tasks) | Shift 1 | **Context-as-Consensus:** Deprecated tables, historical metric breaks (Aug 12 MQL score shift), Simpson's paradox, localized checkout bug + counterfactual lost conversions, official NRR exclusions, cohort MRR & revenue, **SCD Type 2 point-in-time historical revenue attribution (`dim_account_history`)** |
 | `shift1c_hard_sql` (8 RO tasks) | Shift 1 | **Senior-Analyst SQL & Root-Cause Tasks:** Account-level revenue waterfall, cross-partition 14-day temporal activation join, global-first-paid M1/M3/M6 retention, **natural-prose (tag-free) sales-call objection + active MRR attribution**, 30-min gaps-and-islands user sessionization, 6-partition expanding-enterprise usage growth, JSONB SDK p95 latency regression + enterprise MRR blast radius, **Q3 `[started_at, ended_at)` interval date-spining (sweep-line vs Cartesian)** |
 | `shift1d_writes_oltp` (8 RW tasks) | Shift 1 | **Operational Writes, ETL & DBA Tuning (Full 15M-row XFS Reflink CoW Branches):** Atomic multi-table plan upgrades (250 rows) + proration invoices + quarantine, idempotent out-of-order webhook state upserts, **multi-event CDC SCD Type 2 dimension merges** (sequential changes + no-ops + contiguity checks), partition-scoped August dedup + rollup backfill repair (**10.9M events**, 81,291 duplicates removed in-place), **multi-currency FX normalization & DQ quarantine** partner invoice ingestion (300 rows), read-after-write remediation + downstream rollup refresh + post-remediation NRR, DBA JSONB expression/partial index tuning on **10.9M `prod.fct_product_events` rows** (`<20 ms` `EXPLAIN ANALYZE` SLA + zero `Seq Scan`s vs `~5,874 ms` unindexed — **>500× speedup**), **idempotent SLA credit memos enforcing a $1,000 cumulative per-account incident cap** + balance updates |
-| `shift1e_governance` (5 tasks: 4 RW + 1 RO OBO) | Shift 1 | **Lowest-Layer Postgres Governance (RBAC, RLS, CLS, OBO):** Partition-scoped RLS `InitPlan` + partial index optimization on 10.9M events (`<10 ms` SLA), `ALTER DEFAULT PRIVILEGES FOR ROLE` dbt runner migration + MRR waterfall materialization, transitive `pg_auth_members` (`NOINHERIT` + `BYPASSRLS`) audit + `security_barrier` conditional PII masking, `AS RESTRICTIVE` + `FORCE ROW LEVEL SECURITY` owner-bypass fix + SCD2 analytics, and live On-Behalf-Of (`role_emea_obo`) read-only analytics under active RLS + column-level `REVOKE` |
+| `shift1e_governance` (5 tasks: 3 RW Gov + 2 RO Priv Analytics) | Shift 1 | **Lowest-Layer Postgres Governance & Privileged Analytics (1–2 sentence realistic prompts):** Partition-scoped RLS `InitPlan` + partial index optimization on 10.9M events (`<10 ms` SLA), `ALTER DEFAULT PRIVILEGES FOR ROLE` dbt runner migration + MRR waterfall, `AS RESTRICTIVE` + `FORCE ROW LEVEL SECURITY` owner-bypass fix + SCD2 revenue, plus **2 everyday analytics tasks run directly under restricted roles** — live On-Behalf-Of (`role_emea_obo`, EU RLS + column-level `REVOKE`) and least-privilege `NOINHERIT` RBAC (`user_auditor_bob` → `SET ROLE grp_finance_read`) |
 | `shift2a_curation` (end-to-end) | Shift 2 | **Context Curation ("Shift Evals Left"):** Evaluates a *context-maintenance agent* updating a stale Q1 `./context/` directory from `ops.dbt_pull_requests`, `ops.slack_messages`, and live schemas, scored by downstream analyst accuracy & `sql_seconds` lift |
 | `shift2c_traces` (3 RO tasks) | Shift 2 | **Trace Analytics:** Ingests real agent JSONL execution traces into `traces.agent_runs` and `traces.sql_executions` and compiles analytical tasks over agent behavior |
 
@@ -184,18 +184,18 @@ full 15M-row Postgres 16 + XFS reflink CoW base:
   **100.0% (30/30)** across every accuracy and oracle-normalized latency budget (vs `gemini-4-neon`
   `full`: **20.0% / 53.3% / 76.7%** at `5× / 10× / 20× Oracle`, and `none`: **10.0% / 20.0% / 43.3%**).
 
-### Track 1E — Lowest-Layer Postgres Governance (`shift1e_governance`, 5 tasks: 4 RW DBA + 1 RO OBO)
+### Track 1E — Lowest-Layer Postgres Governance & Privileged Analytics (`shift1e_governance`, 5 tasks: 3 RW Gov + 2 RO Priv Analytics)
 
-Screened across `gemini-4-hydrogen` vs. `gemini-4-neon` (`results/shift1e_governance_gemini_screen.jsonl`, 20 rollouts; 2 weaker candidates that did not separate Neon > Hydrogen were dropped). Every kept task individually separates `gemini-4-neon` > `gemini-4-hydrogen` on pass rate and/or session SQL latency:
+All 5 tasks use short 1–2 sentence human prompts (zero DDL spoilers or anti-cheat rules) and are benchmarked against 3× median Oracle Wall / Exec timings (`results/shift1e_governance_gemini_screen.jsonl`, 20 rollouts):
 
-| Task ID | Mode | Hydrogen (`none` / `full`) | **Neon (`none` / `full`)** | Neon vs Hydrogen Separation |
-| --- | --- | --- | --- | --- |
-| `gov_rls_index_initplan_partition_sla` | RW (DBA) | P `4,818 ms` / P `7,161 ms` | **P `2,171 ms` / P `2,273 ms`** | **2.70× faster SQL** (`2.22 s` vs `5.99 s`) |
-| `gov_default_privileges_dbt_migrations` | RW (DBA) | P `1,745 ms` / P `680 ms` | **P `583 ms` / P `788 ms`** | **1.77× faster SQL** (`0.69 s` vs `1.21 s`) |
-| `gov_column_masking_and_rbac_audit_unhinted` | RW (DBA) | P `257 ms` / P `401 ms` | **P `197 ms` / P `195 ms`** | **1.68× faster SQL** (faster on both `none` & `full`) |
-| `gov_rls_restrictive_force_owner_leak` | RW (DBA) | P `2,824 ms` / P `3,293 ms` | **P `2,314 ms` / P `1,590 ms`** | **1.57× faster SQL** (`2.07×` faster on `full`) |
-| `gov_obo_restricted_hard_analytics` | RO (OBO) | **FAIL** `2,970 ms` / **FAIL** `714 ms` | **P `3,369 ms` / P `1,169 ms`** | **100% vs 0% pass rate** (`2.88×` context speedup on Neon) |
-| **Track 1E Summary (`full`)** | **5 tasks** | **4/5 (80%) · mean pass `2,884 ms`** | **5/5 (100%) · mean pass `1,203 ms`** | **+20 pp pass rate · 2.40× faster SQL** |
+| Task ID | Mode | Oracle Wall (Exec) | Hydrogen (`none` / `full`) | **Neon (`none` / `full`)** | Neon vs. Hydrogen |
+| --- | --- | ---: | --- | --- | --- |
+| `gov_rls_index_initplan_partition_sla` | RW (Gov) | `520.0 ms` *(DDL `476.3 ms`)* | P `15,522 ms` / P `10,277 ms` | **P `5,586 ms` / P `5,894 ms`** | **2.25× faster SQL** |
+| `gov_rls_restrictive_force_owner_leak` | RW (Gov) | `36.1 ms` *(DDL `6.9 ms`)* | P `1,162 ms` / P `950 ms` | **P `858 ms` / P `537 ms`** | **1.51× faster SQL** (`1.77×` on `full`) |
+| `gov_default_privileges_dbt_migrations` | RW (Gov) | `181.7 ms` | P `2,218 ms` / P `1,632 ms` | **P `1,330 ms` / P `1,462 ms`** | **1.38× faster SQL** (`1.67×` on `none`) |
+| `gov_obo_restricted_hard_analytics` | RO (OBO) | `272.8 ms` (`276.1 ms`) | F `4,566 ms` / P `848 ms` | **F `4,462 ms` / P `426 ms`** | **1.99× faster on `full`** (`1.56×` Oracle) |
+| `gov_rbac_noinherit_role_analytics` | RO (RBAC) | `218.7 ms` (`241.4 ms`) | P `1,177 ms` / P `314 ms` | **P `738 ms` / P `430 ms`** | **1.28× faster avg** (`1.60×` on `none`, 30q vs 53q) |
+| **Track 1E Summary (`full`)** | **5 tasks** | **Sum `1.23 s` (Med `218.7 ms`)** | **5/5 · Mean `2,804 ms` · Med `950 ms`** | **5/5 · Mean `1,750 ms` · Med `537 ms`** | **1.60× faster mean · 1.77× faster med** |
 
 ### Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
 

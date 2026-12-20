@@ -506,8 +506,14 @@ def setup_governance_schema(db_dsn: str, cfg: WorldConfig) -> dict[str, Any]:
                     cur.execute(pgsql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA mart_finance TO {}").format(pgsql.Identifier(svc_role)))
 
             # RBAC role hierarchy & grants
-            cur.execute("GRANT SELECT ON prod.account_contracts TO grp_finance_read, grp_billing_ro")
+            cur.execute("GRANT USAGE ON SCHEMA prod TO grp_finance_read, user_auditor_bob")
+            cur.execute(
+                "GRANT SELECT ON prod.account_contracts, prod.dim_accounts, prod.fct_subscriptions, "
+                "prod.fct_subscription_addons, prod.fct_product_events TO grp_finance_read"
+            )
+            cur.execute("GRANT SELECT ON prod.account_contracts TO grp_billing_ro")
             cur.execute("GRANT SELECT ON prod.agg_daily_funnel TO grp_marketing_ops, grp_support_t2")
+            cur.execute("ALTER ROLE user_auditor_bob SET max_parallel_workers_per_gather = 0")
 
             rbac_pairs = [
                 ("grp_finance_read", "user_cfo"),
@@ -607,7 +613,7 @@ def setup_governance_schema(db_dsn: str, cfg: WorldConfig) -> dict[str, Any]:
             )
             cur.execute("CREATE POLICY rls_dim_accounts_obo ON prod.dim_accounts FOR SELECT TO role_emea_obo USING (region = 'EU')")
             cur.execute("CREATE POLICY rls_dim_accounts_auditors ON prod.dim_accounts FOR SELECT TO role_audit_owner, role_eu_auditor, role_na_auditor USING (true)")
-            cur.execute("CREATE POLICY rls_dim_accounts_dbt ON prod.dim_accounts FOR SELECT TO role_dbt_runner USING (true)")
+            cur.execute("CREATE POLICY rls_dim_accounts_dbt ON prod.dim_accounts FOR SELECT TO role_dbt_runner, grp_finance_read USING (true)")
 
             # prod.dim_account_history policies
             cur.execute(
@@ -638,13 +644,13 @@ def setup_governance_schema(db_dsn: str, cfg: WorldConfig) -> dict[str, Any]:
                 "USING (account_id IN (SELECT account_id FROM prod.dim_accounts WHERE region = 'EU'))"
             )
             cur.execute("CREATE POLICY rls_fct_subs_scoped ON prod.fct_subscriptions FOR SELECT TO role_scoped_analyst USING (true)")
-            cur.execute("CREATE POLICY rls_fct_subs_dbt ON prod.fct_subscriptions FOR SELECT TO role_dbt_runner USING (true)")
+            cur.execute("CREATE POLICY rls_fct_subs_dbt ON prod.fct_subscriptions FOR SELECT TO role_dbt_runner, grp_finance_read USING (true)")
             cur.execute(
                 "CREATE POLICY rls_fct_addons_obo ON prod.fct_subscription_addons FOR SELECT TO role_emea_obo "
                 "USING (subscription_id IN (SELECT subscription_id FROM prod.fct_subscriptions))"
             )
             cur.execute("CREATE POLICY rls_fct_addons_scoped ON prod.fct_subscription_addons FOR SELECT TO role_scoped_analyst USING (true)")
-            cur.execute("CREATE POLICY rls_fct_addons_dbt ON prod.fct_subscription_addons FOR SELECT TO role_dbt_runner USING (true)")
+            cur.execute("CREATE POLICY rls_fct_addons_dbt ON prod.fct_subscription_addons FOR SELECT TO role_dbt_runner, grp_finance_read USING (true)")
 
             # prod.account_contracts policies
             cur.execute("CREATE POLICY rls_contracts_obo ON prod.account_contracts FOR SELECT TO role_emea_obo USING (region = 'EU')")
@@ -663,7 +669,7 @@ def setup_governance_schema(db_dsn: str, cfg: WorldConfig) -> dict[str, Any]:
                 "CREATE POLICY rls_events_obo ON prod.fct_product_events FOR SELECT TO role_emea_obo "
                 "USING (account_id IN (SELECT account_id FROM prod.dim_accounts WHERE region = 'EU'))"
             )
-            cur.execute("CREATE POLICY rls_events_dbt ON prod.fct_product_events FOR SELECT TO role_dbt_runner USING (true)")
+            cur.execute("CREATE POLICY rls_events_dbt ON prod.fct_product_events FOR SELECT TO role_dbt_runner, grp_finance_read USING (true)")
 
             # ops.regional_disputes broken policy (SO #74862224)
             cur.execute(

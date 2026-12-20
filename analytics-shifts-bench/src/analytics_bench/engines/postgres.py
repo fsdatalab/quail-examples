@@ -73,7 +73,18 @@ class PostgresEngine(QueryEngine):
                     cur.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
                     cur.execute(f"SET statement_timeout = {timeout_ms}")
                     cur.execute(sql)
-                    if cur.description is None:
+                    last_desc = cur.description
+                    last_rows: list[tuple[Any, ...]] = []
+                    last_truncated = False
+                    while True:
+                        if cur.description is not None:
+                            last_desc = cur.description
+                            fetched = cur.fetchmany(max_rows + 1)
+                            last_truncated = len(fetched) > max_rows
+                            last_rows = fetched[:max_rows] if last_truncated else fetched
+                        if not cur.nextset():
+                            break
+                    if last_desc is None:
                         t_end = time.monotonic()
                         return QueryResult(
                             columns=[],
@@ -84,17 +95,13 @@ class PostgresEngine(QueryEngine):
                             t_start=t_start,
                             t_end=t_end,
                         )
-                    columns = [desc.name for desc in cur.description]
-                    fetched: list[tuple[Any, ...]] = cur.fetchmany(max_rows + 1)
-                    truncated = len(fetched) > max_rows
-                    if truncated:
-                        fetched = fetched[:max_rows]
+                    columns = [desc.name for desc in last_desc]
                     t_end = time.monotonic()
                     return QueryResult(
                         columns=columns,
-                        rows=fetched,
-                        row_count=len(fetched),
-                        truncated=truncated,
+                        rows=last_rows,
+                        row_count=len(last_rows),
+                        truncated=last_truncated,
                         error=None,
                         t_start=t_start,
                         t_end=t_end,
