@@ -120,13 +120,12 @@ semantic_models:
       - name: deduplicated_events
         expr: "COUNT(DISTINCT event_id)"
 
-  - name: account_history_scd2
+  - name: account_history
     table: prod.dim_account_history
-    grain: one row per (account_id, valid_from..valid_to) version
-    join_rule: >-
-      SCD Type 2 history for point-in-time segment/plan_tier lookups
-      (join on account_id AND billing_month BETWEEN valid_from AND valid_to).
-      Default reporting uses current segment via prod.dim_accounts / prod.agg_monthly_revenue.
+    grain: one row per (account_id, valid_from, valid_to)
+    note: >-
+      Historical account segment/plan_tier versions; prod.dim_accounts and
+      prod.agg_monthly_revenue hold current segment (company default).
 
   - name: ad_spend
     table: prod.fct_ad_spend
@@ -154,30 +153,20 @@ def _operational_notes_full(cfg: WorldConfig) -> str:
 - On **{cfg.metric_break_date}**, Sales raised the enterprise MQL threshold from
   `lead_score >= {cfg.old_enterprise_score_threshold}` to
   `lead_score >= {cfg.new_enterprise_score_threshold}` (see `#gtm-ops` and dbt PRs).
-- The column `prod.fct_leads.is_qualified_at_ingest` reflects whichever threshold was active
-  at ingestion time. Therefore, comparing `is_qualified_at_ingest` across Q2 vs Q3 produces
-  an artificial drop.
-- For apples-to-apples historical comparisons, recompute using `lead_score >= {cfg.new_enterprise_score_threshold}`
-  (with `is_test_account = FALSE AND status != 'spam'`) across both quarters.
+- `prod.fct_leads.is_qualified_at_ingest` records whichever threshold was active at ingestion time.
 
-## Data Quality & Grain Traps
+## Data Incidents & Company Policies
 - **Duplicate product events ({cfg.dup_window_start} to {cfg.dup_window_end}):**
   An ETL retry duplicated ~{int(cfg.dup_event_pct * 100)}% of `event_id` rows in
-  `prod.fct_product_events`. Always use `prod.agg_daily_product_usage` (already deduplicated)
-  or `COUNT(DISTINCT event_id)` when querying raw events.
-- **Subscription add-on fan-out:** `prod.fct_subscriptions` has 1 row per subscription, while
-  `prod.fct_subscription_addons` has 0..N rows per subscription. Pre-aggregate add-ons by
-  `subscription_id` before joining to `fct_subscriptions` to avoid multiplying base `mrr_usd`.
+  `prod.fct_product_events`. `prod.agg_daily_product_usage` is already deduplicated.
 - **Multi-currency invoices:** `prod.fct_invoices.amount_cents` is in local `currency`
-  (`USD`, `EUR`, `GBP`) with fixed FY26 finance reporting FX rates (`EUR -> USD`: {cfg.eur_to_usd},
-  `GBP -> USD`: {cfg.gbp_to_usd}). Always use `amount_usd_cents / 100.0` and filter `status = 'paid'`
-  for USD revenue.
-- **Company-wide customer reporting exclusions:** All customer, revenue, subscription, cohort,
+  (`USD`, `EUR`, `GBP`); `amount_usd_cents` uses fixed FY26 finance FX rates
+  (`EUR -> USD`: {cfg.eur_to_usd}, `GBP -> USD`: {cfg.gbp_to_usd}).
+- **Company-wide reporting exclusions:** Standard customer, revenue, subscription, cohort,
   and NRR reporting excludes `prod.dim_accounts.is_internal = TRUE` and `plan_tier = 'free_sandbox'`.
-- **Account segments (current vs. SCD2):** `prod.dim_accounts` and `prod.agg_monthly_revenue`
-  reflect each account's current segment (default); `prod.dim_account_history` tracks historical
-  segment changes (`billing_month BETWEEN valid_from AND valid_to`) for point-in-time analysis.
-- **Subscription active-day ranges:** `prod.fct_subscriptions` stores half-open intervals
+- **Account segments:** `prod.dim_accounts` and `prod.agg_monthly_revenue` reflect each account's
+  current segment (company default); `prod.dim_account_history` stores prior segment versions.
+- **Subscription active-day ranges:** `prod.fct_subscriptions` uses half-open intervals
   `[started_at, ended_at)` (`ended_at IS NULL` means still active).
 - **SLA credit policy:** Enterprise incident SLA credits are capped at **$1,000.00 (`100,000` USD cents)
   per account per incident** (cumulative across all batches for that incident).
@@ -221,42 +210,27 @@ Reference schema and policies for the writable operational database:
 
 def _performance_guide_full(cfg: WorldConfig) -> str:
     _ = cfg
-    return """# Warehouse Query Performance & Index Guide
-
-Prefer pre-aggregated rollups and partition pruning to minimize SQL execution seconds:
+    return """# Warehouse Table & Index Catalog
 
 1. **Product usage (`prod.fct_product_events`, ~10.9M rows, partitioned by `event_month`):**
-   - For daily/monthly counts by `event_type`, query **`prod.agg_daily_product_usage`**
-     (columns: `event_date, event_type, dedup_event_count, active_accounts`; ~1,200 rows, <5ms, already deduplicated)
-     instead of scanning `prod.fct_product_events` (~1.5-3.5s).
-   - When account-level or latency/JSONB queries are needed from `prod.fct_product_events`
-     (columns: `event_id, event_month, event_date, event_ts, account_id, user_id, event_type, latency_ms, payload_json`),
-     ALWAYS filter explicitly on the partition key **`event_month = DATE 'YYYY-MM-01'`**
-     (indexed on `(event_month, account_id, event_id)` and `(event_month, event_type, event_date)`)
-     instead of wrapping `event_ts` in `DATE_TRUNC` or `EXTRACT`.
+   - Rollup: **`prod.agg_daily_product_usage`** (`event_date, event_type, dedup_event_count, active_accounts`; ~1,200 rows, deduplicated).
+   - Raw table: `prod.fct_product_events` (`event_id, event_month, event_date, event_ts, account_id, user_id, event_type, latency_ms, payload_json`); partitioned on `event_month` and indexed on `(event_month, account_id, event_id)` and `(event_month, event_type, event_date)`.
 
 2. **Invoices & revenue (`prod.fct_invoices`, ~613K rows):**
-   - For revenue by month/quarter, segment, region, industry, `is_internal`, or `plan_tier`, query
-     **`prod.agg_monthly_revenue`** (columns: `billing_month, segment, region, industry, plan_tier, is_internal, paid_invoice_count, paid_revenue_usd_cents`; <5ms)
-     instead of scanning `prod.fct_invoices`.
-   - For account-cohort queries (such as YoY NRR), filter `prod.fct_invoices`
-     (columns: `invoice_id, account_id, billing_month, issued_at, status, currency, amount_cents, amount_usd_cents, memo`)
-     directly on `billing_month` and `status = 'paid'` to use the composite index `(billing_month, status, account_id)`,
-     joined with `prod.dim_accounts` (`account_id, company_name, segment, region, industry, plan_tier, is_internal, created_at`).
+   - Rollup: **`prod.agg_monthly_revenue`** (`billing_month, segment, region, industry, plan_tier, is_internal, paid_invoice_count, paid_revenue_usd_cents`).
+   - Raw table: `prod.fct_invoices` (`invoice_id, account_id, billing_month, issued_at, status, currency, amount_cents, amount_usd_cents, memo`); indexed on `(billing_month, status, account_id)`.
+   - Accounts: `prod.dim_accounts` (`account_id, company_name, segment, region, industry, plan_tier, is_internal, created_at`).
 
 3. **Funnel metrics (`prod.fct_leads`, ~240K rows):**
-   - For daily lead/trial/paid counts by `(created_date, segment, region, channel)` without browser slicing, query
-     **`prod.agg_daily_funnel`** (columns: `created_date, segment, region, channel, total_valid_leads, qualified_leads_current, qualified_at_ingest, trial_leads, paid_leads`; <5ms).
-   - For browser-level or lead-score threshold analysis, query `prod.fct_leads`
-     (columns: `lead_id, account_id, created_at, created_date, segment, region, channel, browser, lead_score, is_qualified_at_ingest, is_test_account, status, converted_to_trial, converted_to_paid`)
-     filtering on indexed `created_date`.
+   - Rollup: **`prod.agg_daily_funnel`** (`created_date, segment, region, channel, total_valid_leads, qualified_leads_current, qualified_at_ingest, trial_leads, paid_leads`).
+   - Raw table: `prod.fct_leads` (`lead_id, account_id, created_at, created_date, segment, region, channel, browser, lead_score, is_qualified_at_ingest, is_test_account, status, converted_to_trial, converted_to_paid`); indexed on `created_date`.
 
 4. **Subscriptions & ad spend:**
    - `prod.fct_subscriptions` (`subscription_id, account_id, plan, status, started_at, ended_at, mrr_usd`)
    - `prod.fct_subscription_addons` (`addon_id, subscription_id, addon_name, addon_mrr_usd, is_active`)
    - `prod.fct_ad_spend` (`spend_date, segment, region, channel, spend_usd, clicks, impressions`)
 
-5. **Operational & unstructured context:**
+5. **Operational & unstructured tables:**
    - `ops.slack_messages` (`msg_id, channel, author, posted_at, body`)
    - `ops.dbt_pull_requests` (`pr_id, title, author, merged_at, models_touched, diff_summary, sql_diff`)
    - `gtm.call_transcripts` (`call_id, account_id, call_date, segment, region, deal_outcome, rep_name, transcript`)
@@ -265,13 +239,11 @@ Prefer pre-aggregated rollups and partition pruning to minimize SQL execution se
 
 def _skill_diagnose_funnel(cfg: WorldConfig) -> str:
     _ = cfg
-    return """# Diagnostic Skill: Investigating Funnel / Conversion Dips
+    return """# Company Sources for Funnel & Conversion Investigations
 
-When asked why signups or conversions dropped:
-1. Check `ops.slack_messages` and `ops.dbt_pull_requests` for recent threshold, sync, or schema changes before blaming marketing spend.
-2. Check for **segment mix shifts (Simpson's paradox)** by computing conversion rates separately for `enterprise`, `mid_market`, and `smb` alongside overall totals.
-3. For sudden localized drops, slice `prod.fct_leads` (with `is_test_account = FALSE AND status != 'spam'`) by `(region, browser)` and `created_date` to isolate frontend/regional breakages.
-4. For lost enterprise deal reasons, join `prod.dim_accounts` / `prod.fct_leads` with `gtm.call_transcripts` to categorize buyer objections.
+- Engineering/GTM change logs: `ops.slack_messages` and `ops.dbt_pull_requests`.
+- Granular funnel dimensions (including `browser` and `lead_score`): `prod.fct_leads` (excludes `is_test_account = TRUE` and `status = 'spam'`).
+- Lost enterprise deal context: `gtm.call_transcripts` (keyed by `account_id`).
 """
 
 
