@@ -102,34 +102,29 @@ with **zero anti-cheat clauses**, **zero implementation checklists**, **zero par
 spoilers**, and **zero schema-qualified table names** in non-DBA prompts (agents must discover schemas,
 business definitions, and runbook conventions from the warehouse catalog or `./context/`).
 
-Validated across `gemini-3.1-flash-lite` < `gemini-4-hydrogen` < `gemini-4-neon` on **all 30 core
-tasks** (22 Read + 8 Write/OLTP) in both `context=none` and `context=full` (**180 unified rollouts**,
-serialized DB execution via `exec_lock` for uncontended timing), with all 8 writable tasks forked on
-the **full 4.3 GB / ~15M-row database** via open-source **Linux XFS `reflink=1` block-level CoW**
-(**156.2 ms median**, 156.8 ms mean, 164.2 ms max across 10 measured warm branches; **0 bytes
-copy-up on `O_RDWR` `EXPLAIN`**).
+Validated across **5 models** (`gemini-3.1-flash-lite`, `deepseek-v4.1-flash-1017` via Inferact with `xhigh` thinking, `gemini-4-hydrogen`, `claude-opus-5-5` with `medium` effort + prompt caching, and `gemini-4-neon`) on **all 30 core tasks** (22 Read + 8 Write/OLTP) in both `context=none` and `context=full` (**300 agent rollouts + 30 verified oracle rollouts = 330 total**, serialized DB execution via `exec_lock` for uncontended timing), with all 8 writable tasks forked on the **full 4.3 GB / ~15M-row database** via open-source **Linux XFS `reflink=1` block-level CoW** (**156.2 ms median**, 156.8 ms mean, 164.2 ms max across 10 measured warm branches; **0 bytes copy-up on `O_RDWR` `EXPLAIN`**).
 
-### Overall 30-Task Leaderboard (All 4 Core Tracks, 180 Rollouts)
+### Overall 30-Task Leaderboard (All 4 Core Tracks, 300 Agent Rollouts + 30 Verified Oracle)
 
-| Model | Context | Pass Rate | Sum of SQL (All 30) | Pass @ 250 / 500 / 1000 ms | Session SQL (Mean, passed) | Session SQL (Med, passed) | Sum Sq ($\sum d_i^2$, passed) | Queries / Sess | Turns / Sess |
+| Model | Context | Pass Rate | Sum of SQL (All 30) | Pass @ 5× / 10× / 20× Oracle | Session SQL (Mean, passed) | Session SQL (Med, passed) | Sum Sq ($\sum d_i^2$, passed) | Queries / Sess | Turns / Sess |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `gemini-3.1-flash-lite` | `none` | 7/30 (23.3%) | 52.32 s | 6.7% / 10.0% / 13.3% | 3,916.5 ms | 501.2 ms | 38.6673 s² | 11.4 | 17.0 |
-| `gemini-4-hydrogen` | `none` | 21/30 (70.0%) | 64.67 s | 16.7% / 23.3% / 40.0% | 2,188.6 ms | 796.5 ms | 35.8695 s² | 29.0 | 14.2 |
-| **`gemini-4-neon`** | **`none`** | **28/30 (93.3%)** | **96.67 s** | **20.0% / 33.3% / 50.0%** | **3,407.3 ms** | **914.7 ms** | **68.7731 s²** | **28.6** | **13.1** |
-| `gemini-3.1-flash-lite` | `full` | 8/30 (26.7%) | 77.50 s | 3.3% / 10.0% / 16.7% | 7,679.2 ms | 595.1 ms | 138.1668 s² | 12.9 | 18.1 |
-| `gemini-4-hydrogen` | `full` | 29/30 (96.7%) | 33.23 s | 30.0% / 43.3% / 63.3% | 1,110.0 ms | 577.7 ms | 19.9233 s² | 19.9 | 11.9 |
-| **`gemini-4-neon`** | **`full`** | **30/30 (100.0%)** | **26.57 s** | **36.7% / 56.7% / 80.0%** | **885.6 ms** | **365.1 ms** | **8.4323 s²** | **17.3** | **11.3** |
+| **Verified Oracle (Ref)** | `—` | **30/30 (100.0%)** | **4.06 s** | **100.0% / 100.0% / 100.0%** | **135.3 ms** | **32.6 ms** | **—** | **1.0** | **1.0** |
+| `gemini-3.1-flash-lite` | `none` | 7/30 (23.3%) | 52.32 s | 6.7% / 10.0% / 20.0% | 3,916.5 ms | 501.2 ms | 38.6673 s² | 11.4 | 17.0 |
+| `deepseek-v4.1-flash-1017` | `none` | 18/30 (60.0%) | 146.42 s | 0.0% / 0.0% / 16.7% | 5,908.7 ms | 1,551.4 ms | 75.3602 s² | 28.2 | 17.0 |
+| `gemini-4-hydrogen` | `none` | 21/30 (70.0%) | 64.67 s | 3.3% / 13.3% / 30.0% | 2,188.6 ms | 796.5 ms | 35.8695 s² | 29.0 | 14.2 |
+| `claude-opus-5-5` | `none` | 21/30 (70.0%) | 107.93 s | 10.0% / 20.0% / 36.7% | 4,706.0 ms | 796.5 ms | 153.6140 s² | 11.9 | 8.4 |
+| **`gemini-4-neon`** | **`none`** | **28/30 (93.3%)** | **96.67 s** | **10.0% / 20.0% / 43.3%** | **3,407.3 ms** | **914.7 ms** | **68.7731 s²** | **28.6** | **13.1** |
+| `gemini-3.1-flash-lite` | `full` | 8/30 (26.7%) | 77.50 s | 6.7% / 16.7% / 16.7% | 7,679.2 ms | 595.1 ms | 138.1668 s² | 12.9 | 18.1 |
+| `deepseek-v4.1-flash-1017` | `full` | 21/30 (70.0%) | 138.86 s | 3.3% / 16.7% / 43.3% | 4,758.6 ms | 703.4 ms | 88.7773 s² | 19.2 | 15.0 |
+| `gemini-4-hydrogen` | `full` | 29/30 (96.7%) | 33.23 s | 23.3% / 56.7% / 73.3% | 1,110.0 ms | 577.7 ms | 19.9233 s² | 19.9 | 11.9 |
+| **`claude-opus-5-5`** | **`full`** | **29/30 (96.7%)** | **54.10 s** | **56.7% / 76.7% / 83.3%** | **1,861.1 ms** | **204.8 ms** | **18.2779 s²** | **5.7** | **6.3** |
+| **`gemini-4-neon`** | **`full`** | **30/30 (100.0%)** | **26.57 s** | **20.0% / 53.3% / 76.7%** | **885.6 ms** | **365.1 ms** | **8.4323 s²** | **17.3** | **11.3** |
 
-- **Context-as-Index & Consensus Lift (`none` -> `full`):** Stripping prompt overspecification and
-  table names makes the context layer dramatically more impactful:
-  - `gemini-4-hydrogen` jumps **+26.7 pp** in accuracy (`70.0% -> 96.7%`), cuts total 30-task SQL
-    nearly in half (**1.95×**, `64.67 s -> 33.23 s`), and improves Pass@1s by **+23.3 pp** (`40.0% -> 63.3%`).
-  - `gemini-4-neon` reaches **30/30 (100.0%)**, cuts total 30-task SQL by **3.64×** (`96.67 s -> 26.57 s`),
-    cuts median Session SQL by **2.51×** (`914.7 ms -> 365.1 ms`), cuts Sum Sq Latency by **8.16×**
-    (`68.77 s² -> 8.43 s²`), and jumps **+30.0 pp** on Pass@1s (`50.0% -> 80.0%`).
-- **Model Separation (`flash-lite` < `hydrogen` < `neon`):** Clean, monotonic ordering in both
-  `context=none` (`23.3% < 70.0% < 93.3%`) and `context=full` (`26.7% < 96.7% < 100.0%`, with
-  Pass@1s `16.7% < 63.3% < 80.0%` and Sum Sq Latency `138.17 s² > 19.92 s² > 8.43 s²`).
+- **Context-as-Index & Consensus Lift (`none` -> `full`):** Every frontier/mid-tier model benefits strongly from `./context/`:
+  - `claude-opus-5-5` (`medium` effort, `$6.08` total for 60 rollouts with 80–85% prompt cache hit): jumps **+26.7 pp** (`70.0% -> 96.7%`, **8/8 writes**), cuts median SQL **3.89×** (`796.5 ms -> 204.8 ms`), leads all models on **Pass @ 5× / 10× / 20× Oracle (`56.7% / 76.7% / 83.3%`)** with only **5.7 queries / 6.3 turns per session** (two heavy tail scans on `rw_dba_index_and_sla_optimization` and `2b_cohort_retention_m1_m3_m6` account for most of its `54.10 s` sum).
+  - `gemini-4-neon`: reaches **30/30 (100.0%)**, cuts total 30-task SQL **3.64×** (`96.67 s -> 26.57 s` — lowest total SQL & lowest Sum Sq Latency `8.43 s²` of all models), cuts median SQL **2.51×** (`914.7 ms -> 365.1 ms`), and jumps **+33.4 pp** on Pass@20× Oracle (`43.3% -> 76.7%`).
+  - `gemini-4-hydrogen`: jumps **+26.7 pp** (`70.0% -> 96.7%`), cuts total SQL **1.95×** (`64.67 s -> 33.23 s`), and improves Pass@20× Oracle by **+43.3 pp** (`30.0% -> 73.3%`).
+  - `deepseek-v4.1-flash-1017` (`xhigh` thinking on Inferact, `$0.97` total for 60 rollouts with 91% cache hit): jumps **+10.0 pp** (`60.0% -> 70.0%`, writes `4/8 -> 6/8`), cuts median SQL **2.21×** (`1,551.4 ms -> 703.4 ms`), and improves Pass@20× Oracle by **+26.6 pp** (`16.7% -> 43.3%`).
 
 ### Per-Track Breakdown (`context=full` — All 4 Tracks Monotonically Favor Neon)
 
@@ -148,15 +143,19 @@ copy-up on `O_RDWR` `EXPLAIN`**).
 | `shift_writes_oltp` (8 RW) | `gemini-4-hydrogen` | 8/8 (100.0%) | 13.41 s | 25.0% / 62.5% / 75.0% | 1,676.0 ms | 338.9 ms | 24.5 |
 | `shift_writes_oltp` (8 RW) | **`gemini-4-neon`** | **8/8 (100.0%)** | **13.39 s** | **37.5% / 75.0% / 75.0%** | **1,674.1 ms** | **343.9 ms** | 26.0 |
 
-### Track 3 — Write / OLTP on FULL 15M-Row XFS Reflink CoW Branches (`shift_writes_oltp`, 8 tasks, 48 rollouts)
+### Track 3 — Write / OLTP on FULL 15M-Row XFS Reflink CoW Branches (`shift_writes_oltp`, 8 tasks, 80 rollouts)
 
 | Model | Context | Pass Rate | Sum of SQL (All 8) | Pass @ 250 / 500 / 1000 ms | Session SQL (Mean) | Session SQL (Med) | Sum Sq ($\sum d_i^2$) | Queries / Sess | Turns / Sess |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `gemini-3.1-flash-lite` | `none` | 3/8 (37.5%) | 27.13 s | 12.5% / 12.5% / 12.5% | 8,434.2 ms | 8,856.3 ms | 90.0845 s² | 15.0 | 20.8 |
+| `deepseek-v4.1-flash-1017` | `none` | 4/8 (50.0%) | 29.23 s | 12.5% / 12.5% / 37.5% | 3,105.5 ms | 740.0 ms | 4.7564 s² | 35.8 | 19.4 |
 | `gemini-4-hydrogen` | `none` | 6/8 (75.0%) | 22.22 s | 37.5% / 37.5% / 37.5% | 3,448.7 ms | 764.4 ms | 120.8883 s² | 33.8 | 13.9 |
+| `claude-opus-5-5` | `none` | 6/8 (75.0%) | 39.62 s | 25.0% / 25.0% / 25.0% | 6,334.3 ms | 3,114.6 ms | 330.8141 s² | 17.5 | 9.8 |
 | **`gemini-4-neon`** | **`none`** | **8/8 (100.0%)** | **20.57 s** | **37.5% / 37.5% / 50.0%** | **2,571.6 ms** | **1,009.1 ms** | **66.3728 s²** | **30.4** | **12.8** |
 | `gemini-3.1-flash-lite` | `full` | 3/8 (37.5%) | 58.05 s | 0.0% / 0.0% / 12.5% | 19,157.6 ms | 5,065.1 ms | 368.0068 s² | 16.7 | 20.9 |
+| `deepseek-v4.1-flash-1017` | `full` | 6/8 (75.0%) | 41.13 s | 37.5% / 62.5% / 62.5% | 2,178.7 ms | 242.5 ms | 4.3591 s² | 28.8 | 17.6 |
 | `gemini-4-hydrogen` | `full` | 8/8 (100.0%) | 13.41 s | 25.0% / 62.5% / 75.0% | 1,676.0 ms | 338.9 ms | 71.1787 s² | 24.5 | 12.8 |
+| **`claude-opus-5-5`** | **`full`** | **8/8 (100.0%)** | **32.44 s** | **62.5% / 62.5% / 62.5%** | **4,055.4 ms** | **168.6 ms** | **32.1893 s²** | **15.4** | **8.5** |
 | **`gemini-4-neon`** | **`full`** | **8/8 (100.0%)** | **13.39 s** | **37.5% / 75.0% / 75.0%** | **1,674.1 ms** | **343.9 ms** | **31.2190 s²** | **26.0** | **12.1** |
 
 *Un-hinted table-discovery highlight:* Even with **zero schema-qualified table names** in the 7

@@ -1,6 +1,6 @@
 # Analytics Shifts Benchmark (`analytics-shifts-bench`) — Final Technical Report
 
-**Version:** v8 (Final) · **Repository:** `fsdatalab/quail-examples` (`analytics-shifts-bench/`) · **Seed:** `42` · **Evaluation Matrix:** 30 Core Tasks × 3 Models × 2 Contexts = **180 Unified Rollouts** + Shift 2A (Context Curation) + Shift 2C (Trace Analytics) + 30/30 Verified Executable Oracle Baselines.
+**Version:** v8 (Final, 5-Model Cross-Provider Matrix) · **Repository:** `fsdatalab/quail-examples` (`analytics-shifts-bench/`) · **Seed:** `42` · **Evaluation Matrix:** 30 Core Tasks × 5 Models × 2 Contexts = **300 Agent Rollouts + 30 Verified Executable Oracle Rollouts (330 Total)** + Shift 2A (Context Curation) + Shift 2C (Trace Analytics).
 
 ---
 
@@ -93,19 +93,23 @@ Every metric reported across `validation_summary.json`, `README.md`, and this re
 
 ---
 
-## 4. Full Validation Results (v8 — 180 Unified Rollouts, Seed 42)
+## 4. Full Validation Results (v8 — 300 Agent Rollouts + 30 Verified Oracle, Seed 42)
 
 ### 4.1 Overall 30-Task Leaderboard
 
 | Model | Context | Pass Rate | Sum of SQL (All 30) | Pass @ 5× / 10× / 20× Oracle | Pass @ 250 / 500 / 1000 ms | Session SQL Mean (passed) | Session SQL Med (passed) | Sum Sq ($\sum d_i^2$, passed) | Queries / Sess | Turns / Sess |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| *Verified Oracle (Ref)* | *1-shot* | *30/30 (100.0%)* | *4.06 s* | ***100.0% / 100.0% / 100.0%*** | *—* | *135.3 ms* | *32.6 ms* | *—* | *1.0* | *1.0* |
 | `gemini-3.1-flash-lite` | `none` | 7/30 (23.3%) | 52.32 s | 6.7% / 10.0% / 20.0% | 6.7% / 10.0% / 13.3% | 3,916.5 ms | 501.2 ms | 38.6673 s² | 11.4 | 17.0 |
+| `deepseek-v4.1-flash-1017` | `none` | 18/30 (60.0%) | 146.42 s | 0.0% / 0.0% / 16.7% | 3.3% / 10.0% / 23.3% | 5,908.7 ms | 1,551.4 ms | 75.3602 s² | 28.2 | 17.0 |
 | `gemini-4-hydrogen` | `none` | 21/30 (70.0%) | 64.67 s | 3.3% / 13.3% / 30.0% | 16.7% / 23.3% / 40.0% | 2,188.6 ms | 796.5 ms | 35.8695 s² | 29.0 | 14.2 |
+| `claude-opus-5-5` | `none` | 21/30 (70.0%) | 107.93 s | 10.0% / 20.0% / 36.7% | 20.0% / 30.0% / 40.0% | 4,706.0 ms | 796.5 ms | 153.6140 s² | 11.9 | 8.4 |
 | **`gemini-4-neon`** | **`none`** | **28/30 (93.3%)** | **96.67 s** | **10.0% / 20.0% / 43.3%** | **20.0% / 33.3% / 50.0%** | **3,407.3 ms** | **914.7 ms** | **68.7731 s²** | **28.6** | **13.1** |
 | `gemini-3.1-flash-lite` | `full` | 8/30 (26.7%) | 77.50 s | 6.7% / 16.7% / 16.7% | 3.3% / 10.0% / 16.7% | 7,679.2 ms | 595.1 ms | 138.1668 s² | 12.9 | 18.1 |
+| `deepseek-v4.1-flash-1017` | `full` | 21/30 (70.0%) | 138.86 s | 3.3% / 16.7% / 43.3% | 23.3% / 33.3% / 43.3% | 4,758.6 ms | 703.4 ms | 88.7773 s² | 19.2 | 15.0 |
 | `gemini-4-hydrogen` | `full` | 29/30 (96.7%) | 33.23 s | 23.3% / 56.7% / 73.3% | 30.0% / 43.3% / 63.3% | 1,110.0 ms | 577.7 ms | 19.9233 s² | 19.9 | 11.9 |
+| **`claude-opus-5-5`** | **`full`** | **29/30 (96.7%)** | **54.10 s** | **56.7% / 76.7% / 83.3%** | **56.7% / 73.3% / 83.3%** | **1,861.1 ms** | **204.8 ms** | **18.2779 s²** | **5.7** | **6.3** |
 | **`gemini-4-neon`** | **`full`** | **30/30 (100.0%)** | **26.57 s** | **20.0% / 53.3% / 76.7%** | **36.7% / 56.7% / 80.0%** | **885.6 ms** | **365.1 ms** | **8.4323 s²** | **17.3** | **11.3** |
-| *Verified Oracle (Ref)* | *1-shot* | *30/30 (100.0%)* | *4.06 s* | ***100.0% / 100.0% / 100.0%*** | *—* | *135.3 ms* | *32.6 ms* | *—* | *1.0* | *—* |
 
 ### 4.2 Per-Track Breakdown (`context=none` vs `context=full`)
 
