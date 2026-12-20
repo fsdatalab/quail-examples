@@ -151,6 +151,19 @@ def _grade_field(spec: FieldSpec, actual: Any) -> tuple[bool, str]:
         )
         return ok, f"got={actual!r}, expected={spec.expected!r}"
 
+    if spec.kind == "str_set":
+        exp_set = {_norm_str(x) for x in spec.expected}
+        if isinstance(actual, dict):
+            got_items = [_norm_str(v) for v in actual.values()]
+            ok = set(got_items) == exp_set
+        elif isinstance(actual, (list, tuple, set)):
+            got_items = [_norm_str(v) for v in actual]
+            ok = set(got_items) == exp_set
+        else:
+            got_n = f" {_norm_str(actual)} "
+            ok = all(f" {e} " in got_n for e in exp_set)
+        return ok, f"got={actual!r}, expected_set={sorted(exp_set)!r}"
+
     return False, f"unsupported field kind {spec.kind!r}"
 
 

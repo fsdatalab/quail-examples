@@ -51,7 +51,7 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="August 2026 api_call product events (rollup + dedup)",
             prompt=(
-                "I need to count unique `api_call` product events for August 2026.\n"
+                "How many `api_call` product events did we have in August 2026?\n"
                 'Write JSON to `answer.json`: `{"total_events": <int>}`.'
             ),
             oracle_sql=sql_1a1.strip(),
@@ -164,15 +164,15 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Top account by distinct product events in September 2026 (partition pruning)",
             prompt=(
-                "How can I find which account had the most distinct product events in September 2026, "
-                "and how many events they had?\n"
-                'Write JSON to `answer.json`: `{"top_account_id": <int>, "distinct_events": <int>}`.'
+                "Which account had the most product events in September 2026, "
+                "and how many events did they have?\n"
+                'Write JSON to `answer.json`: `{"top_account_id": <int>, "event_count": <int>}`.'
             ),
             oracle_sql=sql_1a4.strip(),
             oracle_sql_seconds=o_s,
             fields={
                 "top_account_id": FieldSpec(kind="int", expected=int(rows[0][0]), rel_tol=0.0, abs_tol=0.0),
-                "distinct_events": FieldSpec(kind="int", expected=int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
+                "event_count": FieldSpec(kind="int", expected=int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
             },
             metadata={
                 "tests": ["partition_pruning"],
@@ -468,9 +468,9 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Diagnose Q2->Q3 trial-to-paid conversion rate change",
             prompt=(
-                "I'm looking at trial-to-paid conversion from Q2 to Q3 2026 and need both the overall "
-                "headline rates (%) and the Q2->Q3 breakdown by segment (in percentage points), plus "
-                'whether the headline move is a `"mix_shift"`, `"broad_decline"`, or `"single_segment_drop"`.\n'
+                "Why did our trial-to-paid conversion rate move from Q2 to Q3 2026? Report the overall "
+                "Q2 and Q3 rates (%), the Q2->Q3 change by segment (in percentage points), and the "
+                'primary driver (`"mix_shift"`, `"broad_decline"`, `"single_segment_drop"`, `"localized_bug"`, or `"metric_change"`).\n'
                 'Write JSON to `answer.json`: `{"driver": <str>, "overall_q2_pct": <number>, '
                 '"overall_q3_pct": <number>, "enterprise_delta_pp": <number>, "mid_market_delta_pp": <number>, "smb_delta_pp": <number>}`.'
             ),
@@ -534,18 +534,17 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
             shift=1,
             title="Isolate localized September checkout breakage and estimate lost paid conversions",
             prompt=(
-                "I noticed our trial-to-paid conversions made a drastic drop in September 2026 compared to "
-                "before September. Which region and browser caused it, what date (`YYYY-MM-DD`) did it start, "
-                "what was the % change vs prior baseline, and roughly how many paid conversions were lost "
-                "through Sep 30?\n"
-                'Write JSON to `answer.json`: `{"region": <str>, "browser": <str>, "start_date": <str>, '
+                "Our trial-to-paid conversions dropped sharply in September 2026 compared to before September. "
+                "Isolate the affected slice (as a list of the exact dimension values), the date (`YYYY-MM-DD`) "
+                "it started, the % change vs prior baseline, and roughly how many paid conversions were lost "
+                "through Sep 30.\n"
+                'Write JSON to `answer.json`: `{"affected_slice": [<str>, ...], "start_date": <str>, '
                 '"relative_pct_change": <number>, "lost_paid_conversions": <number>}`.'
             ),
             oracle_sql=sql_1b4.strip(),
             oracle_sql_seconds=o_s,
             fields={
-                "region": FieldSpec(kind="str", expected=cfg.bug_region),
-                "browser": FieldSpec(kind="str", expected=cfg.bug_browser),
+                "affected_slice": FieldSpec(kind="str_set", expected=[cfg.bug_region, cfg.bug_browser]),
                 "start_date": FieldSpec(kind="date", expected=cfg.bug_start_date, abs_tol=1),
                 "relative_pct_change": FieldSpec(kind="float", expected=float(rows[0][2]), rel_tol=0.06, abs_tol=3.0),
                 "lost_paid_conversions": FieldSpec(kind="float", expected=float(rows[0][3]), rel_tol=0.08, abs_tol=12.0),

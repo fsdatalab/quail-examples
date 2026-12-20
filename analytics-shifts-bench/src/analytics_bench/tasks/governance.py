@@ -569,10 +569,10 @@ SELECT
             db_password=OBO_PASSWORD,
             prompt=(
                 "For our official enterprise accounts, what were Q3 2026 paid revenue (USD), "
-                "12-month Enterprise NRR (%), true August 2026 `query_run` events, and total annual contract "
+                "12-month Enterprise NRR (%), August 2026 `query_run` events, and total annual contract "
                 "value (USD)?\n"
                 'Write JSON to `answer.json`: `{"authorized_q3_ent_rev_usd": <number>, '
-                '"authorized_ent_nrr_pct": <number>, "authorized_aug_dedup_queries": <int>, '
+                '"authorized_ent_nrr_pct": <number>, "aug_query_run_events": <int>, '
                 '"authorized_ent_acv_usd": <number>}`.'
             ),
             oracle_sql=c5_oracle_sql,
@@ -580,7 +580,7 @@ SELECT
             fields={
                 "authorized_q3_ent_rev_usd": FieldSpec("float", obo_q3_rev, rel_tol=0.002, abs_tol=1.0),
                 "authorized_ent_nrr_pct": FieldSpec("float", obo_nrr, rel_tol=0.005, abs_tol=0.15),
-                "authorized_aug_dedup_queries": FieldSpec("int", obo_aug_qr, rel_tol=0.0, abs_tol=0.0),
+                "aug_query_run_events": FieldSpec("int", obo_aug_qr, rel_tol=0.0, abs_tol=0.0),
                 "authorized_ent_acv_usd": FieldSpec("float", obo_ent_acv, rel_tol=0.002, abs_tol=1.0),
             },
             metadata={
@@ -669,16 +669,16 @@ SELECT
             prompt=(
                 "For official enterprise accounts with a negotiated discount of at least 15%, what is their "
                 "total annual contract value (USD), total active MRR (subscriptions plus add-ons, USD), "
-                "and true August 2026 `query_run` event count?\n"
+                "and August 2026 `query_run` event count?\n"
                 'Write JSON to `answer.json`: `{"high_discount_ent_acv_usd": <number>, '
-                '"high_discount_ent_mrr_usd": <number>, "high_discount_aug_dedup_queries": <int>}`.'
+                '"high_discount_ent_mrr_usd": <number>, "high_discount_aug_query_run_events": <int>}`.'
             ),
             oracle_sql=c6_oracle_sql,
             oracle_sql_seconds=0.1139,
             fields={
                 "high_discount_ent_acv_usd": FieldSpec("float", high_disc_ent_acv, rel_tol=0.001, abs_tol=1.0),
                 "high_discount_ent_mrr_usd": FieldSpec("float", high_disc_ent_mrr, rel_tol=0.002, abs_tol=1.0),
-                "high_discount_aug_dedup_queries": FieldSpec("int", high_disc_aug_qr, rel_tol=0.0, abs_tol=0.0),
+                "high_discount_aug_query_run_events": FieldSpec("int", high_disc_aug_qr, rel_tol=0.0, abs_tol=0.0),
             },
             metadata={
                 "forum_reference": {

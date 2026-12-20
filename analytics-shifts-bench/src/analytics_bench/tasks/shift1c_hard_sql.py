@@ -417,7 +417,7 @@ def compile_shift1c_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             title="Share of Q2->Q3 expanding enterprise accounts with higher deduplicated product usage",
             prompt=(
                 "For enterprise accounts whose paid revenue increased from Q2 to Q3 2026, how many "
-                "accounts expanded and what % also had an increase in distinct product events from Q2 to Q3?\n"
+                "accounts expanded and what % also had higher product event volume from Q2 to Q3?\n"
                 'Write JSON to `answer.json`: `{"expanding_accounts": <int>, "pct_higher_usage": <number>}`.'
             ),
             oracle_sql=sql_2b6_exp.strip(),
@@ -503,17 +503,17 @@ def compile_shift1c_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
             shift=1,
             title="Isolate Sep query_run SDK latency regression and quantify impacted enterprise MRR",
             prompt=(
-                "Looking at daily p95 latency on September 2026 `query_run` events by SDK, which SDK spiked, "
-                "what date (`YYYY-MM-DD`) did it start, what was its p95 latency (ms) from that date through "
-                "Sep 30, and how many enterprise accounts (and active MRR including add-ons, USD) hit at "
-                "least one slow (2s+) query during that period?\n"
-                'Write JSON to `answer.json`: `{"sdk": <str>, "start_date": <str>, "post_p95_ms": <number>, '
-                '"impacted_enterprise_accounts": <int>, "impacted_mrr_usd": <number>}`.'
+                "We saw a p95 latency spike on September 2026 `query_run` events. Identify the specific "
+                "attribute value causing it, the date (`YYYY-MM-DD`) it started, its p95 latency (ms) "
+                "from that date through Sep 30, and how many enterprise accounts (and active MRR including "
+                "add-ons, USD) hit at least one slow (2s+) query during that period.\n"
+                'Write JSON to `answer.json`: `{"root_cause_value": <str>, "start_date": <str>, '
+                '"post_p95_ms": <number>, "impacted_enterprise_accounts": <int>, "impacted_mrr_usd": <number>}`.'
             ),
             oracle_sql=sql_2b7_lat.strip(),
             oracle_sql_seconds=o_s,
             fields={
-                "sdk": FieldSpec("str", cfg.latency_bug_sdk),
+                "root_cause_value": FieldSpec("str", cfg.latency_bug_sdk),
                 "start_date": FieldSpec("date", actual_lat_start, abs_tol=0),
                 "post_p95_ms": FieldSpec("float", float(rows[0][0]), rel_tol=0.01, abs_tol=10.0),
                 "impacted_enterprise_accounts": FieldSpec("int", int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),

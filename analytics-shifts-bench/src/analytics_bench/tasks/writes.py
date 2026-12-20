@@ -359,9 +359,9 @@ COMMIT;
             title="Multi-event SCD Type 2 merge of staging.incoming_account_changes into prod.dim_account_history & prod.dim_accounts",
             writable=True,
             prompt=(
-                "We have a batch of incoming account changes in staging. Implement an SCD Type 2 merge — "
-                "find the accounts whose attributes changed, retire their existing history rows, insert "
-                "the new current versions, and keep the current accounts snapshot in sync.\n"
+                "We have a batch of incoming account changes in staging. Apply the changes to our "
+                "account history and current accounts tables so historical versions and the current "
+                "snapshot stay in sync.\n"
                 'Write JSON to `answer.json`: `{"changed_accounts": <int>, "new_history_versions": <int>, "skipped_noops": <int>}`.'
             ),
             oracle_sql="""

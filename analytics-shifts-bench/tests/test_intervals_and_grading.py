@@ -92,6 +92,23 @@ class TestGrading(unittest.TestCase):
         self.assertFalse(res_bad.passed)
         self.assertAlmostEqual(res_bad.score, 0.2)
 
+    def test_str_set_field_formats(self) -> None:
+        task = TaskSpec(
+            task_id="t_set",
+            track="shift1b_consensus",
+            shift=1,
+            title="test str_set",
+            prompt="test",
+            oracle_sql="SELECT 1",
+            oracle_sql_seconds=0.01,
+            fields={"affected_slice": FieldSpec("str_set", ["EU", "Safari"])},
+        )
+        self.assertTrue(grade_answer(task, {"affected_slice": ["safari", "EU"]}).passed)
+        self.assertTrue(grade_answer(task, {"affected_slice": {"region": "EU", "browser": "Safari"}}).passed)
+        self.assertTrue(grade_answer(task, {"affected_slice": "EU + Safari"}).passed)
+        self.assertFalse(grade_answer(task, {"affected_slice": ["NA", "Safari"]}).passed)
+        self.assertFalse(grade_answer(task, {"affected_slice": ["EU"]}).passed)
+
 
 class TestParallelPostgresMetering(unittest.TestCase):
     def test_parallel_queries_union_time_and_readonly(self) -> None:
@@ -455,6 +472,8 @@ class TestPromptRealismAndForumReferences(unittest.TestCase):
                     "do not manually",
                     "set role",
                     "i have access to",
+                    "dedup",
+                    "true august",
                 ):
                     self.assertNotIn(spoiler, low, f"Governance spoiler {spoiler!r} leaked into {gt.task_id}")
                 if not gt.writable:
@@ -476,6 +495,14 @@ class TestPromptRealismAndForumReferences(unittest.TestCase):
                 "excluding internal",
                 "non-internal",
                 "non-sandbox",
+                "which region and browser",
+                "by sdk",
+                "which sdk",
+                "scd type 2",
+                "dedup",
+                "unique `api_call`",
+                "distinct product events",
+                "true august",
             ]
             for task in tasks:
                 fr = task.metadata.get("forum_reference")
