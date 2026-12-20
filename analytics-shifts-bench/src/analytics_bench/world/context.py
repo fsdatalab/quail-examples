@@ -124,11 +124,9 @@ semantic_models:
     table: prod.dim_account_history
     grain: one row per (account_id, valid_from..valid_to) version
     join_rule: >-
-      Standard quarterly/YoY revenue, growth, and NRR reporting uses each account's
-      CURRENT segment (prod.agg_monthly_revenue / prod.dim_accounts) by default.
-      Join prod.dim_account_history h on h.account_id = i.account_id AND i.billing_month
-      BETWEEN h.valid_from AND h.valid_to only when point-in-time historical attribution
-      ("segment at that time") is specifically requested.
+      SCD Type 2 history for point-in-time segment/plan_tier lookups
+      (join on account_id AND billing_month BETWEEN valid_from AND valid_to).
+      Default reporting uses current segment via prod.dim_accounts / prod.agg_monthly_revenue.
 
   - name: ad_spend
     table: prod.fct_ad_spend
@@ -176,12 +174,9 @@ def _operational_notes_full(cfg: WorldConfig) -> str:
   for USD revenue.
 - **Company-wide customer reporting exclusions:** All customer, revenue, subscription, cohort,
   and NRR reporting excludes `prod.dim_accounts.is_internal = TRUE` and `plan_tier = 'free_sandbox'`.
-- **SCD Type 2 historical segment attribution:** `prod.dim_accounts` (and
-  `prod.agg_monthly_revenue`) store each account's CURRENT segment and plan tier, which is the
-  company default for standard quarterly/YoY revenue, growth, and NRR reporting. Because accounts
-  upgrade segments mid-year, join `prod.dim_account_history` on `billing_month BETWEEN valid_from
-  AND valid_to` only when point-in-time historical attribution (which segment an account belonged
-  to *at that time*) is explicitly requested.
+- **Account segments (current vs. SCD2):** `prod.dim_accounts` and `prod.agg_monthly_revenue`
+  reflect each account's current segment (default); `prod.dim_account_history` tracks historical
+  segment changes (`billing_month BETWEEN valid_from AND valid_to`) for point-in-time analysis.
 - **Subscription active-day ranges:** `prod.fct_subscriptions` stores half-open intervals
   `[started_at, ended_at)` (`ended_at IS NULL` means still active).
 - **SLA credit policy:** Enterprise incident SLA credits are capped at **$1,000.00 (`100,000` USD cents)
