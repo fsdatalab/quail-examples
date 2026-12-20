@@ -29,8 +29,8 @@ class PostconditionSpec:
     kind: str  # "scalar_eq", "zero_rows", "rows_eq", "latency_ms_lt"
     sql: str
     expected: Any = None
-    abs_tol: float = 0.01
-    rel_tol: float = 0.001
+    abs_tol: float | None = None
+    rel_tol: float | None = None
     # Optional scalar check paired with latency_ms_lt so agents cannot cheat by dropping rows
     expected_scalar: Any = None
 
@@ -217,13 +217,25 @@ def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: 
                     ok = exp is None
                 elif isinstance(exp, bool):
                     ok = bool(got) == exp
-                elif isinstance(exp, (int, float)) and not isinstance(got, bool):
+                elif isinstance(exp, int) and not isinstance(got, bool):
                     got_f = _to_float(got)
                     if got_f is None:
                         ok = False
                     else:
                         exp_f = float(exp)
-                        tol = max(pc.abs_tol, abs(exp_f) * pc.rel_tol)
+                        a_tol = 0.0 if pc.abs_tol is None else pc.abs_tol
+                        r_tol = 0.0 if pc.rel_tol is None else pc.rel_tol
+                        tol = max(a_tol, abs(exp_f) * r_tol)
+                        ok = abs(got_f - exp_f) <= tol
+                elif isinstance(exp, float) and not isinstance(got, bool):
+                    got_f = _to_float(got)
+                    if got_f is None:
+                        ok = False
+                    else:
+                        exp_f = float(exp)
+                        a_tol = 0.01 if pc.abs_tol is None else pc.abs_tol
+                        r_tol = 0.001 if pc.rel_tol is None else pc.rel_tol
+                        tol = max(a_tol, abs(exp_f) * r_tol)
                         ok = abs(got_f - exp_f) <= tol
                 else:
                     ok = str(_norm_cell(got)) == str(_norm_cell(exp))
@@ -278,7 +290,10 @@ def grade_postconditions(task: TaskSpec, answer: dict[str, Any] | None, engine: 
                     else:
                         exp_f = float(pc.expected_scalar)
                         got_f = float(last_scalar)
-                        val_ok = abs(got_f - exp_f) <= max(pc.abs_tol, abs(exp_f) * pc.rel_tol)
+                        is_int = isinstance(pc.expected_scalar, int) and not isinstance(pc.expected_scalar, bool)
+                        a_tol = (0.0 if is_int else 0.01) if pc.abs_tol is None else pc.abs_tol
+                        r_tol = (0.0 if is_int else 0.001) if pc.rel_tol is None else pc.rel_tol
+                        val_ok = abs(got_f - exp_f) <= max(a_tol, abs(exp_f) * r_tol)
                 ok = sla_ok and val_ok
                 if ok:
                     passed_checks += 1

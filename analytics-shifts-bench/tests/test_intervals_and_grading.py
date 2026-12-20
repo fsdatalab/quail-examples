@@ -305,6 +305,44 @@ class TestWritableCloneAndPostconditions(unittest.TestCase):
             null_grade = grade_postconditions(null_task, None, engine)
             self.assertFalse(null_grade.passed)
             self.assertFalse(null_grade.field_results["db:null_sum"]["ok"])
+
+            # Verify exact integer scalar_eq rejects off-by-220 counts (no accidental 0.1% rel_tol)
+            int_exact_task = TaskSpec(
+                task_id="ut_rw_int_exact",
+                track="shift_writes_oltp",
+                shift=3,
+                title="unit test rw int exact",
+                prompt="test",
+                oracle_sql="SELECT 1",
+                oracle_sql_seconds=0.01,
+                writable=True,
+                fields={},
+                postconditions=[
+                    PostconditionSpec(
+                        name="large_count_mismatch",
+                        kind="scalar_eq",
+                        sql="SELECT 613147::int",
+                        expected=613367,
+                    ),
+                    PostconditionSpec(
+                        name="large_count_exact",
+                        kind="scalar_eq",
+                        sql="SELECT 613367::int",
+                        expected=613367,
+                    ),
+                    PostconditionSpec(
+                        name="float_with_default_tol",
+                        kind="scalar_eq",
+                        sql="SELECT 1000.005::numeric",
+                        expected=1000.0,
+                    ),
+                ],
+            )
+            int_grade = grade_postconditions(int_exact_task, None, engine)
+            self.assertFalse(int_grade.passed)
+            self.assertFalse(int_grade.field_results["db:large_count_mismatch"]["ok"])
+            self.assertTrue(int_grade.field_results["db:large_count_exact"]["ok"])
+            self.assertTrue(int_grade.field_results["db:float_with_default_tol"]["ok"])
         finally:
             ws.cleanup()
             proxy.stop()
