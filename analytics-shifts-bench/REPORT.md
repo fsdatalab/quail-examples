@@ -227,14 +227,14 @@ Grounded in real Stack Overflow and DBA Stack Exchange questions using concise 1
 
 ### 6.1 Empirical Model-Separation Screen & Oracle Baselines (`results/shift1e_governance_gemini_screen.jsonl`)
 
-| Task ID | Mode | Oracle Wall (Exec) | Hydrogen `none` | Hydrogen `full` | **Neon `none`** | **Neon `full`** | Separation |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| `gov_rls_index_initplan_partition_sla` | RW (Gov) | `520.0 ms` *(DDL `476.3 ms`)* | `15,522 ms` (P) | `10,277 ms` (P) | **`5,586 ms` (P)** | **`5,894 ms` (P)** | **2.25× faster SQL** |
-| `gov_rls_restrictive_force_owner_leak` | RW (Gov) | `36.1 ms` *(DDL `6.9 ms`)* | `1,162 ms` (P) | `950 ms` (P) | **`858 ms` (P)** | **`537 ms` (P)** | **1.51× faster SQL** (`1.77×` `full`) |
-| `gov_default_privileges_dbt_migrations` | RW (Gov) | `181.7 ms` | `2,218 ms` (P) | `1,632 ms` (P) | **`1,330 ms` (P)** | **`1,462 ms` (P)** | **1.38× faster SQL** (`1.67×` `none`) |
-| `gov_obo_restricted_hard_analytics` | RO (OBO) | `272.8 ms` (`276.1 ms`) | `4,566 ms` (F) | `848 ms` (P) | **`4,462 ms` (F)** | **`426 ms` (P)** | **1.99× faster `full`** (`1.56×` Oracle) |
-| `gov_rbac_noinherit_role_analytics` | RO (RBAC) | `218.7 ms` (`241.4 ms`) | `1,177 ms` (P) | `314 ms` (P) | **`738 ms` (P)** | **`430 ms` (P)** | **1.28× faster avg** (`1.60×` `none`) |
-| **Aggregate (`full`)** | **5 tasks** | **Sum `1.23 s` (Med `218.7 ms`)** | **4/5 · `5,020 ms`** | **5/5 · `2,804 ms`** | **4/5 · `2,128 ms`** | **5/5 · `1,750 ms`** | **1.60× mean · 1.77× med** |
+| Task ID | Mode | Oracle (3× med) | Hydrogen `none` | Hydrogen `full` | **Neon `none`** | **Neon `full`** | Neon `full` / Oracle | Separation |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `gov_rls_index_initplan_partition_sla` | RW (Gov) | `520.0 ms` | `15,522 ms` (P) | `10,277 ms` (P) | **`5,586 ms` (P)** | **`5,894 ms` (P)** | `11.3×` | **2.25× faster SQL** |
+| `gov_rls_restrictive_force_owner_leak` | RW (Gov) | `36.1 ms` | `1,162 ms` (P) | `950 ms` (P) | **`858 ms` (P)** | **`537 ms` (P)** | `14.9×` | **1.51× faster SQL** (`1.77×` `full`) |
+| `gov_default_privileges_dbt_migrations` | RW (Gov) | `181.7 ms` | `2,218 ms` (P) | `1,632 ms` (P) | **`1,330 ms` (P)** | **`1,462 ms` (P)** | `8.0×` | **1.38× faster SQL** (`1.67×` `none`) |
+| `gov_obo_restricted_hard_analytics` | RO (OBO) | `248.7 ms` | `4,566 ms` (F) | `848 ms` (P) | **`4,462 ms` (F)** | **`426 ms` (P)** | `1.7×` | **1.99× faster `full`** |
+| `gov_rbac_noinherit_role_analytics` | RO (RBAC) | `113.9 ms` | `1,177 ms` (P) | `314 ms` (P) | **`738 ms` (P)** | **`430 ms` (P)** | `3.8×` | **1.28× faster avg** (`1.60×` `none`) |
+| **Aggregate (`full`)** | **5 tasks** | **Sum `1.10 s`** | **4/5 · `5,020 ms`** | **5/5 · `14.02 s`** | **4/5 · `2,128 ms`** | **5/5 · `8.75 s`** | **`7.95×`** | **1.60× mean · 1.77× med** |
 
 ---
 

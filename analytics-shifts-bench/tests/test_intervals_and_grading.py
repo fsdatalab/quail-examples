@@ -454,6 +454,7 @@ class TestPromptRealismAndForumReferences(unittest.TestCase):
                     "without granting",
                     "do not manually",
                     "set role",
+                    "i have access to",
                 ):
                     self.assertNotIn(spoiler, low, f"Governance spoiler {spoiler!r} leaked into {gt.task_id}")
                 if not gt.writable:

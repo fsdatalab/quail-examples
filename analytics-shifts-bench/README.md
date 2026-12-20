@@ -188,14 +188,14 @@ full 15M-row Postgres 16 + XFS reflink CoW base:
 
 All 5 tasks use short 1–2 sentence human prompts (zero DDL spoilers or anti-cheat rules) and are benchmarked against 3× median Oracle Wall / Exec timings (`results/shift1e_governance_gemini_screen.jsonl`, 20 rollouts):
 
-| Task ID | Mode | Oracle Wall (Exec) | Hydrogen (`none` / `full`) | **Neon (`none` / `full`)** | Neon vs. Hydrogen |
-| --- | --- | ---: | --- | --- | --- |
-| `gov_rls_index_initplan_partition_sla` | RW (Gov) | `520.0 ms` *(DDL `476.3 ms`)* | P `15,522 ms` / P `10,277 ms` | **P `5,586 ms` / P `5,894 ms`** | **2.25× faster SQL** |
-| `gov_rls_restrictive_force_owner_leak` | RW (Gov) | `36.1 ms` *(DDL `6.9 ms`)* | P `1,162 ms` / P `950 ms` | **P `858 ms` / P `537 ms`** | **1.51× faster SQL** (`1.77×` on `full`) |
-| `gov_default_privileges_dbt_migrations` | RW (Gov) | `181.7 ms` | P `2,218 ms` / P `1,632 ms` | **P `1,330 ms` / P `1,462 ms`** | **1.38× faster SQL** (`1.67×` on `none`) |
-| `gov_obo_restricted_hard_analytics` | RO (OBO) | `272.8 ms` (`276.1 ms`) | F `4,566 ms` / P `848 ms` | **F `4,462 ms` / P `426 ms`** | **1.99× faster on `full`** (`1.56×` Oracle) |
-| `gov_rbac_noinherit_role_analytics` | RO (RBAC) | `218.7 ms` (`241.4 ms`) | P `1,177 ms` / P `314 ms` | **P `738 ms` / P `430 ms`** | **1.28× faster avg** (`1.60×` on `none`, 30q vs 53q) |
-| **Track 1E Summary (`full`)** | **5 tasks** | **Sum `1.23 s` (Med `218.7 ms`)** | **5/5 · Mean `2,804 ms` · Med `950 ms`** | **5/5 · Mean `1,750 ms` · Med `537 ms`** | **1.60× faster mean · 1.77× faster med** |
+| Task ID | Mode | Oracle (3× med) | Hydrogen (`none` / `full`) | **Neon (`none` / `full`)** | Neon `full` / Oracle | Neon vs. Hydrogen |
+| --- | --- | ---: | --- | --- | ---: | --- |
+| `gov_rls_index_initplan_partition_sla` | RW (Gov) | `520.0 ms` | P `15,522 ms` / P `10,277 ms` | **P `5,586 ms` / P `5,894 ms`** | `11.3×` | **2.25× faster SQL** |
+| `gov_rls_restrictive_force_owner_leak` | RW (Gov) | `36.1 ms` | P `1,162 ms` / P `950 ms` | **P `858 ms` / P `537 ms`** | `14.9×` | **1.51× faster SQL** (`1.77×` `full`) |
+| `gov_default_privileges_dbt_migrations` | RW (Gov) | `181.7 ms` | P `2,218 ms` / P `1,632 ms` | **P `1,330 ms` / P `1,462 ms`** | `8.0×` | **1.38× faster SQL** (`1.67×` `none`) |
+| `gov_obo_restricted_hard_analytics` | RO (OBO) | `248.7 ms` | F `4,566 ms` / P `848 ms` | **F `4,462 ms` / P `426 ms`** | `1.7×` | **1.99× faster `full`** |
+| `gov_rbac_noinherit_role_analytics` | RO (RBAC) | `113.9 ms` | P `1,177 ms` / P `314 ms` | **P `738 ms` / P `430 ms`** | `3.8×` | **1.28× faster avg** (`1.60×` `none`) |
+| **Track 1E Summary (`full`)** | **5 tasks** | **Sum `1.10 s` (Med `181.7 ms`)** | **5/5 · Sum `14.02 s` (Med `950 ms`)** | **5/5 · Sum `8.75 s` (Med `537 ms`)** | **`7.95×`** | **1.60× mean · 1.77× med** |
 
 ### Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
 

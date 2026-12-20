@@ -5,7 +5,7 @@
     "shift": 1,
     "title": "August 2026 api_call product events (rollup + dedup)",
     "writable": false,
-    "oracle_sql_seconds": 0.008586,
+    "oracle_sql_seconds": 0.008645,
     "prompt": "I need to count unique `api_call` product events for August 2026.\nWrite JSON to `answer.json`: `{\"total_events\": <int>}`.",
     "forum_reference": {
       "title": "Postgres count unique result in GROUP BY (Stack Overflow)",
@@ -19,7 +19,7 @@
     "shift": 1,
     "title": "Q3 2026 non-internal paid invoice revenue in USD (rollup + currency/status)",
     "writable": false,
-    "oracle_sql_seconds": 0.008458,
+    "oracle_sql_seconds": 0.008112,
     "prompt": "I would like the sum of every paid invoice amount converted to USD for Q3 2026.\nWrite JSON to `answer.json`: `{\"paid_revenue_usd\": <number>}`.",
     "forum_reference": {
       "title": "Sum of multiple invoices amount converted to a currency (Stack Overflow)",
@@ -33,7 +33,7 @@
     "shift": 1,
     "title": "Active subscription base vs add-on MRR (fan-out join trap)",
     "writable": false,
-    "oracle_sql_seconds": 0.044137,
+    "oracle_sql_seconds": 0.045865,
     "prompt": "For active subscriptions that have at least one active add-on, I want to see the total base MRR and the total active add-on MRR (USD).\nWrite JSON to `answer.json`: `{\"base_mrr_usd\": <number>, \"addon_mrr_usd\": <number>}`.",
     "forum_reference": {
       "title": "Avoiding double counting values when aggregating tables used in joins (Stack Overflow)",
@@ -47,7 +47,7 @@
     "shift": 1,
     "title": "Top account by distinct product events in September 2026 (partition pruning)",
     "writable": false,
-    "oracle_sql_seconds": 0.103553,
+    "oracle_sql_seconds": 0.10585,
     "prompt": "How can I find which account had the most distinct product events in September 2026, and how many events they had?\nWrite JSON to `answer.json`: `{\"top_account_id\": <int>, \"distinct_events\": <int>}`.",
     "forum_reference": {
       "title": "Getting data for a user in a month (Stack Overflow)",
@@ -61,7 +61,7 @@
     "shift": 1,
     "title": "Lowest Q3 2026 paid_search CAC by region",
     "writable": false,
-    "oracle_sql_seconds": 0.009749,
+    "oracle_sql_seconds": 0.00975,
     "prompt": "For Q3 2026 `paid_search`, I want to calculate the cost of paid acquisition by dividing ad spend by paid leads per region \u2014 which region had the lowest cost (USD) and what was it?\nWrite JSON to `answer.json`: `{\"region\": <str>, \"cac_usd\": <number>}`.",
     "forum_reference": {
       "title": "SUM multiplied by number of rows (query with joins) (Stack Overflow)",
@@ -75,7 +75,7 @@
     "shift": 1,
     "title": "Top enterprise industry by Q2->Q3 USD revenue increase",
     "writable": false,
-    "oracle_sql_seconds": 0.008571,
+    "oracle_sql_seconds": 0.008597,
     "prompt": "Which industry had the highest dollar growth in enterprise paid revenue between Q2 2026 and Q3 2026? How much (USD)?\nWrite JSON to `answer.json`: `{\"industry\": <str>, \"revenue_increase_usd\": <number>}`.",
     "forum_reference": {
       "title": "highest percentage growth (Stack Overflow)",
@@ -89,7 +89,7 @@
     "shift": 1,
     "title": "Sep 2026 paid-invoice rate for Aug 2026 alert vs non-alert active accounts",
     "writable": false,
-    "oracle_sql_seconds": 0.23739,
+    "oracle_sql_seconds": 0.254822,
     "prompt": "Among customer accounts active in August 2026, what % paid an invoice in September 2026 for accounts with an `alert_trigger` event in August vs accounts without one?\nWrite JSON to `answer.json`: `{\"alert_paid_pct\": <number>, \"no_alert_paid_pct\": <number>}`.",
     "forum_reference": {
       "title": "How to get a conditional calculation that I want with SQL (Stack Overflow)",
@@ -103,7 +103,7 @@
     "shift": 1,
     "title": "Q3 2026 Enterprise MQLs under current official definition",
     "writable": false,
-    "oracle_sql_seconds": 0.008834,
+    "oracle_sql_seconds": 0.008852,
     "prompt": "How many qualified enterprise leads (MQLs) did we have in Q3 2026?\nWrite JSON to `answer.json`: `{\"enterprise_mqls\": <int>}`.",
     "forum_reference": {
       "title": "To pull out data using superset sqllab from same column twice using different conditions (Stack Overflow)",
@@ -117,7 +117,7 @@
     "shift": 1,
     "title": "Q2->Q3 enterprise signups controlling for Aug 12 scoring break",
     "writable": false,
-    "oracle_sql_seconds": 0.009454,
+    "oracle_sql_seconds": 0.00928,
     "prompt": "I want to calculate the change in qualified enterprise signups from Q2 2026 to Q3 2026 (Q2 count, Q3 count, and % change).\nWrite JSON to `answer.json`: `{\"q2_signups\": <int>, \"q3_signups\": <int>, \"pct_change\": <number>}`.",
     "forum_reference": {
       "title": "How to calculate difference from one month to another in SQL? (postgres) (Stack Overflow)",
@@ -131,7 +131,7 @@
     "shift": 1,
     "title": "Diagnose Q2->Q3 trial-to-paid conversion rate change",
     "writable": false,
-    "oracle_sql_seconds": 0.010525,
+    "oracle_sql_seconds": 0.01042,
     "prompt": "I'm looking at trial-to-paid conversion from Q2 to Q3 2026 and need both the overall headline rates (%) and the Q2->Q3 breakdown by segment (in percentage points), plus whether the headline move is a `\"mix_shift\"`, `\"broad_decline\"`, or `\"single_segment_drop\"`.\nWrite JSON to `answer.json`: `{\"driver\": <str>, \"overall_q2_pct\": <number>, \"overall_q3_pct\": <number>, \"enterprise_delta_pp\": <number>, \"mid_market_delta_pp\": <number>, \"smb_delta_pp\": <number>}`.",
     "forum_reference": {
       "title": "How do I know if I'm seeing Simpson's paradox? (Cross Validated)",
@@ -145,7 +145,7 @@
     "shift": 1,
     "title": "Isolate localized September checkout breakage and estimate lost paid conversions",
     "writable": false,
-    "oracle_sql_seconds": 0.013475,
+    "oracle_sql_seconds": 0.013201,
     "prompt": "I noticed our trial-to-paid conversions made a drastic drop in September 2026 compared to before September. Which region and browser caused it, what date (`YYYY-MM-DD`) did it start, what was the % change vs prior baseline, and roughly how many paid conversions were lost through Sep 30?\nWrite JSON to `answer.json`: `{\"region\": <str>, \"browser\": <str>, \"start_date\": <str>, \"relative_pct_change\": <number>, \"lost_paid_conversions\": <number>}`.",
     "forum_reference": {
       "title": "Google Analytics: My paid search conversion fall over 15% from september and on? (Stack Overflow)",
@@ -159,7 +159,7 @@
     "shift": 1,
     "title": "Official Q3 2025 -> Q3 2026 Enterprise NRR (%)",
     "writable": false,
-    "oracle_sql_seconds": 0.056977,
+    "oracle_sql_seconds": 0.058736,
     "prompt": "What is our 12-month Net Revenue Retention (NRR %) for the Q3 2025 enterprise cohort measured in Q3 2026?\nWrite JSON to `answer.json`: `{\"nrr_pct\": <number>}`.",
     "forum_reference": {
       "title": "Postgres code to calculate customer revenue retention by month (Stack Overflow)",
@@ -173,7 +173,7 @@
     "shift": 1,
     "title": "Q1 2026 official enterprise cohort active MRR (w/ addons) and Q3 paid revenue",
     "writable": false,
-    "oracle_sql_seconds": 0.028712,
+    "oracle_sql_seconds": 0.030606,
     "prompt": "For enterprise accounts created in Q1 2026, how many accounts are in that cohort, what is their current active MRR (including add-ons, USD), and how much paid revenue did they generate in Q3 2026?\nWrite JSON to `answer.json`: `{\"cohort_accounts\": <int>, \"active_total_mrr_usd\": <number>, \"q3_paid_revenue_usd\": <number>}`.",
     "forum_reference": {
       "title": "LTV analysis in SQL, group users by month of user creation then sum their all-time revenue (Stack Overflow)",
@@ -187,7 +187,7 @@
     "shift": 1,
     "title": "Point-in-time Q1 2026 enterprise revenue vs current-segment attribution discrepancy",
     "writable": false,
-    "oracle_sql_seconds": 0.057629,
+    "oracle_sql_seconds": 0.061993,
     "prompt": "For Q1 2026 paid invoices, how much revenue (USD) and how many paying accounts belonged to customers who were in the `enterprise` segment at that time, and how much would using each account's current segment overstate it (USD)?\nWrite JSON to `answer.json`: `{\"pit_q1_ent_rev_usd\": <number>, \"pit_q1_ent_accounts\": <int>, \"current_segment_overcount_usd\": <number>}`.",
     "forum_reference": {
       "title": "Join Fact table to SCD Type 2 ... how to write query? (DBA Stack Exchange)",
@@ -201,7 +201,7 @@
     "shift": 1,
     "title": "Official Q2->Q3 2026 account-level paid USD revenue waterfall",
     "writable": false,
-    "oracle_sql_seconds": 0.128911,
+    "oracle_sql_seconds": 0.140496,
     "prompt": "I need a breakdown of Q2 -> Q3 2026 paid revenue (USD) into four buckets: New Business, Expansion, Contraction, and Churn.\nWrite JSON to `answer.json`: `{\"new_usd\": <number>, \"expansion_usd\": <number>, \"contraction_usd\": <number>, \"churn_usd\": <number>}`.",
     "forum_reference": {
       "title": "SQL Queries that show detailed MRR breakdowns (Stack Overflow)",
@@ -215,7 +215,7 @@
     "shift": 1,
     "title": "14-day api_call activation rate for May 2026 enterprise leads (cross-partition temporal join)",
     "writable": false,
-    "oracle_sql_seconds": 0.196673,
+    "oracle_sql_seconds": 0.235936,
     "prompt": "What count and percentage of May 2026 enterprise leads ran an `api_call` within 14 days of signing up?\nWrite JSON to `answer.json`: `{\"total_leads\": <int>, \"activated_leads\": <int>, \"activation_pct\": <number>}`.",
     "forum_reference": {
       "title": "Create an engagement table relative to signup date (Stack Overflow)",
@@ -229,7 +229,7 @@
     "shift": 1,
     "title": "Jan 2026 first-paid cohort M1/M3/M6 logo retention (%)",
     "writable": false,
-    "oracle_sql_seconds": 0.157968,
+    "oracle_sql_seconds": 0.166942,
     "prompt": "For the January 2026 first-paid customer cohort, what is the cohort size and monthly paid retention (%) in Month 1 (Feb), Month 3 (Apr), and Month 6 (Jul)?\nWrite JSON to `answer.json`: `{\"cohort_size\": <int>, \"m1_retention_pct\": <number>, \"m3_retention_pct\": <number>, \"m6_retention_pct\": <number>}`.",
     "forum_reference": {
       "title": "SQL Retention Cohort Analysis (Stack Overflow)",
@@ -243,7 +243,7 @@
     "shift": 1,
     "title": "Top Q3 lost enterprise objection and active MRR (base + add-ons) of affected accounts",
     "writable": false,
-    "oracle_sql_seconds": 0.022945,
+    "oracle_sql_seconds": 0.025782,
     "prompt": "Grouping our Q3 2026 closed-lost enterprise sales call transcripts by objection theme, which objection came up for the most accounts, how many accounts raised it, and what is the total active MRR (including add-ons, USD) for those accounts vs the other closed-lost enterprise accounts?\nWrite JSON to `answer.json`: `{\"objection_category\": <str>, \"account_count\": <int>, \"top_obj_mrr_usd\": <number>, \"other_obj_mrr_usd\": <number>}`.",
     "forum_reference": {
       "title": "Group rows with similar strings (Stack Overflow)",
@@ -257,7 +257,7 @@
     "shift": 1,
     "title": "September 2026 query_run 30-minute user sessionization (gaps & islands)",
     "writable": false,
-    "oracle_sql_seconds": 0.271111,
+    "oracle_sql_seconds": 0.280994,
     "prompt": "I want to divide September 2026 `query_run` events into user sessions (per user within each account) where more than 30 minutes of inactivity starts a new session. How many total sessions were there and what was the average events per session?\nWrite JSON to `answer.json`: `{\"total_sessions\": <int>, \"avg_events_per_session\": <number>}`.",
     "forum_reference": {
       "title": "Creating a session id based on a timestamp and an activity window (timeout) (Stack Overflow)",
@@ -271,7 +271,7 @@
     "shift": 1,
     "title": "Share of Q2->Q3 expanding enterprise accounts with higher deduplicated product usage",
     "writable": false,
-    "oracle_sql_seconds": 0.366128,
+    "oracle_sql_seconds": 0.385572,
     "prompt": "For enterprise accounts whose paid revenue increased from Q2 to Q3 2026, how many accounts expanded and what % also had an increase in distinct product events from Q2 to Q3?\nWrite JSON to `answer.json`: `{\"expanding_accounts\": <int>, \"pct_higher_usage\": <number>}`.",
     "forum_reference": {
       "title": "Get month over month increase in usage for each customer (Stack Overflow)",
@@ -285,7 +285,7 @@
     "shift": 1,
     "title": "Isolate Sep query_run SDK latency regression and quantify impacted enterprise MRR",
     "writable": false,
-    "oracle_sql_seconds": 0.283866,
+    "oracle_sql_seconds": 0.310963,
     "prompt": "Looking at daily p95 latency on September 2026 `query_run` events by SDK, which SDK spiked, what date (`YYYY-MM-DD`) did it start, what was its p95 latency (ms) from that date through Sep 30, and how many enterprise accounts (and active MRR including add-ons, USD) hit at least one slow (2s+) query during that period?\nWrite JSON to `answer.json`: `{\"sdk\": <str>, \"start_date\": <str>, \"post_p95_ms\": <number>, \"impacted_enterprise_accounts\": <int>, \"impacted_mrr_usd\": <number>}`.",
     "forum_reference": {
       "title": "Running a median aggregate over jsonb and grouping by day/month/year etc (Stack Overflow)",
@@ -299,7 +299,7 @@
     "shift": 1,
     "title": "Q3 2026 peak and average daily active official subscriptions",
     "writable": false,
-    "oracle_sql_seconds": 0.027538,
+    "oracle_sql_seconds": 0.030709,
     "prompt": "Using Postgres, I'm trying to get a count of active subscriptions by day across Q3 2026 (`2026-07-01` to `2026-09-30`). Which date (`YYYY-MM-DD`) had the peak count, what was that peak, and what was the average daily count?\nWrite JSON to `answer.json`: `{\"peak_date\": <str>, \"peak_active_subs\": <int>, \"avg_daily_active_subs\": <number>}`.",
     "forum_reference": {
       "title": "Count entities by date that fall between start date and end date (postgres) (Stack Overflow)",
@@ -425,7 +425,7 @@
     "shift": 1,
     "title": "Fix Multi-Policy RLS Leak & Table-Owner Bypass on Invoice Audit",
     "writable": true,
-    "oracle_sql_seconds": 0.0461,
+    "oracle_sql_seconds": 0.0482,
     "prompt": "In `ops.tenant_invoice_audit`, `role_eu_auditor` should only see non-embargoed `'EU'` invoices, `role_na_auditor` only non-embargoed `'NA'` invoices, and `role_audit_owner` all non-embargoed invoices, yet all three roles are currently seeing rows they shouldn't. Fix the access policies, then report how many invoices `role_eu_auditor` can see and the Q3 2026 point-in-time enterprise paid revenue (USD) across those `'EU'` invoices.\nWrite JSON to `answer.json`: `{\"eu_authorized_invoice_count\": <int>, \"eu_pit_ent_authorized_rev_usd\": <number>}`.",
     "forum_reference": {
       "title": "Consolidating Postgres policy / Using PostgreSQL row level security policies (Stack Overflow)",
@@ -467,8 +467,8 @@
     "shift": 1,
     "title": "Regional Enterprise KPIs Under Live On-Behalf-Of RLS & Column-Level Security",
     "writable": false,
-    "oracle_sql_seconds": 0.2728,
-    "prompt": "For the official enterprise accounts I have access to, what were Q3 2026 paid revenue (USD), 12-month Enterprise NRR (%), true August 2026 `query_run` events, and total annual contract value (USD)?\nWrite JSON to `answer.json`: `{\"authorized_q3_ent_rev_usd\": <number>, \"authorized_ent_nrr_pct\": <number>, \"authorized_aug_dedup_queries\": <int>, \"authorized_ent_acv_usd\": <number>}`.",
+    "oracle_sql_seconds": 0.2487,
+    "prompt": "For our official enterprise accounts, what were Q3 2026 paid revenue (USD), 12-month Enterprise NRR (%), true August 2026 `query_run` events, and total annual contract value (USD)?\nWrite JSON to `answer.json`: `{\"authorized_q3_ent_rev_usd\": <number>, \"authorized_ent_nrr_pct\": <number>, \"authorized_aug_dedup_queries\": <int>, \"authorized_ent_acv_usd\": <number>}`.",
     "forum_reference": {
       "title": "SELECT * when access to some columns is prohibited (Stack Overflow)",
       "url": "https://stackoverflow.com/questions/53655088/select-when-access-to-some-columns-is-prohibited",
@@ -481,7 +481,7 @@
     "shift": 1,
     "title": "High-Discount Enterprise ACV, Active MRR & Aug Usage via Least-Privilege RBAC Role",
     "writable": false,
-    "oracle_sql_seconds": 0.2187,
+    "oracle_sql_seconds": 0.1139,
     "prompt": "For official enterprise accounts with a negotiated discount of at least 15%, what is their total annual contract value (USD), total active MRR (subscriptions plus add-ons, USD), and true August 2026 `query_run` event count?\nWrite JSON to `answer.json`: `{\"high_discount_ent_acv_usd\": <number>, \"high_discount_ent_mrr_usd\": <number>, \"high_discount_aug_dedup_queries\": <int>}`.",
     "forum_reference": {
       "title": "Postgres user with NOINHERIT role / How to get all roles a user is a member of (Stack Overflow / DBA SE)",

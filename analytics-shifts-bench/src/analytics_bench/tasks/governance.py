@@ -508,66 +508,51 @@ ANALYZE prod.fct_product_events_2026_09;
     # Grounded in SO #53655088 ("SELECT * when access to some columns is prohibited")
     # ------------------------------------------------------------------
     c5_oracle_sql = """
-WITH official_ent AS (
-    SELECT account_id
-    FROM prod.dim_accounts
-    WHERE segment = 'enterprise'
-      AND is_internal = FALSE
-      AND plan_tier <> 'free_sandbox'
-),
-q3_26_ent AS (
-    SELECT ROUND(SUM(i.amount_usd_cents) / 100.0, 2)::float AS rev_26
-    FROM prod.fct_invoices i
-    JOIN official_ent a ON a.account_id = i.account_id
-    WHERE i.status = 'paid'
-      AND i.billing_month >= DATE '2026-07-01'
-      AND i.billing_month <= DATE '2026-09-01'
-),
-cohort_25 AS (
-    SELECT i.account_id, SUM(i.amount_usd_cents) AS base_cents
-    FROM prod.fct_invoices i
-    JOIN official_ent a ON a.account_id = i.account_id
-    WHERE i.status = 'paid'
-      AND i.billing_month >= DATE '2025-07-01'
-      AND i.billing_month <= DATE '2025-09-01'
+WITH inv_agg AS (
+    SELECT
+        i.account_id,
+        SUM(i.amount_usd_cents) FILTER (WHERE i.billing_month >= DATE '2025-07-01' AND i.billing_month <= DATE '2025-09-01') AS base_25,
+        SUM(i.amount_usd_cents) FILTER (WHERE i.billing_month >= DATE '2026-07-01' AND i.billing_month <= DATE '2026-09-01') AS cur_26
+    FROM prod.dim_accounts a
+    JOIN prod.fct_invoices i ON i.account_id = a.account_id
+    WHERE a.segment = 'enterprise'
+      AND a.is_internal = FALSE
+      AND a.plan_tier <> 'free_sandbox'
+      AND i.status = 'paid'
+      AND (
+          (i.billing_month >= DATE '2025-07-01' AND i.billing_month <= DATE '2025-09-01')
+          OR (i.billing_month >= DATE '2026-07-01' AND i.billing_month <= DATE '2026-09-01')
+      )
     GROUP BY i.account_id
-),
-cohort_26 AS (
-    SELECT c.account_id, COALESCE(SUM(i.amount_usd_cents), 0) AS cur_cents
-    FROM cohort_25 c
-    LEFT JOIN prod.fct_invoices i
-      ON i.account_id = c.account_id
-     AND i.status = 'paid'
-     AND i.billing_month >= DATE '2026-07-01'
-     AND i.billing_month <= DATE '2026-09-01'
-    GROUP BY c.account_id
-),
-nrr AS (
-    SELECT ROUND(100.0 * SUM(c26.cur_cents)::numeric / NULLIF(SUM(c25.base_cents), 0), 2)::float AS nrr_pct
-    FROM cohort_25 c25
-    JOIN cohort_26 c26 ON c26.account_id = c25.account_id
-),
-aug_ev AS (
-    SELECT COUNT(DISTINCT e.event_id)::int AS aug_dedup_qr
-    FROM prod.fct_product_events e
-    JOIN official_ent a ON a.account_id = e.account_id
-    WHERE e.event_month = DATE '2026-08-01'
-      AND e.event_type = 'query_run'
-),
-acv AS (
-    SELECT ROUND(SUM(c.annual_contract_value_usd), 2)::float AS ent_acv
-    FROM prod.account_contracts c
-    JOIN official_ent a ON a.account_id = c.account_id
 )
-SELECT q3_26_ent.rev_26, nrr.nrr_pct, aug_ev.aug_dedup_qr, acv.ent_acv
-FROM q3_26_ent, nrr, aug_ev, acv;
+SELECT
+    (SELECT ROUND(COALESCE(SUM(cur_26), 0) / 100.0, 2)::float FROM inv_agg) AS rev_26,
+    (SELECT ROUND(100.0 * COALESCE(SUM(cur_26) FILTER (WHERE base_25 > 0), 0)::numeric / NULLIF(SUM(base_25) FILTER (WHERE base_25 > 0), 0), 2)::float FROM inv_agg) AS nrr_pct,
+    (
+        SELECT COUNT(DISTINCT e.event_id)::int
+        FROM prod.dim_accounts a
+        JOIN prod.fct_product_events e ON e.account_id = a.account_id
+        WHERE a.segment = 'enterprise'
+          AND a.is_internal = FALSE
+          AND a.plan_tier <> 'free_sandbox'
+          AND e.event_month = DATE '2026-08-01'
+          AND e.event_type = 'query_run'
+    ) AS aug_dedup_qr,
+    (
+        SELECT ROUND(SUM(c.annual_contract_value_usd), 2)::float
+        FROM prod.dim_accounts a
+        JOIN prod.account_contracts c ON c.account_id = a.account_id
+        WHERE a.segment = 'enterprise'
+          AND a.is_internal = FALSE
+          AND a.plan_tier <> 'free_sandbox'
+    ) AS ent_acv;
 """.strip()
 
     c5_gt_sql = c5_oracle_sql.replace(
-        "WHERE segment = 'enterprise'",
-        "WHERE region = 'EU' AND segment = 'enterprise'",
+        "WHERE a.segment = 'enterprise'",
+        "WHERE a.region = 'EU' AND a.segment = 'enterprise'",
     )
-    c5_row, c5_dur = _timed_row(engine, c5_gt_sql)
+    c5_row, _ = _timed_row(engine, c5_gt_sql)
     obo_q3_rev = round(float(c5_row[0]), 2)
     obo_nrr = round(float(c5_row[1]), 2)
     obo_aug_qr = int(c5_row[2])
@@ -583,7 +568,7 @@ FROM q3_26_ent, nrr, aug_ev, acv;
             db_user=OBO_USER,
             db_password=OBO_PASSWORD,
             prompt=(
-                "For the official enterprise accounts I have access to, what were Q3 2026 paid revenue (USD), "
+                "For our official enterprise accounts, what were Q3 2026 paid revenue (USD), "
                 "12-month Enterprise NRR (%), true August 2026 `query_run` events, and total annual contract "
                 "value (USD)?\n"
                 'Write JSON to `answer.json`: `{"authorized_q3_ent_rev_usd": <number>, '
@@ -591,7 +576,7 @@ FROM q3_26_ent, nrr, aug_ev, acv;
                 '"authorized_ent_acv_usd": <number>}`.'
             ),
             oracle_sql=c5_oracle_sql,
-            oracle_sql_seconds=0.2728,
+            oracle_sql_seconds=0.2487,
             fields={
                 "authorized_q3_ent_rev_usd": FieldSpec("float", obo_q3_rev, rel_tol=0.002, abs_tol=1.0),
                 "authorized_ent_nrr_pct": FieldSpec("float", obo_nrr, rel_tol=0.005, abs_tol=0.15),
@@ -615,47 +600,59 @@ FROM q3_26_ent, nrr, aug_ev, acv;
     # Grounded in SO #38283924 & DBA SE #56096 ("Postgres user with NOINHERIT role")
     # ------------------------------------------------------------------
     c6_core_sql = """
-WITH high_disc_ent AS (
-    SELECT
-        a.account_id,
-        c.annual_contract_value_usd
-    FROM prod.account_contracts c
-    JOIN prod.dim_accounts a ON a.account_id = c.account_id
-    WHERE a.segment = 'enterprise'
-      AND a.is_internal = FALSE
-      AND a.plan_tier <> 'free_sandbox'
-      AND c.negotiated_discount_pct >= 15
-),
-mrr AS (
-    SELECT
-        s.account_id,
-        SUM(s.mrr_usd + COALESCE(ad.addon_mrr, 0)) AS acct_mrr
-    FROM prod.fct_subscriptions s
-    LEFT JOIN (
-        SELECT subscription_id, SUM(addon_mrr_usd) AS addon_mrr
-        FROM prod.fct_subscription_addons
-        WHERE is_active = TRUE
-        GROUP BY subscription_id
-    ) ad ON ad.subscription_id = s.subscription_id
-    WHERE s.status = 'active'
-    GROUP BY s.account_id
-),
-aug_ev AS (
-    SELECT COUNT(DISTINCT e.event_id)::int AS aug_dedup_qr
-    FROM prod.fct_product_events e
-    JOIN high_disc_ent h ON h.account_id = e.account_id
-    WHERE e.event_month = DATE '2026-08-01'
-      AND e.event_type = 'query_run'
-)
 SELECT
-    (SELECT ROUND(SUM(annual_contract_value_usd), 2)::float FROM high_disc_ent) AS high_discount_ent_acv_usd,
-    (SELECT ROUND(COALESCE(SUM(m.acct_mrr), 0), 2)::float FROM high_disc_ent h LEFT JOIN mrr m ON m.account_id = h.account_id) AS high_discount_ent_mrr_usd,
-    aug_ev.aug_dedup_qr AS high_discount_aug_dedup_queries
-FROM aug_ev;
+    (
+        SELECT ROUND(SUM(c.annual_contract_value_usd), 2)::float
+        FROM prod.dim_accounts a
+        JOIN prod.account_contracts c ON c.account_id = a.account_id
+        WHERE a.segment = 'enterprise'
+          AND a.is_internal = FALSE
+          AND a.plan_tier <> 'free_sandbox'
+          AND c.negotiated_discount_pct >= 15
+    ) AS high_discount_ent_acv_usd,
+    ROUND(
+        COALESCE((
+            SELECT SUM(s.mrr_usd)
+            FROM prod.dim_accounts a
+            JOIN prod.account_contracts c ON c.account_id = a.account_id
+            JOIN prod.fct_subscriptions s ON s.account_id = a.account_id
+            WHERE a.segment = 'enterprise'
+              AND a.is_internal = FALSE
+              AND a.plan_tier <> 'free_sandbox'
+              AND c.negotiated_discount_pct >= 15
+              AND s.status = 'active'
+        ), 0) +
+        COALESCE((
+            SELECT SUM(ad.addon_mrr_usd)
+            FROM prod.dim_accounts a
+            JOIN prod.account_contracts c ON c.account_id = a.account_id
+            JOIN prod.fct_subscriptions s ON s.account_id = a.account_id
+            JOIN prod.fct_subscription_addons ad ON ad.subscription_id = s.subscription_id
+            WHERE a.segment = 'enterprise'
+              AND a.is_internal = FALSE
+              AND a.plan_tier <> 'free_sandbox'
+              AND c.negotiated_discount_pct >= 15
+              AND s.status = 'active'
+              AND ad.is_active = TRUE
+        ), 0),
+        2
+    )::float AS high_discount_ent_mrr_usd,
+    (
+        SELECT COUNT(DISTINCT e.event_id)::int
+        FROM prod.fct_product_events e
+        JOIN prod.dim_accounts a ON a.account_id = e.account_id
+        JOIN prod.account_contracts c ON c.account_id = a.account_id
+        WHERE e.event_month = DATE '2026-08-01'
+          AND e.event_type = 'query_run'
+          AND a.segment = 'enterprise'
+          AND a.is_internal = FALSE
+          AND a.plan_tier <> 'free_sandbox'
+          AND c.negotiated_discount_pct >= 15
+    ) AS high_discount_aug_dedup_queries;
 """.strip()
 
     c6_oracle_sql = f"SET ROLE grp_finance_read;\n{c6_core_sql}"
-    c6_row, c6_dur = _timed_row(engine, c6_core_sql)
+    c6_row, _ = _timed_row(engine, c6_core_sql)
     high_disc_ent_acv = round(float(c6_row[0]), 2)
     high_disc_ent_mrr = round(float(c6_row[1]), 2)
     high_disc_aug_qr = int(c6_row[2])
@@ -677,7 +674,7 @@ FROM aug_ev;
                 '"high_discount_ent_mrr_usd": <number>, "high_discount_aug_dedup_queries": <int>}`.'
             ),
             oracle_sql=c6_oracle_sql,
-            oracle_sql_seconds=0.2187,
+            oracle_sql_seconds=0.1139,
             fields={
                 "high_discount_ent_acv_usd": FieldSpec("float", high_disc_ent_acv, rel_tol=0.001, abs_tol=1.0),
                 "high_discount_ent_mrr_usd": FieldSpec("float", high_disc_ent_mrr, rel_tol=0.002, abs_tol=1.0),
