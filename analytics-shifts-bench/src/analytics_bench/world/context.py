@@ -4,7 +4,6 @@ Modes:
   - none:           no context files written
   - semantic_only:  deterministic YAML semantic layer only (tables/metrics)
   - full:           semantic layer + operational notes + performance/rollup guide + skills
-  - stale_t1:       outdated T1 context layer (for Shift 2A: Context Curation)
 """
 
 from __future__ import annotations
@@ -34,14 +33,6 @@ def write_context_layer(cfg: WorldConfig, out_dir: Path, mode: str) -> Path | No
         (skills_dir / "diagnose_funnel_dip.md").write_text(
             _skill_diagnose_funnel(cfg), encoding="utf-8"
         )
-        return out_dir
-
-    if mode == "stale_t1":
-        (out_dir / "semantic_models.yml").write_text(_semantic_yaml_stale_t1(cfg), encoding="utf-8")
-        (out_dir / "operational_notes.md").write_text(
-            _operational_notes_stale_t1(cfg), encoding="utf-8"
-        )
-        (out_dir / "performance_guide.md").write_text(_performance_guide_full(cfg), encoding="utf-8")
         return out_dir
 
     raise ValueError(f"Unknown context mode: {mode!r}")
@@ -244,46 +235,4 @@ def _skill_diagnose_funnel(cfg: WorldConfig) -> str:
 - Engineering/GTM change logs: `ops.slack_messages` and `ops.dbt_pull_requests`.
 - Granular funnel dimensions (including `browser` and `lead_score`): `prod.fct_leads` (excludes `is_test_account = TRUE` and `status = 'spam'`).
 - Lost enterprise deal context: `gtm.call_transcripts` (keyed by `account_id`).
-"""
-
-
-def _semantic_yaml_stale_t1(cfg: WorldConfig) -> str:
-    return f"""# Semantic Layer (v1 - Q1 2026 -- STALE, NEEDS CURATION)
-semantic_models:
-  - name: crm_leads
-    table: raw.salesforce_leads_v1
-    grain: one row per lead_id
-    dimensions: [created_date, segment, region, channel, status]
-    measures:
-      - name: qualified_leads
-        synonyms: ["MQLs", "enterprise signups (when segment = 'enterprise')"]
-        agg: count_distinct
-        expr: >-
-          CASE WHEN lead_score >= {cfg.old_enterprise_score_threshold}
-                AND is_test_account = FALSE
-               THEN lead_id END
-
-  - name: billing_revenue
-    table: legacy.mrr_snapshot_old
-    measures:
-      - name: official_enterprise_nrr_pct
-        description: "12-month Net Revenue Retention for enterprise accounts."
-        expr: "SUM(current_qtr_rev) / NULLIF(SUM(base_qtr_rev), 0) * 100.0"
-
-  - name: product_usage
-    table: prod.fct_product_events
-    measures:
-      - name: total_events
-        expr: "COUNT(*)"
-"""
-
-
-def _operational_notes_stale_t1(cfg: WorldConfig) -> str:
-    _ = cfg
-    return """# Operational Context (Q1 2026 -- STALE)
-
-- Primary CRM leads table is `raw.salesforce_leads_v1`.
-- Enterprise MQLs use the standard `lead_score` threshold defined in `semantic_models.yml`.
-- Finance tracks historical MRR snapshots in `legacy.mrr_snapshot_old`.
-- No known duplicate ingestion incidents in `prod.fct_product_events`.
 """

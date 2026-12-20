@@ -127,7 +127,7 @@ class WorldConfig:
     bug_browser: str = "Safari"
     bug_drop_multiplier: float = 0.22  # ~78% drop in trial->paid conversion
 
-    # Planted Shift 1B/2B: Simpson's paradox in Q3 vs Q2 trial->paid conversion
+    # Planted Shift 1B/1C: Simpson's paradox in Q3 vs Q2 trial->paid conversion
     # Every segment improves in Q3, while SMB promo volume surge pulls headline DOWN.
     simpson_smb_q3_multiplier: float = 2.9
 
@@ -135,7 +135,7 @@ class WorldConfig:
     top_objection_key: str = "sso_audit_compliance"
     top_objection_label: str = "SSO & Audit Log Compliance"
 
-    # Planted Shift 2B: SDK p95 latency regression inside payload_json in Sep 2026
+    # Planted Shift 1C: SDK p95 latency regression inside payload_json in Sep 2026
     latency_bug_start_date: str = "2026-09-11"
     latency_bug_sdk: str = "py-2.5"
     latency_bug_spike_ms: int = 1650

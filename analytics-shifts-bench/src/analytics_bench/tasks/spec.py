@@ -42,7 +42,7 @@ class PostconditionSpec:
 @dataclass
 class TaskSpec:
     task_id: str
-    track: str  # "shift1a_index", "shift1b_consensus", "shift1c_hard_sql", "shift1d_writes_oltp", "shift1e_governance", "shift2a_curation", "shift2c_traces"
+    track: str  # "shift1a_index", "shift1b_consensus", "shift1c_hard_sql", "shift1d_writes_oltp", "shift1e_governance"
     shift: int
     title: str
     prompt: str

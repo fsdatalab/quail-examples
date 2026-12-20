@@ -1,12 +1,12 @@
 # Analytics Shifts Benchmark (`analytics-shifts-bench`) — Final Technical Report
 
-**Version:** v8 (Final, 5-Model Cross-Provider Matrix) · **Repository:** `fsdatalab/quail-examples` (`analytics-shifts-bench/`) · **Seed:** `42` · **Evaluation Matrix:** 30 Core Tasks × 5 Models × 2 Contexts = **300 Agent Rollouts + 30 Verified Executable Oracle Rollouts (330 Total)** + Shift 2A (Context Curation) + Shift 2C (Trace Analytics).
+**Version:** v8 (Final, 5-Model Cross-Provider Matrix + Shift 1E Governance Screening) · **Repository:** `fsdatalab/quail-examples` (`analytics-shifts-bench/`) · **Seed:** `42` · **Evaluation Matrix:** 30 Core Tasks (Tracks 1A–1D) × 5 Models × 2 Contexts = **300 Agent Rollouts + 30 Verified Executable Oracle Rollouts (330 Total)** + 5 Track 1E Governance Tasks (35 Shift 1 Core Tasks Total).
 
 ---
 
 ## 1. Executive Summary
 
-`analytics-shifts-bench` evaluates autonomous database and analytics agents across the **Three Left Shifts** (*Context-as-Index*, *Context-as-Consensus*, *Hard Multi-Step Analytics*, *Operational OLTP/ETL/DBA Writes*, *Context Curation*, and *Trace Analytics*) on a full-scale, **14.96M-row, 59-leaf-table stock PostgreSQL 16** enterprise SaaS warehouse.
+`analytics-shifts-bench` evaluates autonomous database and analytics agents across **Shift 1** (*Context-as-Index*, *Context-as-Consensus*, *Hard Multi-Step Analytics*, *Operational OLTP/ETL/DBA Writes*, and *Lowest-Layer Postgres Governance & Privileged Analytics*) on a full-scale, **14.96M-row, 59-leaf-table stock PostgreSQL 16** enterprise SaaS warehouse.
 
 ### Headline Results (v8 Final, Un-Hinted Forum-Grounded 30-Task Suite)
 
@@ -52,7 +52,7 @@ Built deterministically via `WorldConfig.from_seed(42)` (`src/analytics_bench/wo
 ### 2.3 Metered Bash-Only Agent Harness & Toggleable Context Layer
 
 - **Harness (`src/analytics_bench/harness/`):** Agents receive a single `bash` tool and interact with PostgreSQL exclusively through a metered `sql` CLI (`sql "..."`, `sql --json`, `sql --explain`, `sql -f`) backed by `MeteredSqlProxy`. Every query's `[t_start, t_end]` is recorded server-side on a monotonic clock; parallel evaluations serialize DB execution via `exec_lock` for uncontended timing.
-- **Context Layer (`src/analytics_bench/world/context.py`):** Toggleable `./context/` workspace directory supporting `none`, `full`, `semantic_only`, and `stale_t1` (Q1 stale docs for Shift 2A curation). Includes warehouse catalog/rollup pointers, metric consensus docs, `operational_notes.md`, and `oltp_runbooks.md`.
+- **Context Layer (`src/analytics_bench/world/context.py`):** Toggleable `./context/` workspace directory supporting `none`, `full`, and `semantic_only`. Includes warehouse catalog/rollup pointers, metric consensus docs, `operational_notes.md`, and `oltp_runbooks.md`.
 
 ### 2.4 Forum-Grounded, Un-Hinted Prompt Design (All 30 Tasks)
 
@@ -238,31 +238,7 @@ Grounded in real Stack Overflow and DBA Stack Exchange questions using concise 1
 
 ---
 
-## 7. Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
-
-### 7.1 Shift 2A — Context Curation (`results/shift2a_curation.json`)
-
-Each curator agent updates a stale Q1 `./context/` directory using `ops.dbt_pull_requests`, `ops.slack_messages`, and live warehouse inspection; the updated context is then evaluated by a fixed downstream analyst (`gemini-4-hydrogen`) on 4 drift-affected tasks:
-
-| Curator Model | Curator SQL / Turns | Stale Downstream (4 tasks) | Curated Downstream (4 tasks) | Downstream SQL Speedup | Downstream Query Reduction |
-| --- | --- | --- | --- | ---: | ---: |
-| `gemini-3.1-flash-lite` | 43.8 ms / 13 turns | 4/4 · `1,091.3 ms` (`12.5` q/task) | 4/4 · `1,240.6 ms` (`12.0` q/task) | 0.88× (no gain) | −4% |
-| `gemini-4-hydrogen` | 743.0 ms / 16 turns | 4/4 · `1,102.9 ms` (`12.5` q/task) | 4/4 · `1,143.6 ms` (`12.2` q/task) | 0.96× (flat) | −2% |
-| **`gemini-4-neon`** | **743.3 ms / 13 turns** | **4/4 · `2,436.6 ms` (`15.0` q/task)** | **4/4 · `484.5 ms` (`7.5` q/task)** | **5.03× faster** | **−50% queries** |
-
-### 7.2 Shift 2C — Trace Analytics (`results/shift2c_runs.jsonl`)
-
-Ingests real agent JSONL traces into `traces.agent_runs` and `traces.sql_executions` and evaluates 3 analytical tasks (`2c_context_ablation_summary`, `2c_deprecated_table_audit`, `2c_most_expensive_task`):
-
-| Model | Pass Rate | Total SQL (3 tasks) | Mean SQL / Task | Mean Queries / Task |
-| --- | ---: | ---: | ---: | ---: |
-| `gemini-3.1-flash-lite` | 3/3 (100%) | 201.4 ms | 67.1 ms | 5.0 |
-| `gemini-4-hydrogen` | 3/3 (100%) | 165.4 ms | 55.1 ms | 4.7 |
-| **`gemini-4-neon`** | **3/3 (100%)** | **159.6 ms** | **53.2 ms** | **5.0** |
-
----
-
-## 8. Automated Test Suite (`13/13` Passing)
+## 7. Automated Test Suite (`13/13` Passing)
 
 Run `cd analytics-shifts-bench && python3 -m unittest discover -s tests -v`:
 

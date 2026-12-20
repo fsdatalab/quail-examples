@@ -30,8 +30,6 @@ from analytics_bench.harness.sql_proxy import MeteredSqlProxy
 from analytics_bench.world.config import WorldConfig
 from analytics_bench.world.context import write_context_layer
 
-from .shift1 import compile_shift1_tasks
-from .shift2 import CURATION_DOWNSTREAM_TASK_IDS, CURATION_PROMPT
 from .spec import TaskSpec, grade_answer, grade_postconditions
 
 
@@ -283,96 +281,6 @@ def run_benchmark_suite(
                 _record(rec, idx)
 
     return results
-
-
-def run_shift2a_curation_eval(
-    *,
-    curator_model: str,
-    evaluator_model: str,
-    cfg: WorldConfig,
-    ro_dsn: str,
-    max_turns: int = 24,
-) -> dict[str, Any]:
-    """Run Track 2A (Shift 2: Context Curation).
-
-    1. Give `curator_model` the stale T1 context layer in `./context/`.
-    2. Let it inspect `ops.dbt_pull_requests`, `ops.slack_messages`, and the live warehouse,
-       and edit `./context/` in place.
-    3. Evaluate the curated `./context/` deterministically by running `evaluator_model`
-       on the 4 drift-sensitive downstream Shift-1 tasks!
-    """
-    engine = PostgresEngine(ro_dsn, default_timeout_s=30.0)
-    all_s1 = compile_shift1_tasks(cfg, engine)
-    downstream = [t for t in all_s1 if t.task_id in CURATION_DOWNSTREAM_TASK_IDS]
-
-    # Step 1: Run curator agent on stale_t1 context
-    proxy = MeteredSqlProxy(engine, default_timeout_s=30.0)
-    proxy.start()
-    ctx_tmp = Path(tempfile.mkdtemp(prefix="asbench_curate_"))
-    stale_dir = write_context_layer(cfg, ctx_tmp / "stale_context", "stale_t1")
-    ws = BashWorkspace(proxy, context_dir=stale_dir)
-    curated_copy = ctx_tmp / "curated_context"
-    try:
-        curator = create_bash_agent(model=curator_model, max_turns=max_turns)
-        curate_res = curator.run(
-            task_id="2a_context_curation",
-            prompt=CURATION_PROMPT,
-            workspace=ws,
-            context_mode="stale_t1",
-            expect_answer_json=False,
-        )
-        shutil.copytree(ws.workdir / "context", curated_copy)
-        curated_files = {
-            str(p.relative_to(curated_copy)): p.read_text(encoding="utf-8", errors="replace")
-            for p in sorted(curated_copy.rglob("*"))
-            if p.is_file()
-        }
-    finally:
-        ws.cleanup()
-        proxy.stop()
-
-    # Step 2: Evaluate downstream Shift-1 tasks with (a) stale_t1 baseline and (b) curated context
-    try:
-        stale_eval = [
-            run_single_task(
-                task=t,
-                model=evaluator_model,
-                context_mode="stale_t1",
-                cfg=cfg,
-                ro_dsn=ro_dsn,
-                custom_context_dir=stale_dir,
-            )
-            for t in downstream
-        ]
-        curated_eval = [
-            run_single_task(
-                task=t,
-                model=evaluator_model,
-                context_mode=f"curated_by_{curator_model}",
-                cfg=cfg,
-                ro_dsn=ro_dsn,
-                custom_context_dir=curated_copy,
-            )
-            for t in downstream
-        ]
-    finally:
-        shutil.rmtree(ctx_tmp, ignore_errors=True)
-        engine.close()
-
-    stale_pass = sum(1 for r in stale_eval if r["passed"]) / max(1, len(stale_eval))
-    curated_pass = sum(1 for r in curated_eval if r["passed"]) / max(1, len(curated_eval))
-    return {
-        "curator_model": curator_model,
-        "evaluator_model": evaluator_model,
-        "curator_sql_metrics": curate_res.sql_metrics,
-        "curator_turns": curate_res.turns,
-        "stale_downstream_pass_rate": round(stale_pass, 4),
-        "curated_downstream_pass_rate": round(curated_pass, 4),
-        "pass_rate_lift": round(curated_pass - stale_pass, 4),
-        "stale_eval": stale_eval,
-        "curated_eval": curated_eval,
-        "curated_files": curated_files,
-    }
 
 
 def format_summary_table(results: list[dict[str, Any]]) -> str:

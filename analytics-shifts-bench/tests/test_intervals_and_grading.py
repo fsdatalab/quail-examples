@@ -26,7 +26,7 @@ from analytics_bench.tasks.spec import (
 )
 from analytics_bench.tasks.governance import compile_shift1e_governance_tasks
 from analytics_bench.tasks.shift1 import compile_shift1_tasks
-from analytics_bench.tasks.shift2 import compile_shift2b_hard_tasks
+from analytics_bench.tasks.shift1c_hard_sql import compile_shift1c_hard_tasks
 from analytics_bench.tasks.writes import build_write_oltp_tasks
 from analytics_bench.world.config import OBJECTION_THEMES, WorldConfig
 
@@ -420,7 +420,7 @@ class TestPromptRealismAndForumReferences(unittest.TestCase):
         try:
             tasks = (
                 compile_shift1_tasks(cfg, eng_read)
-                + compile_shift2b_hard_tasks(cfg, eng_read)
+                + compile_shift1c_hard_tasks(cfg, eng_read)
                 + build_write_oltp_tasks(cfg, eng_write)
             )
             self.assertEqual(len(tasks), 30)

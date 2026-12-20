@@ -15,15 +15,10 @@ from analytics_bench.engines.postgres import (
 from analytics_bench.tasks.runner import (
     format_summary_table,
     run_benchmark_suite,
-    run_shift2a_curation_eval,
 )
 from analytics_bench.tasks.governance import compile_shift1e_governance_tasks
 from analytics_bench.tasks.shift1 import compile_shift1_tasks
-from analytics_bench.tasks.shift2 import (
-    compile_shift2b_hard_tasks,
-    compile_shift2c_trace_tasks,
-    ingest_traces_to_postgres,
-)
+from analytics_bench.tasks.shift1c_hard_sql import compile_shift1c_hard_tasks
 from analytics_bench.tasks.writes import build_write_oltp_tasks
 from analytics_bench.world.config import WorldConfig
 from analytics_bench.world.generator import (
@@ -102,20 +97,6 @@ def main() -> int:
     p_run.add_argument("--workers", type=int, default=1)
     p_run.add_argument("--out", type=Path, default=Path("results/shift1_runs.jsonl"))
 
-    # eval-curation (Shift 2A)
-    p_cur = sub.add_parser("eval-curation", help="Run Track 2A (Shift 2: Context Curation)")
-    p_cur.add_argument("--seed", type=int, default=42)
-    p_cur.add_argument("--curators", nargs="+", default=["gemini-4-hydrogen", "gemini-4-neon"])
-    p_cur.add_argument("--evaluator", default="gemini-4-neon")
-    p_cur.add_argument("--out", type=Path, default=Path("results/shift2a_curation.json"))
-
-    # run-traces (Shift 2C)
-    p_tr = sub.add_parser("run-traces", help="Ingest Shift-1 traces into Postgres and run Track 2C")
-    p_tr.add_argument("--seed", type=int, default=42)
-    p_tr.add_argument("--trace-file", type=Path, required=True)
-    p_tr.add_argument("--models", nargs="+", default=["gemini-4-hydrogen", "gemini-4-neon"])
-    p_tr.add_argument("--out", type=Path, default=Path("results/shift2c_runs.jsonl"))
-
     # report
     p_rep = sub.add_parser("report", help="Print markdown summary table from a JSONL results file")
     p_rep.add_argument("jsonl", type=Path)
@@ -138,7 +119,7 @@ def main() -> int:
         engine = PostgresEngine(_ro_dsn(cfg.db_name))
         tasks = (
             compile_shift1_tasks(cfg, engine)
-            + compile_shift2b_hard_tasks(cfg, engine)
+            + compile_shift1c_hard_tasks(cfg, engine)
             + compile_shift1e_governance_tasks(cfg, engine)
         )
         engine.close()
@@ -189,7 +170,7 @@ def main() -> int:
         if need_ro or need_gov:
             engine = PostgresEngine(_ro_dsn(cfg.db_name))
             if need_ro:
-                tasks += compile_shift1_tasks(cfg, engine) + compile_shift2b_hard_tasks(cfg, engine)
+                tasks += compile_shift1_tasks(cfg, engine) + compile_shift1c_hard_tasks(cfg, engine)
             if need_gov:
                 tasks += compile_shift1e_governance_tasks(cfg, engine)
             engine.close()
@@ -213,50 +194,6 @@ def main() -> int:
             trials=args.trials,
             max_turns=args.max_turns,
             workers=args.workers,
-            output_jsonl=args.out,
-        )
-        print("\n" + format_summary_table(results))
-        return 0
-
-    if args.cmd == "eval-curation":
-        cfg = WorldConfig.from_seed(args.seed)
-        all_out = []
-        for curator in args.curators:
-            print(f"\n=== Shift 2A Context Curation: curator={curator}, evaluator={args.evaluator} ===")
-            res = run_shift2a_curation_eval(
-                curator_model=curator,
-                evaluator_model=args.evaluator,
-                cfg=cfg,
-                ro_dsn=_ro_dsn(cfg.db_name),
-            )
-            print(
-                f"Curator={curator}: stale_pass={res['stale_downstream_pass_rate']*100:.1f}% -> "
-                f"curated_pass={res['curated_downstream_pass_rate']*100:.1f}% "
-                f"(lift={res['pass_rate_lift']*100:+.1f}pp, curator_sql={res['curator_sql_metrics']['sql_seconds']*1000:.1f}ms)"
-            )
-            all_out.append(res)
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(json.dumps(all_out, indent=2), encoding="utf-8")
-        return 0
-
-    if args.cmd == "run-traces":
-        cfg = WorldConfig.from_seed(args.seed)
-        ing = ingest_traces_to_postgres(
-            args.trace_file,
-            admin_dsn=f"dbname={cfg.db_name} user=ubuntu",
-        )
-        print(f"Ingested traces: {ing}")
-        engine = PostgresEngine(_ro_dsn(cfg.db_name))
-        tasks = compile_shift2c_trace_tasks(cfg, engine)
-        engine.close()
-        if args.out.exists():
-            args.out.unlink()
-        results = run_benchmark_suite(
-            tasks=tasks,
-            models=args.models,
-            context_modes=["none"],
-            cfg=cfg,
-            ro_dsn=_ro_dsn(cfg.db_name),
             output_jsonl=args.out,
         )
         print("\n" + format_summary_table(results))

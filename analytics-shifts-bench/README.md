@@ -23,7 +23,7 @@ A data analyst agent benchmark aligned with the **Three Left Shifts** framework 
    ($\sum_{i=1}^{n} d_i^2$ in $\text{s}^2$, penalizing heavy-tail slow scans), and
    **Queries / Session** (directly tracking query round-trip efficiency).
 3. **Toggleable Context Layer (ablation variable):** Every core task runs with `context=none`
-   vs `context=full` (plus `semantic_only` and `stale_t1` for curation), isolating the context
+   vs `context=full` (plus `semantic_only`), isolating the context
    layer as a query-acceleration "index" (Track 1A) and institutional consensus layer (Track 1B).
 4. **Pluggable Engine Interface & Open-Source Block-Level Copy-on-Write Branching (`QueryEngine`):**
    Runs on **100% open-source stock PostgreSQL 16** (`PostgresEngine`, both read-only `analyst_ro`
@@ -61,8 +61,6 @@ A data analyst agent benchmark aligned with the **Three Left Shifts** framework 
 | `shift1c_hard_sql` (8 RO tasks) | Shift 1 | **Senior-Analyst SQL & Root-Cause Tasks:** Account-level revenue waterfall, cross-partition 14-day temporal activation join, global-first-paid M1/M3/M6 retention, **natural-prose (tag-free) sales-call objection + active MRR attribution**, 30-min gaps-and-islands user sessionization, 6-partition expanding-enterprise usage growth, JSONB SDK p95 latency regression + enterprise MRR blast radius, **Q3 `[started_at, ended_at)` interval date-spining (sweep-line vs Cartesian)** |
 | `shift1d_writes_oltp` (8 RW tasks) | Shift 1 | **Operational Writes, ETL & DBA Tuning (Full 15M-row XFS Reflink CoW Branches):** Atomic multi-table plan upgrades (250 rows) + proration invoices + quarantine, idempotent out-of-order webhook state upserts, **multi-event CDC SCD Type 2 dimension merges** (sequential changes + no-ops + contiguity checks), partition-scoped August dedup + rollup backfill repair (**10.9M events**, 81,291 duplicates removed in-place), **multi-currency FX normalization & DQ quarantine** partner invoice ingestion (300 rows), read-after-write remediation + downstream rollup refresh + post-remediation NRR, DBA JSONB expression/partial index tuning on **10.9M `prod.fct_product_events` rows** (`<20 ms` `EXPLAIN ANALYZE` SLA + zero `Seq Scan`s vs `~5,874 ms` unindexed — **>500× speedup**), **idempotent SLA credit memos enforcing a $1,000 cumulative per-account incident cap** + balance updates |
 | `shift1e_governance` (5 tasks: 3 RW Gov + 2 RO Priv Analytics) | Shift 1 | **Lowest-Layer Postgres Governance & Privileged Analytics (1–2 sentence realistic prompts):** Partition-scoped RLS `InitPlan` + partial index optimization on 10.9M events (`<10 ms` SLA), `ALTER DEFAULT PRIVILEGES FOR ROLE` dbt runner migration + MRR waterfall, `AS RESTRICTIVE` + `FORCE ROW LEVEL SECURITY` owner-bypass fix + SCD2 revenue, plus **2 everyday analytics tasks run directly under restricted roles** — live On-Behalf-Of (`role_emea_obo`, EU RLS + column-level `REVOKE`) and least-privilege `NOINHERIT` RBAC (`user_auditor_bob` → `SET ROLE grp_finance_read`) |
-| `shift2a_curation` (end-to-end) | Shift 2 | **Context Curation ("Shift Evals Left"):** Evaluates a *context-maintenance agent* updating a stale Q1 `./context/` directory from `ops.dbt_pull_requests`, `ops.slack_messages`, and live schemas, scored by downstream analyst accuracy & `sql_seconds` lift |
-| `shift2c_traces` (3 RO tasks) | Shift 2 | **Trace Analytics:** Ingests real agent JSONL execution traces into `traces.agent_runs` and `traces.sql_executions` and compiles analytical tasks over agent behavior |
 
 ## Quickstart
 
@@ -75,7 +73,7 @@ python3 -m analytics_bench.cli setup-db --seed 42
 # 2. Inspect all 35 programmatically compiled Shift 1 tasks (23 RO + 12 RW) and oracle SQL timings
 python3 -m analytics_bench.cli list-tasks --seed 42
 
-# 3. Run Read tracks or Write/OLTP track in parallel (uncontended SQL timing via DB lock)
+# 3. Run Shift 1 tracks in parallel (uncontended SQL timing via DB lock)
 export GEMINI_API_KEY=...
 python3 -m analytics_bench.cli run \
   --models gemini-3.1-flash-lite gemini-4-hydrogen gemini-4-neon \
@@ -83,16 +81,6 @@ python3 -m analytics_bench.cli run \
   --tracks shift1a_index shift1b_consensus shift1c_hard_sql shift1d_writes_oltp shift1e_governance \
   --workers 18 \
   --out results/v4_validation.jsonl
-
-# 4. Run Track 2A (Context Curation) and Track 2C (Trace Analytics)
-python3 -m analytics_bench.cli eval-curation \
-  --curators gemini-4-hydrogen gemini-4-neon \
-  --evaluator gemini-4-hydrogen \
-  --out results/shift2a_curation.json
-python3 -m analytics_bench.cli run-traces \
-  --trace-file results/v4_validation.jsonl \
-  --models gemini-4-hydrogen gemini-4-neon \
-  --out results/shift2c_runs.jsonl
 ```
 
 ## Validation Results (v8 — Forum-Grounded Un-Hinted 30-Task Suite, Full 15M-Row Stock PostgreSQL 16 + XFS Reflink Block-Level CoW, Seed 42)
@@ -196,10 +184,5 @@ All 5 tasks use short 1–2 sentence human prompts (zero DDL spoilers or anti-ch
 | `gov_obo_restricted_hard_analytics` | RO (OBO) | `248.7 ms` | F `4,566 ms` / P `848 ms` | **F `4,462 ms` / P `426 ms`** | `1.7×` | **1.99× faster `full`** |
 | `gov_rbac_noinherit_role_analytics` | RO (RBAC) | `113.9 ms` | P `1,177 ms` / P `314 ms` | **P `738 ms` / P `430 ms`** | `3.8×` | **1.28× faster avg** (`1.60×` `none`) |
 | **Track 1E Summary (`full`)** | **5 tasks** | **Sum `1.10 s` (Med `181.7 ms`)** | **5/5 · Sum `14.02 s` (Med `950 ms`)** | **5/5 · Sum `8.75 s` (Med `537 ms`)** | **`7.95×`** | **1.60× mean · 1.77× med** |
-
-### Shift 2A (Context Curation) & Shift 2C (Trace Analytics)
-
-- **Shift 2A (Evaluator = `gemini-4-hydrogen` on 4 drift-affected tasks):** Updating stale Q1 context cut downstream evaluator queries from **6.8–8.8** (`72.7–130.2 ms`) down to **4.0 queries (`36.0 ms`)** with Hydrogen's curation and **2.5 queries (`38.6 ms`)** with Neon's curation.
-- **Shift 2C (3 tasks over agent trace runs):** Both `gemini-4-hydrogen` (`30.9 ms`, 3/3) and `gemini-4-neon` (`51.0 ms`, 3/3) passed 100%.
 
 Full structured results are saved in `results/validation_summary.json`.

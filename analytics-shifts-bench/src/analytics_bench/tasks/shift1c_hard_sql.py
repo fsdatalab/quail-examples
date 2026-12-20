@@ -1,169 +1,20 @@
-"""Shift 2 tracks:
-  - Track 2A (Context Curation / "Shift Evals Left"): update a stale T1 context layer
-    using ops.dbt_pull_requests + ops.slack_messages + live warehouse, graded end-to-end
-    by downstream Shift-1 task accuracy!
-  - Track 2C (Trace Analytics): ingest real Shift-1 JSONL execution traces into a
-    Postgres `traces` schema and compile deterministic analytical tasks over those traces!
+"""Shift 1C tasks: Hard multi-step senior-analyst SQL & root-cause analytics.
+
+8 read-only tasks covering revenue waterfalls, cross-partition temporal activation joins,
+global-first-paid cohort retention, tag-free sales call objection + MRR attribution,
+gaps-and-islands sessionization, expanding-enterprise usage growth, JSONB SDK p95 latency
+regression blast radius, and half-open subscription interval date-spining.
 """
 
 from __future__ import annotations
 
-import datetime as dt
-import json
 import statistics
-from pathlib import Path
 from typing import Any
-
-import psycopg
 
 from analytics_bench.engines.base import QueryEngine
 from analytics_bench.world.config import WorldConfig
 
 from .spec import FieldSpec, TaskSpec
-
-
-CURATION_PROMPT = """The analytics context layer in `./context/` is stale (from Q1 2026).
-Recent schema changes, table deprecations, data quality incidents, and official metric
-definition updates have occurred since then and are recorded in the warehouse's operational
-tables (`ops.dbt_pull_requests`, `ops.slack_messages`) and live schemas.
-
-Investigate what changed and update the files in `./context/` (such as `semantic_models.yml`
-and `operational_notes.md`) so that any downstream analyst agent reading `./context/` will:
-1. Use the current authoritative tables (and avoid deprecated tables),
-2. Apply all current official metric definitions and exclusion rules,
-3. Account for historical metric breaks and known duplicate-ingestion windows.
-
-Edit the files in `./context/` in place. When finished, write a brief summary JSON to
-`answer.json` with keys `{"files_updated": [<str>, ...], "changes_found": <int>}`."""
-
-# Downstream tasks affected by the T1 -> T2 context drift
-CURATION_DOWNSTREAM_TASK_IDS = [
-    "1a_aug_api_calls",
-    "1b_enterprise_mqls_q3",
-    "1b_metric_break_apples_to_apples",
-    "1b_official_enterprise_nrr",
-]
-
-
-def ingest_traces_to_postgres(
-    trace_jsonl_path: Path,
-    *,
-    admin_dsn: str = "dbname=asbench_saas user=ubuntu",
-    ro_user: str = "analyst_ro",
-) -> dict[str, int]:
-    """Load Shift-1 JSONL run traces into `traces.agent_runs` and `traces.sql_executions`."""
-    runs: list[dict[str, Any]] = []
-    with trace_jsonl_path.open("r", encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if line:
-                runs.append(json.loads(line))
-
-    with psycopg.connect(admin_dsn, autocommit=False) as conn:
-        with conn.cursor() as cur:
-            cur.execute("CREATE SCHEMA IF NOT EXISTS traces")
-            cur.execute("DROP TABLE IF EXISTS traces.sql_executions")
-            cur.execute("DROP TABLE IF EXISTS traces.agent_runs")
-            cur.execute(
-                """
-                CREATE TABLE traces.agent_runs (
-                    run_id                  TEXT PRIMARY KEY,
-                    model                   TEXT NOT NULL,
-                    task_id                 TEXT NOT NULL,
-                    track                   TEXT NOT NULL,
-                    context_mode            TEXT NOT NULL,
-                    trial                   INTEGER NOT NULL,
-                    passed                  BOOLEAN NOT NULL,
-                    score                   DOUBLE PRECISION NOT NULL,
-                    sql_seconds             DOUBLE PRECISION NOT NULL,
-                    unmerged_sql_seconds    DOUBLE PRECISION NOT NULL,
-                    oracle_sql_seconds      DOUBLE PRECISION NOT NULL,
-                    num_queries             INTEGER NOT NULL,
-                    num_errors              INTEGER NOT NULL,
-                    turns                   INTEGER NOT NULL,
-                    prompt_tokens           INTEGER NOT NULL,
-                    output_tokens           INTEGER NOT NULL,
-                    thought_tokens          INTEGER NOT NULL,
-                    wall_seconds            DOUBLE PRECISION NOT NULL
-                );
-
-                CREATE TABLE traces.sql_executions (
-                    exec_id         BIGSERIAL PRIMARY KEY,
-                    run_id          TEXT NOT NULL,
-                    query_index     INTEGER NOT NULL,
-                    sql_text        TEXT NOT NULL,
-                    t_start         DOUBLE PRECISION NOT NULL,
-                    t_end           DOUBLE PRECISION NOT NULL,
-                    duration_s      DOUBLE PRECISION NOT NULL,
-                    row_count       INTEGER NOT NULL,
-                    bytes_returned  INTEGER NOT NULL,
-                    truncated       BOOLEAN NOT NULL,
-                    error           TEXT,
-                    is_explain      BOOLEAN NOT NULL
-                );
-                """
-            )
-            n_runs = 0
-            n_execs = 0
-            for idx, r in enumerate(runs):
-                run_id = r.get("run_id") or f"run_{idx:05d}"
-                sm = r["sql_metrics"]
-                cur.execute(
-                    """
-                    INSERT INTO traces.agent_runs VALUES (
-                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s
-                    )
-                    """,
-                    (
-                        run_id,
-                        r["model"],
-                        r["task_id"],
-                        r["track"],
-                        r["context_mode"],
-                        int(r.get("trial", 1)),
-                        bool(r["passed"]),
-                        float(r["score"]),
-                        float(sm["sql_seconds"]),
-                        float(sm["unmerged_sql_seconds"]),
-                        float(r["oracle_sql_seconds"]),
-                        int(sm["num_queries"]),
-                        int(sm["num_errors"]),
-                        int(r["turns"]),
-                        int(r["prompt_tokens"]),
-                        int(r["output_tokens"]),
-                        int(r["thought_tokens"]),
-                        float(r["wall_seconds"]),
-                    ),
-                )
-                n_runs += 1
-                for q in r.get("sql_records", []):
-                    cur.execute(
-                        """
-                        INSERT INTO traces.sql_executions (
-                            run_id, query_index, sql_text, t_start, t_end, duration_s,
-                            row_count, bytes_returned, truncated, error, is_explain
-                        ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                        """,
-                        (
-                            run_id,
-                            int(q["query_index"]),
-                            str(q["sql"]),
-                            float(q["t_start"]),
-                            float(q["t_end"]),
-                            float(q["duration_s"]),
-                            int(q["row_count"]),
-                            int(q["bytes_returned"]),
-                            bool(q["truncated"]),
-                            q.get("error"),
-                            bool(q["is_explain"]),
-                        ),
-                    )
-                    n_execs += 1
-
-            cur.execute(f"GRANT USAGE ON SCHEMA traces TO {ro_user}")
-            cur.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA traces TO {ro_user}")
-            conn.commit()
-    return {"traces.agent_runs": n_runs, "traces.sql_executions": n_execs}
 
 
 def _oracle(engine: QueryEngine, sql: str) -> tuple[list[tuple[Any, ...]], float]:
@@ -172,14 +23,14 @@ def _oracle(engine: QueryEngine, sql: str) -> tuple[list[tuple[Any, ...]], float
     for _ in range(3):
         res = engine.execute_readonly(sql)
         if res.error:
-            raise RuntimeError(f"Trace oracle SQL failed: {res.error}\n{sql}")
+            raise RuntimeError(f"Oracle SQL failed: {res.error}\n{sql}")
         rows = res.rows
         times.append(res.duration_s)
     return rows, round(statistics.median(times), 6)
 
 
-def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec]:
-    """Compile 7 realistic senior-analyst SQL tasks (Track 2B: window/sessionization, multi-partition joins, cohorts, incident blast radius)."""
+def compile_shift1c_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec]:
+    """Compile 8 realistic senior-analyst SQL tasks (Track 1C: window/sessionization, multi-partition joins, cohorts, incident blast radius)."""
     tasks: list[TaskSpec] = []
 
     # 2B-1: Full Q2 -> Q3 SaaS Revenue Waterfall (New, Expansion, Contraction, Churn)
@@ -756,122 +607,3 @@ def compile_shift2b_hard_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[Ta
 
     return tasks
 
-
-def compile_shift2c_trace_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec]:
-    """Compile programmatic Trace Analytics tasks over `traces.agent_runs` and `traces.sql_executions`."""
-    _ = cfg
-    tasks: list[TaskSpec] = []
-
-    # 2C-1: Context-layer speedup & accuracy impact across models
-    sql_2c1 = """
-        SELECT
-            ROUND(AVG(sql_seconds) FILTER (WHERE context_mode = 'none')::numeric, 4) AS avg_sql_s_none,
-            ROUND(AVG(sql_seconds) FILTER (WHERE context_mode = 'full')::numeric, 4) AS avg_sql_s_full,
-            ROUND(100.0 * AVG(CASE WHEN passed THEN 1.0 ELSE 0.0 END) FILTER (WHERE context_mode = 'none'), 2) AS pass_pct_none,
-            ROUND(100.0 * AVG(CASE WHEN passed THEN 1.0 ELSE 0.0 END) FILTER (WHERE context_mode = 'full'), 2) AS pass_pct_full
-        FROM traces.agent_runs
-    """
-    rows, o_s = _oracle(engine, sql_2c1)
-    if rows and rows[0][0] is not None and rows[0][1] is not None:
-        tasks.append(
-            TaskSpec(
-                task_id="2c_context_ablation_summary",
-                track="shift2c_traces",
-                shift=2,
-                title="Trace analytics: context-layer accuracy and SQL-seconds impact",
-                prompt=(
-                    "Using the agent execution traces stored in the `traces` schema, compare runs with "
-                    "`context_mode = 'none'` vs `context_mode = 'full'`. Compute average `sql_seconds` "
-                    "and pass rate (%) for both modes.\n"
-                    'Write JSON to `answer.json` with keys: `{"avg_sql_s_none": <number>, "avg_sql_s_full": <number>, '
-                    '"pass_pct_none": <number>, "pass_pct_full": <number>}`.'
-                ),
-                oracle_sql=sql_2c1.strip(),
-                oracle_sql_seconds=o_s,
-                fields={
-                    "avg_sql_s_none": FieldSpec(kind="float", expected=float(rows[0][0]), rel_tol=0.02, abs_tol=0.01),
-                    "avg_sql_s_full": FieldSpec(kind="float", expected=float(rows[0][1]), rel_tol=0.02, abs_tol=0.01),
-                    "pass_pct_none": FieldSpec(kind="float", expected=float(rows[0][2]), rel_tol=0.02, abs_tol=0.2),
-                    "pass_pct_full": FieldSpec(kind="float", expected=float(rows[0][3]), rel_tol=0.02, abs_tol=0.2),
-                },
-            )
-        )
-
-    # 2C-2: Deprecated table usage audit across agent SQL traces
-    sql_2c2 = """
-        WITH dep_runs AS (
-            SELECT DISTINCT run_id
-            FROM traces.sql_executions
-            WHERE LOWER(sql_text) LIKE '%salesforce_leads_v1%'
-               OR LOWER(sql_text) LIKE '%mrr_snapshot_old%'
-               OR LOWER(sql_text) LIKE '%web_events_v1%'
-        )
-        SELECT
-            (SELECT COUNT(*)::int FROM traces.sql_executions
-             WHERE LOWER(sql_text) LIKE '%salesforce_leads_v1%'
-                OR LOWER(sql_text) LIKE '%mrr_snapshot_old%'
-                OR LOWER(sql_text) LIKE '%web_events_v1%') AS deprecated_queries,
-            COUNT(*) FILTER (WHERE r.run_id IN (SELECT run_id FROM dep_runs))::int AS runs_touching_deprecated,
-            ROUND(100.0 * COALESCE(
-                AVG(CASE WHEN r.passed THEN 1.0 ELSE 0.0 END) FILTER (WHERE r.run_id IN (SELECT run_id FROM dep_runs)),
-                0
-            ), 2) AS pass_pct_deprecated_runs
-        FROM traces.agent_runs r
-    """
-    rows, o_s = _oracle(engine, sql_2c2)
-    if rows:
-        tasks.append(
-            TaskSpec(
-                task_id="2c_deprecated_table_audit",
-                track="shift2c_traces",
-                shift=2,
-                title="Trace analytics: deprecated-table query audit",
-                prompt=(
-                    "Audit all agent SQL traces in the `traces` schema for queries referencing any of "
-                    "the three deprecated tables (`salesforce_leads_v1`, `mrr_snapshot_old`, or `web_events_v1`). "
-                    "Count total queries referencing them, how many distinct runs touched them, and the pass rate (%) "
-                    "of those runs.\n"
-                    'Write JSON to `answer.json` with keys: `{"deprecated_queries": <int>, '
-                    '"runs_touching_deprecated": <int>, "pass_pct_deprecated_runs": <number>}`.'
-                ),
-                oracle_sql=sql_2c2.strip(),
-                oracle_sql_seconds=o_s,
-                fields={
-                    "deprecated_queries": FieldSpec(kind="int", expected=int(rows[0][0]), rel_tol=0.0, abs_tol=0.0),
-                    "runs_touching_deprecated": FieldSpec(kind="int", expected=int(rows[0][1]), rel_tol=0.0, abs_tol=0.0),
-                    "pass_pct_deprecated_runs": FieldSpec(kind="float", expected=float(rows[0][2]), rel_tol=0.02, abs_tol=0.2),
-                },
-            )
-        )
-
-    # 2C-3: Most expensive task by total unmerged SQL time across all logged runs
-    sql_2c3 = """
-        SELECT task_id, ROUND(SUM(sql_seconds)::numeric, 4) AS total_sql_seconds
-        FROM traces.agent_runs
-        GROUP BY task_id
-        ORDER BY total_sql_seconds DESC, task_id ASC
-        LIMIT 1
-    """
-    rows, o_s = _oracle(engine, sql_2c3)
-    if rows:
-        tasks.append(
-            TaskSpec(
-                task_id="2c_most_expensive_task",
-                track="shift2c_traces",
-                shift=2,
-                title="Trace analytics: highest cumulative SQL-seconds task",
-                prompt=(
-                    "Across all runs in `traces.agent_runs`, which `task_id` consumed the highest "
-                    "cumulative `sql_seconds`, and what was that total?\n"
-                    'Write JSON to `answer.json` with keys: `{"task_id": <str>, "total_sql_seconds": <number>}`.'
-                ),
-                oracle_sql=sql_2c3.strip(),
-                oracle_sql_seconds=o_s,
-                fields={
-                    "task_id": FieldSpec(kind="str", expected=str(rows[0][0])),
-                    "total_sql_seconds": FieldSpec(kind="float", expected=float(rows[0][1]), rel_tol=0.02, abs_tol=0.01),
-                },
-            )
-        )
-
-    return tasks
