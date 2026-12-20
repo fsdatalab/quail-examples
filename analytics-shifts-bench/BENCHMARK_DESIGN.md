@@ -2,8 +2,8 @@
 
 This document is the **single consolidated reviewer reference** (not exposed to evaluated agents) documenting **every external source, modeling standard, forum question, and grader design decision** in `analytics-shifts-bench`.
 
-- Executable 30/30 verified reference SQL (`0. Oracle`) lives in `src/analytics_bench/tasks/{shift1,shift2,writes}.py` and is inspectable side-by-side with agent traces in `qc_inspector.html`.
-- Machine-readable JSON export of the 30 forum provenance references lives in `results/task_sources.json` (generated from `metadata["forum_reference"]` and also available via `asbench list-tasks --json`).
+- Executable 35/35 verified Shift 1 reference SQL (`0. Oracle`) lives in `src/analytics_bench/tasks/{shift1,shift2,writes,governance}.py` and is inspectable side-by-side with agent traces in `qc_inspector.html`.
+- Machine-readable JSON export of all 35 forum provenance references lives in `results/task_sources.json` (generated from `metadata["forum_reference"]` + `metadata["secondary_reference"]` and also available via `asbench list-tasks --json`).
 
 ---
 
@@ -21,7 +21,7 @@ This document is the **single consolidated reviewer reference** (not exposed to 
 | **Excluding `is_internal` & `$0` `free_sandbox` accounts** | **[GASP Standard](https://gaspwiki.com/v1/rulings/does-a-free-or-trial-user-count-as-a-customer/)**, **[I'mBoard Total Customers Ontology](https://docs.imboard.ai/docs/ontology/customers/total_customers/)**, **[Revenue Best Practices](https://www.revenuebestpractices.com/p/customer-count-definition)** | Free, trial, and `$0` sandbox accounts are not counted as customers until they pay; customer counts and revenue must share one consistent denominator so metrics never disagree. | Company-wide reporting excludes `is_internal = TRUE` and `plan_tier = 'free_sandbox'` uniformly across revenue, subscription, cohort, incident-impact (`2b_latency_regression_mrr_impact`), and lost-deal (`2b_lost_objection_active_mrr`) counts. |
 | **"Expanding" accounts (`Prior > 0`) vs. New Business (`Prior = 0`)** | **[Talivia / Stripe Expansion MRR](https://talivia.com/blog/saas-expansion-revenue-attribution)**, **[Younium Reporting Docs](https://docs.younium.com/platform/reporting-analytics)**, **[Winslow Revenue Intelligence](https://docs.beaconrevenue.io/modules/revenue-intelligence)** | Standard SaaS revenue bridges strictly separate **New** (`prior = 0, curr > 0`) from **Expansion** (`prior > 0, curr > prior`, existing paying customers). | `2b_expanding_enterprise_usage` and `2b_revenue_waterfall_q2_q3` require `Q2 > 0 AND Q3 > Q2` for expansion; `Q2 = 0 → Q3 > 0` is classified as New Business. |
 | **Half-open subscription intervals** | **PostgreSQL Range / Temporal Table Convention** (`[started_at, ended_at)`) | Half-open `[start, end)` intervals prevent double-counting on cancellation/upgrade boundary dates and support exact `O(N)` sweep-line daily active counts. | `prod.fct_subscriptions` uses `started_at <= d AND (ended_at IS NULL OR d < ended_at)` (`2b_date_spine_peak_active_subs`). |
-| **Forum-grounded, un-hinted prompts** | **Real Stack Overflow, DBA Stack Exchange & Cross Validated Questions** (`results/task_sources.json`) | Real practitioner prompts omit table names, SQL recipes, and meta-hints while expecting correct handling of real data quirks. | Every one of the 30 core tasks is grounded in a real forum question (listed per task in Section 3 below) and guarded against overspecification spoilers by `TestPromptRealismAndForumReferences`. |
+| **Forum-grounded, un-hinted prompts** | **Real Stack Overflow, DBA Stack Exchange & Cross Validated Questions** (`results/task_sources.json`) | Real practitioner prompts omit table names, SQL recipes, and meta-hints while expecting correct handling of real data quirks. | Every one of the 35 Shift 1 tasks is grounded in a real forum question (listed per task in Section 3 below) and guarded against overspecification spoilers by `TestPromptRealismAndForumReferences`. |
 
 ---
 
@@ -40,7 +40,7 @@ This document is the **single consolidated reviewer reference** (not exposed to 
 
 ---
 
-## 3. Unified 30-Task Catalog, Forum Provenance & Solutions Manual (+ Tracks 2A & 2C)
+## 3. Unified 35-Task Shift 1 Catalog, Forum Provenance & Solutions Manual (+ Tracks 2A & 2C)
 
 ### Track 1A — Context-as-Index (`shift1a_index`, 7 Read Tasks)
 Tests whether an agent discovers pre-aggregated rollups, partition pruning, deduplication, currency conversion, and fan-out avoidance to minimize total session SQL.
