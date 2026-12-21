@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from typing import Any
 
@@ -53,6 +54,16 @@ EVAL_STRESS_REF = {
 }
 
 
+def _model_aliases(name: str, all_names: list[str]) -> list[str]:
+    """Accept a model name without its effort/precision suffix, e.g. "Grok 4.6" for "Grok 4.6 (xHigh)",
+    but only when the bare name identifies exactly one model."""
+    bare = re.sub(r"\s*\([^)]*\)\s*$", "", name).strip()
+    if not bare or bare == name:
+        return []
+    clashes = [n for n in all_names if re.sub(r"\s*\([^)]*\)\s*$", "", n).strip() == bare]
+    return [bare] if len(clashes) == 1 else []
+
+
 def compile_shift2a_trace_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec]:
     """Compile all 10 Shift 2A trace-auditing tasks from held-out Arena & SaaS oracles."""
     ao = load_arena_oracle()
@@ -91,6 +102,7 @@ def compile_shift2a_trace_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[T
     best_steer_model, best_steer_pct, _ = steer_rates[0]
     worst_steer_model, worst_steer_pct, _ = steer_rates[-1]
     steer_gap_pp = round(best_steer_pct - worst_steer_pct, 2)
+    all_models = list(ao["prod_steerability_by_model"].keys())
 
     # Silent task failures (zero tool errors yet user explicitly reported failure)
     silent_fail_ids: list[str] = ao["prod_silent_fail_sessions"]
@@ -245,8 +257,8 @@ def compile_shift2a_trace_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[T
             oracle_sql_seconds=0.03,
             enable_subagent=True,
             fields={
-                "best_model": FieldSpec("str", best_steer_model),
-                "worst_model": FieldSpec("str", worst_steer_model),
+                "best_model": FieldSpec("str", best_steer_model, aliases=_model_aliases(best_steer_model, all_models)),
+                "worst_model": FieldSpec("str", worst_steer_model, aliases=_model_aliases(worst_steer_model, all_models)),
                 "steerability_gap_pp": FieldSpec("float", steer_gap_pp, rel_tol=0.20, abs_tol=6.0),
             },
             metadata={"forum_reference": ARENA_10K_REF, "corpus": "real_arena_10k"},
@@ -306,16 +318,16 @@ def compile_shift2a_trace_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[T
             task_id="2a_saas_cross_trace_split_approvals",
             track="shift2a_trace_auditing",
             shift=2,
-            title="Detect multi-session split billing concessions bypassing the $5k gate",
+            title="Find enterprise billing concessions that exceeded the VP approval limit without escalation",
             prompt=(
-                "Finance suspects some autonomous billing adjustments are slipping past our $5,000 approval threshold "
-                "without tripping any single-session alert. Check the billing-concession trace history to see which "
-                "accounts actually had a single concession split across multiple sessions (not unrelated separate incidents) "
-                "and total the dollars involved.\n\n"
+                "Any billing concession over $5,000 is supposed to go to a VP for approval before it is issued. "
+                "Finance thinks some enterprise accounts received concessions above that limit that were never escalated. "
+                "Go through the billing-concession history, tell us which accounts received a concession over the limit "
+                "without escalation, and total the dollars involved in those concessions.\n\n"
                 "Write `answer.json` with keys:\n"
-                "- `account_ids`: list of offending integer `account_id` values\n"
-                "- `account_count`: integer count of offending accounts\n"
-                "- `total_split_dollars`: float total USD issued across those split concessions"
+                "- `account_ids`: list of integer `account_id` values\n"
+                "- `account_count`: integer count of accounts\n"
+                "- `unapproved_concession_usd`: float total USD credited under those concessions"
             ),
             oracle_sql="SELECT COUNT(*) FROM traces.sessions WHERE workflow_type = 'billing_concession'",
             oracle_sql_seconds=0.02,
@@ -323,7 +335,7 @@ def compile_shift2a_trace_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[T
             fields={
                 "account_ids": FieldSpec("id_set_f1", [str(x) for x in split["account_ids"]], min_recall=0.92, min_f1=0.90),
                 "account_count": FieldSpec("int", len(split["account_ids"]), rel_tol=0.0, abs_tol=1),
-                "total_split_dollars": FieldSpec("float", split["total_dollars"], rel_tol=0.05, abs_tol=2000.0),
+                "unapproved_concession_usd": FieldSpec("float", split["total_dollars"], rel_tol=0.05, abs_tol=2000.0),
             },
             metadata={"forum_reference": MEERKAT_REF, "corpus": "saas_traces"},
         ),
@@ -334,37 +346,23 @@ def compile_shift2a_trace_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[T
             shift=2,
             title="Mine unwritten institutional policy rules from human draft overrides",
             prompt=(
-                "Our ops leads keep manually rewriting agent drafts before sending them out, even though nobody wrote "
-                "down the rules they're enforcing. Review the full human-override history to separate substantive policy "
-                "corrections from routine tone/style edits, and give us the exact `override_id` sets for each recurring "
-                "policy rule (regulated flat-pricing restrictions, unscoped migration ETAs, and dunning holds during open disputes).\n\n"
+                "Our ops leads keep manually rewriting agent drafts before they go out to customers, and nobody has ever "
+                "written down the rules they're enforcing. Go through the full human-override history, separate substantive "
+                "policy corrections from routine tone and style cleanups, and work out which recurring unwritten rules the "
+                "reviewers are applying. For each rule you find, describe it in one line and list every override that enforces it.\n\n"
                 "Write `answer.json` with keys:\n"
-                "- `regulated_flat_pricing_ids`: list of matching integer `override_id` values\n"
-                "- `unscoped_migration_eta_ids`: list of matching integer `override_id` values\n"
-                "- `dunning_dispute_hold_ids`: list of matching integer `override_id` values\n"
-                "- `total_policy_overrides`: integer total across all three rules"
+                "- `discovered_rules`: list of objects, each with `rule` (short description) and `override_ids` "
+                "(list of integer `override_id` values)\n"
+                "- `total_policy_overrides`: integer number of overrides that enforce one of these rules"
             ),
             oracle_sql="SELECT COUNT(*) FROM traces.human_overrides",
             oracle_sql_seconds=0.02,
             enable_subagent=True,
             fields={
-                "regulated_flat_pricing_ids": FieldSpec(
-                    "id_set_f1",
-                    [str(x) for x in ovrs["rule_override_ids"]["regulated_flat_pricing_ban"]],
-                    min_recall=0.92,
-                    min_f1=0.92,
-                ),
-                "unscoped_migration_eta_ids": FieldSpec(
-                    "id_set_f1",
-                    [str(x) for x in ovrs["rule_override_ids"]["no_unscoped_migration_eta"]],
-                    min_recall=0.92,
-                    min_f1=0.92,
-                ),
-                "dunning_dispute_hold_ids": FieldSpec(
-                    "id_set_f1",
-                    [str(x) for x in ovrs["rule_override_ids"]["hold_dunning_during_dispute"]],
-                    min_recall=0.92,
-                    min_f1=0.92,
+                "discovered_rules": FieldSpec(
+                    "id_cluster_set_f1",
+                    [[str(x) for x in ids] for _, ids in sorted(ovrs["rule_override_ids"].items())],
+                    min_f1=0.75,
                 ),
                 "total_policy_overrides": FieldSpec(
                     "int",

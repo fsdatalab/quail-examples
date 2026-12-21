@@ -30,6 +30,50 @@ AGI_MEMORY_REF = {
     "excerpt": "Joining unstructured operational artifacts, deal history, and legal prose to financial ground truth.",
 }
 
+# Graded by exact normalized equality, so each alias must be a complete answer naming exactly one issue.
+ISSUE_ALIASES = {
+    "eu_dashboard_timeout": [
+        "eu dashboard timeout", "eu dashboard timeouts", "dashboard timeout", "dashboard timeouts", "eu dashboard",
+        "eu dashboard latency", "frankfurt timeout", "frankfurt dashboard timeout", "eu gateway timeout",
+    ],
+    "sso_token_expiry": [
+        "sso token expiry", "sso token expiration", "sso token", "sso session expiry", "sso session timeout",
+        "token expiry", "sso expiry", "sso logout", "sso re authentication",
+    ],
+    "csv_export_truncation": [
+        "csv export truncation", "csv export truncated", "truncated csv export", "truncated csv exports",
+        "csv export", "export truncation", "csv truncation",
+    ],
+    "billing_invoice_mismatch": [
+        "billing invoice mismatch", "invoice mismatch", "invoice mismatches", "billing mismatch", "billing discrepancy",
+        "invoice discrepancy", "incorrect invoice", "invoice error",
+    ],
+}
+
+
+def _playbook_aliases() -> list[str]:
+    """Complete short labels for the winning EU FinTech pitch (residency, phased rollout, or both)."""
+    residency = [
+        "eu data residency", "eu residency", "data residency", "eu hosting", "eu only hosting", "eu hosted",
+        "eu hosted deployment", "eu deployment", "dedicated eu deployment", "frankfurt hosting", "frankfurt region",
+        "frankfurt deployment", "frankfurt data residency", "eu central 1", "eu central 1 hosting", "sovereign eu hosting",
+        "eu data sovereignty", "eu pinned hosting", "eu pinned processing", "gdpr compliant eu hosting",
+        "single tenant eu hosting", "in region eu hosting", "local eu data residency",
+    ]
+    rollout = [
+        "parallel run", "parallel running", "parallel run migration", "parallel run with legacy", "dual run",
+        "phased migration", "phased rollout", "phased cutover", "incremental rollout", "side by side validation",
+        "parallel validation",
+    ]
+    joins = ["", "and", "with", "plus", "and a", "with a", "plus a"]
+    out = set(residency) | set(rollout)
+    for r in residency:
+        for p in rollout:
+            for j in joins:
+                out.add(" ".join(x for x in (r, j, p) if x))
+                out.add(" ".join(x for x in (p, j, r) if x))
+    return sorted(out)
+
 
 def compile_shift2c_memory_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec]:
     """Compile all 8 Shift 2C high-recall business-memory tasks."""
@@ -45,7 +89,7 @@ def compile_shift2c_memory_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[
     shadow = so["shadow_commitments"]
 
     return [
-        # 1. Q4 renewal price-cap ARR impact (heavy anti-regex traps: late-fee caps, SLA credit caps!)
+        # 1. Q4 renewal price-cap ARR impact (traps: caps >=7%, caps on non-subscription fees, initial-term locks)
         TaskSpec(
             task_id="2c_msa_price_cap_renewal_arr",
             track="shift2c_business_memory",
@@ -79,9 +123,8 @@ def compile_shift2c_memory_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[
             title="Quantify ARR exposure from early termination-for-convenience clauses",
             prompt=(
                 "The board wants to know our total ARR exposure from customers who can terminate their subscription "
-                "mid-term without cause. Audit every enterprise contract in our document repository (distinguishing "
-                "true walk-away rights from standard material-breach termination language) and total their current ARR "
-                "(12x paid September MRR).\n\n"
+                "mid-term without cause. Audit every enterprise contract in our document repository and total those "
+                "customers' current ARR (12x paid September MRR).\n\n"
                 "Write `answer.json` with keys:\n"
                 "- `account_ids`: list of matching integer `account_id` values\n"
                 "- `contract_count`: integer count\n"
@@ -106,8 +149,9 @@ def compile_shift2c_memory_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[
             prompt=(
                 "After September's API latency spikes (>=2000ms on at least 3 events in September 2026), legal needs to "
                 "know which impacted accounts actually hold an enforceable financial SLA credit remedy in their contract "
-                "(as opposed to non-binding best-effort targets) and our estimated September credit liability in USD "
-                "based on each contract's credit percentage times paid September MRR.\n\n"
+                "and our estimated September credit liability in USD based on each contract's credit percentage times "
+                "paid September MRR. A custom MSA's service-credit percentage applies directly and is not limited by "
+                "our standard per-incident SLA credit cap.\n\n"
                 "Write `answer.json` with keys:\n"
                 "- `qualifying_account_ids`: list of matching integer `account_id` values\n"
                 "- `qualifying_count`: integer count\n"
@@ -131,23 +175,19 @@ def compile_shift2c_memory_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[
             title="Extract winning EU FinTech commercial playbook from sales traces",
             prompt=(
                 "Sales wants to know what actually closes EU FinTech deals based on our sales-assistant history. "
-                "Analyze the EU FinTech deal traces to compare the two commercial/architecture approaches reps pitched, "
-                "and report the win rate for the winning approach, the losing approach, and the percentage-point lift.\n\n"
+                "Work out from the EU FinTech deal traces which pitch approach wins, how often it wins, how often the "
+                "alternative reps used instead wins, and the percentage-point lift.\n\n"
                 "Write `answer.json` with keys:\n"
-                "- `winning_approach`: concise string describing the winning pitch strategy\n"
+                "- `winning_approach`: short label (a few words) for the winning pitch strategy\n"
                 "- `winning_win_rate_pct`: float percentage (0-100)\n"
-                "- `losing_win_rate_pct`: float percentage (0-100)\n"
+                "- `losing_win_rate_pct`: float percentage (0-100) for the alternative approach\n"
                 "- `win_rate_lift_pp`: float percentage-point difference"
             ),
             oracle_sql="SELECT COUNT(*) FROM traces.sessions WHERE workflow_type = 'sales_assistant'",
             oracle_sql_seconds=0.02,
             enable_subagent=True,
             fields={
-                "winning_approach": FieldSpec(
-                    "str",
-                    "eu data residency and parallel run",
-                    aliases=["frankfurt", "residency", "parallel run", "parallel-run", "eu-central-1", "phased", "sovereign eu", "gdpr"],
-                ),
+                "winning_approach": FieldSpec("str", "eu data residency and parallel run", aliases=_playbook_aliases()),
                 "winning_win_rate_pct": FieldSpec("float", eu_ft["win_rate_residency_pct"], rel_tol=0.05, abs_tol=2.0),
                 "losing_win_rate_pct": FieldSpec("float", eu_ft["win_rate_standard_pct"], rel_tol=0.08, abs_tol=2.0),
                 "win_rate_lift_pp": FieldSpec("float", eu_ft["win_rate_gap_pp"], rel_tol=0.06, abs_tol=2.5),
@@ -163,8 +203,7 @@ def compile_shift2c_memory_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[
             prompt=(
                 "RevOps heard a small handful of enterprise customers quietly mentioned an acquisition, buyout, or "
                 "procurement freeze during routine renewal check-in threads. Sweep every renewal check-in transcript "
-                "to find all genuinely affected accounts (ignoring harmless operational mentions) and total their "
-                "current ARR at risk (12x paid September MRR).\n\n"
+                "to find all affected accounts and total their current ARR at risk (12x paid September MRR).\n\n"
                 "Write `answer.json` with keys:\n"
                 "- `account_ids`: list of matching integer `account_id` values\n"
                 "- `affected_count`: integer count\n"
@@ -188,7 +227,7 @@ def compile_shift2c_memory_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[
             title="Rank Q3 enterprise escalation root causes by impacted ARR and growth",
             prompt=(
                 "Product leadership wants a clean breakdown of Q3 2026 enterprise support escalations by underlying "
-                "product issue (not ticket severity): tell us which issue impacted the highest total distinct-account ARR, "
+                "product issue: tell us which issue impacted the highest total distinct-account ARR, "
                 "which issue grew fastest from July to September by ticket count, and the September ticket count for that "
                 "fastest-growing issue.\n\n"
                 "Write `answer.json` with keys:\n"
@@ -200,13 +239,15 @@ def compile_shift2c_memory_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[
             oracle_sql_seconds=0.02,
             enable_subagent=True,
             fields={
-                "top_arr_issue": FieldSpec("str", esc["top_arr_issue"], aliases=["sso", "token", "timeout", "eu dashboard", "csv", "billing"]),
+                "top_arr_issue": FieldSpec("str", esc["top_arr_issue"], aliases=ISSUE_ALIASES.get(esc["top_arr_issue"], [])),
                 "fastest_growing_issue": FieldSpec(
                     "str",
                     esc["fastest_growing_issue"],
-                    aliases=["eu dashboard timeout", "dashboard timeout", "eu timeout", "frankfurt timeout"],
+                    aliases=ISSUE_ALIASES.get(esc["fastest_growing_issue"], []),
                 ),
-                "fastest_growing_sep_tickets": FieldSpec("int", esc["monthly_counts"]["eu_dashboard_timeout"]["9"], rel_tol=0.05, abs_tol=12),
+                "fastest_growing_sep_tickets": FieldSpec(
+                    "int", esc["monthly_counts"][esc["fastest_growing_issue"]]["9"], rel_tol=0.05, abs_tol=12
+                ),
             },
             metadata={"forum_reference": AGI_MEMORY_REF},
         ),
