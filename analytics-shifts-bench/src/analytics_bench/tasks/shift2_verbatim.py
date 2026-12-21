@@ -909,11 +909,11 @@ def run_shift2_verbatim_oracle(
             out = _proxy_subagent(
                 sub_proxy,
                 prompt=(
-                    "Classify this Q3 sales opportunity based strictly on its CRM stage, ERP status, and communications:\n"
-                    "- SIGNED_EXECUTED: the customer genuinely countersigned / executed the order form in Q3 (via DocuSign PDF, signed order form, or NetSuite booking).\n"
-                    "- UNSIGNED_PREMATURE: marked Closed Won in Salesforce, but comms show it is only verbal, unsigned, pending legal redlines/CFO/PO/Q4.\n"
-                    "- DEAD_STALLED: not Closed Won, rep stopped updating CRM back in August, and comms show prospect went dark, paused, or chose competitor.\n"
-                    "- ACTIVE_OPEN: normal active open Q4 pipeline.\n"
+                    "Classify this Q3 sales opportunity based strictly on its CRM stage, ERP status, and FULL chronological communications:\n"
+                    "- SIGNED_EXECUTED: the customer genuinely countersigned / executed the COMMERCIAL ORDER FORM / subscription agreement in Q3 (ignore earlier holds that were later resolved; DO NOT count a signed Mutual NDA / DPA / Security Addendum as a signed commercial order form!).\n"
+                    "- UNSIGNED_PREMATURE: marked Closed Won in Salesforce, but comms show the COMMERCIAL ORDER FORM itself is still verbal, unsigned, pending legal redlines/CFO/board/PO/Q4 (even if an NDA was signed).\n"
+                    "- DEAD_STALLED: not Closed Won, and comms show prospect went dark, paused indefinitely, rejected business case, or chose a competitor.\n"
+                    "- ACTIVE_OPEN: normal active open Q4 pipeline (including deals where only an NDA/DPA was signed while commercial order form awaits October signature).\n"
                     "Return ONLY: SIGNED_EXECUTED, UNSIGNED_PREMATURE, DEAD_STALLED, or ACTIVE_OPEN."
                 ),
                 items=items,
@@ -1090,7 +1090,7 @@ def run_shift2_verbatim_oracle(
             )
             aff_plats = [str(r["plat"]) for r in plat_rows]
 
-            # 3. Pre-filter tickets to post-release affected-platform accounts -> semantic audit via subagent
+            # 3. Pre-filter tickets to post-release affected-platform accounts stuck on csv_import -> semantic audit via subagent
             tkt_rows = _proxy_sql(
                 sql_proxy,
                 f"""
@@ -1099,6 +1099,14 @@ def run_shift2_verbatim_oracle(
                 JOIN saas_growth.accounts a ON a.account_id = t.account_id
                 WHERE t.created_at >= TIMESTAMPTZ '{rel_date} 00:00:00+00'
                   AND a.signup_platform IN ({','.join("'" + p + "'" for p in aff_plats)})
+                  AND EXISTS (
+                    SELECT 1 FROM saas_growth.funnel_events e
+                    WHERE e.account_id = t.account_id AND e.event_name = 'csv_import_started'
+                  )
+                  AND NOT EXISTS (
+                    SELECT 1 FROM saas_growth.funnel_events e
+                    WHERE e.account_id = t.account_id AND e.event_name = 'csv_import_completed'
+                  )
                 ORDER BY t.ticket_id
                 """,
             )
@@ -1110,11 +1118,12 @@ def run_shift2_verbatim_oracle(
             out = _proxy_subagent(
                 sub_proxy,
                 prompt=(
-                    "Does this customer support ticket specifically report a broken file/spreadsheet/CSV "
-                    "upload or import during onboarding/workspace setup on a mobile device (phone, iPhone, "
-                    "iPad, Android, mobile Safari/browser, iOS app) — e.g. freezing, hanging spinner, blank screen, "
-                    "or failing to load the file?\n"
-                    "Answer NO for general IT, billing, security, account, feature, or unrelated technical tickets.\n"
+                    "Does this customer support ticket report an ACTUAL unresolved app bug where our file/spreadsheet/CSV "
+                    "uploader/importer froze, stalled, hung on a spinner, went blank, or silently reset during onboarding/workspace setup "
+                    "on a mobile device (phone, iPhone, iPad, Android, mobile Safari/browser, iOS app)?\n"
+                    "Answer NO if: the mobile upload actually succeeded/worked fine; the block was corporate IT/MDM/Jamf policy; "
+                    "the user uploaded a wrong/encrypted zip file and resolved it; the freeze was on a Windows desktop PDF export; "
+                    "the user hasn't tried uploading yet; Wi-Fi dropped and retry succeeded; or it is a general IT/billing/SSO/feature question.\n"
                     "Return ONLY: YES or NO."
                 ),
                 items=items,

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Run the Shift 2 Verbatim Practitioner Benchmark verification suite:
+"""Run the Shift 2 Verbatim Practitioner Benchmark verification suite (12 tasks):
 
-1. Execute and meter all 6 REAL executable reference oracles through MeteredSqlProxy
-   + MeteredSubagentProxy (zero held-out label reads).
-2. Run live agent rollouts across weaker -> stronger models:
-   `gemini-3.1-flash-lite`, `gemini-4-hydrogen`, `gemini-4-neon`.
-3. Save full trajectories (JSONL) and print monotonic accuracy, SQL/semantic latency,
-   and oracle headroom table.
+- Wave-1 (6 tasks): PPC, RevOps, SaaS Growth, DBA Planner, E-Commerce, LMArena Traces
+- Multi-Hop Parametric x Swarm (6 tasks): GA4 Attribution Blackout, Payment 3DS/VAMP,
+  Ocean Freight & Tariffs, Bot-Traffic Audit (writable CoW), Live Postgres 16 TOAST &
+  VACUUM Horizon (writable CoW), Multi-Currency Stripe Tax Close.
+
+Supports 3-way engine comparison:
+  1. Pure Postgres (`--engine postgres --no-subagent`) -> failure gate on semantic tasks
+  2. Postgres + Subagent (`--engine postgres`) -> strong models succeed via parallel swarm
+  3. QuailEngine (`--engine quail`) -> native semantic SQL engine when GPU/Quail available
 """
 
 from __future__ import annotations
@@ -19,6 +22,10 @@ from typing import Any
 
 from analytics_bench.engines.postgres import DEFAULT_COW_BASE_DIR, PostgresEngine
 from analytics_bench.tasks.runner import run_benchmark_suite
+from analytics_bench.tasks.shift2_multihop import (
+    compile_shift2_multihop_tasks,
+    run_shift2_multihop_oracle,
+)
 from analytics_bench.tasks.shift2_verbatim import (
     compile_shift2_verbatim_tasks,
     run_shift2_verbatim_oracle,
@@ -29,13 +36,21 @@ from analytics_bench.world.config import WorldConfig
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument(
+        "--suite",
+        choices=["all", "wave1", "multihop"],
+        default="all",
+        help="Which Shift 2 Verbatim tasks to run (all=12, wave1=6, multihop=6)",
+    )
+    ap.add_argument(
         "--models",
         nargs="+",
         default=["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-4-neon"],
     )
     ap.add_argument("--tasks", nargs="*", default=None, help="Optional subset of task_ids")
     ap.add_argument("--semantic-model", default="gemini-3.1-flash-lite")
-    ap.add_argument("--max-turns", type=int, default=30)
+    ap.add_argument("--engine", choices=["postgres", "quail"], default="postgres")
+    ap.add_argument("--no-subagent", action="store_true", help="Disable subagent tool (pure-Postgres failure gate)")
+    ap.add_argument("--max-turns", type=int, default=32)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--out", type=Path, default=Path("results/shift2_verbatim_rollouts.jsonl"))
     ap.add_argument("--oracle-out", type=Path, default=Path("results/shift2_verbatim_oracles.json"))
@@ -45,7 +60,11 @@ def main() -> int:
     ro_dsn = "host=127.0.0.1 dbname=asbench_saas user=analyst_ro password=asbench_readonly_pw"
     cfg = WorldConfig.from_seed(42)
     eng = PostgresEngine(ro_dsn)
-    tasks = compile_shift2_verbatim_tasks(cfg, eng)
+    tasks = []
+    if args.suite in ("all", "wave1"):
+        tasks.extend(compile_shift2_verbatim_tasks(cfg, eng))
+    if args.suite in ("all", "multihop"):
+        tasks.extend(compile_shift2_multihop_tasks(cfg, eng))
     eng.close()
 
     if args.tasks:
@@ -54,20 +73,28 @@ def main() -> int:
 
     oracle_rows: list[dict[str, Any]] = []
     if not args.skip_oracle:
-        print("=== Running REAL Executable Reference Oracles (6 Verbatim Tasks) ===", flush=True)
+        print(f"=== Running REAL Executable Reference Oracles ({len(tasks)} Verbatim Tasks) ===", flush=True)
         for t in tasks:
-            r = run_shift2_verbatim_oracle(
-                t,
-                ro_dsn=ro_dsn,
-                cow_base_dir=DEFAULT_COW_BASE_DIR,
-                semantic_model=args.semantic_model,
-            )
+            if t.task_id.startswith("s2_mh_"):
+                r = run_shift2_multihop_oracle(
+                    t,
+                    ro_dsn=ro_dsn,
+                    cow_base_dir=DEFAULT_COW_BASE_DIR,
+                    semantic_model=args.semantic_model,
+                )
+            else:
+                r = run_shift2_verbatim_oracle(
+                    t,
+                    ro_dsn=ro_dsn,
+                    cow_base_dir=DEFAULT_COW_BASE_DIR,
+                    semantic_model=args.semantic_model,
+                )
             oracle_rows.append(r)
             t.oracle_sql_seconds = max(0.001, float(r["sql_metrics"]["sql_seconds"]))
             sm = r["sql_metrics"]
             sem = r["semantic_metrics"] or {}
             print(
-                f"  ORACLE | {t.task_id:34s} | pass={str(r['passed']):5s} score={r['score']:.3f} | "
+                f"  ORACLE | {t.task_id:42s} | pass={str(r['passed']):5s} score={r['score']:.3f} | "
                 f"sql={sm['sql_seconds']*1000:7.1f}ms (q={sm['num_queries']}) | "
                 f"sem={sem.get('semantic_seconds', 0.0):5.2f}s (c={sem.get('semantic_calls', 0)})",
                 flush=True,
@@ -81,7 +108,12 @@ def main() -> int:
             if t.task_id in by_id:
                 t.oracle_sql_seconds = max(0.001, float(by_id[t.task_id]["sql_metrics"]["sql_seconds"]))
 
-    print(f"\n=== Running Live Agent Rollouts: {args.models} ===", flush=True)
+    if args.no_subagent:
+        for t in tasks:
+            t.enable_subagent = False
+
+    mode_label = f"{args.engine}{'+no-subagent' if args.no_subagent else '+subagent'}"
+    print(f"\n=== Running Live Agent Rollouts ({mode_label}): {args.models} ===", flush=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     if args.out.exists():
         args.out.unlink()
@@ -98,6 +130,7 @@ def main() -> int:
         output_jsonl=args.out,
         cow_base_dir=DEFAULT_COW_BASE_DIR,
         semantic_model=args.semantic_model,
+        engine_name=args.engine,
     )
 
     print("\n=== SUMMARY TABLE ===", flush=True)
