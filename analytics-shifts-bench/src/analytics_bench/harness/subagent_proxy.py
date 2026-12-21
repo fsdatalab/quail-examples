@@ -46,7 +46,7 @@ class MeteredSubagentProxy:
         max_concurrency: int = 24,
         temperature: float = 0.0,
     ) -> None:
-        self.model = model or os.environ.get("ASBENCH_SEMANTIC_MODEL", "gemini-4-hydrogen")
+        self.model = model or os.environ.get("ASBENCH_SUBAGENT_MODEL", "gemini-4-hydrogen")
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY")
         self.max_concurrency = max(1, min(64, max_concurrency))
         self.temperature = temperature
@@ -265,7 +265,7 @@ class MeteredSubagentProxy:
         wall_s = merge_intervals_seconds(intervals)
         unmerged_s = sum(r.duration_s for r in recs)
         return {
-            "semantic_model": self.model,
+            "subagent_model": self.model,
             "semantic_seconds": round(wall_s, 6),
             "unmerged_semantic_seconds": round(unmerged_s, 6),
             "semantic_calls": len(recs),

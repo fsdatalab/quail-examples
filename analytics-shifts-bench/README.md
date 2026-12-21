@@ -82,7 +82,7 @@ asbench list-tasks --seed 42 --shift all
 
 # 4. Run Shift 2 with PostgreSQL + metered `subagent` CLI
 export GEMINI_API_KEY=...
-asbench run --shift 2 --engine postgres --semantic-model gemini-4-hydrogen \
+asbench run --shift 2 --engine postgres --subagent-model gemini-4-hydrogen \
   --models gemini-4-hydrogen gemini-4-neon \
   --context-modes none full \
   --tracks shift2a_trace_auditing shift2b_resolve_the_drop shift2c_business_memory shift2d_autonomous_trust \

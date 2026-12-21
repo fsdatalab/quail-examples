@@ -111,7 +111,11 @@ def main() -> int:
     p_run.add_argument("--quail-adbc-driver", default=None, help="ADBC PostgreSQL driver name or shared library path")
     p_run.add_argument("--quail-adbc-profile", default=None, help="Optional ADBC profile URI e.g. profile://asbench.toml")
     p_run.add_argument("--quail-dialect", choices=["snowflake", "bq"], default=None, help="Quail SQL dialect (default: snowflake)")
-    p_run.add_argument("--semantic-model", default=None, help="Worker model for metered `subagent` CLI (default: gemini-4-hydrogen)")
+    p_run.add_argument(
+        "--subagent-model",
+        default=None,
+        help="Worker model for metered `subagent` CLI in postgres+subagent mode (unused with --engine quail; default: gemini-4-hydrogen)",
+    )
     p_run.add_argument("--models", nargs="+", default=["gemini-4-hydrogen", "gemini-4-neon"])
     p_run.add_argument("--context-modes", nargs="+", default=["none", "full"])
     p_run.add_argument("--tracks", nargs="*", default=None, help="Filter tracks e.g. shift1a_index shift2a_trace_auditing")
@@ -304,7 +308,7 @@ def main() -> int:
             max_turns=args.max_turns,
             workers=args.workers,
             output_jsonl=args.out,
-            semantic_model=args.semantic_model,
+            subagent_model=args.subagent_model,
             engine_name=args.engine,
             quail_options=quail_options or None,
         )

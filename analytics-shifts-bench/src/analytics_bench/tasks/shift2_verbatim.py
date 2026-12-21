@@ -733,7 +733,7 @@ def run_shift2_verbatim_oracle(
     *,
     ro_dsn: str,
     cow_base_dir: Path = DEFAULT_COW_BASE_DIR,
-    semantic_model: str = "gemini-3.1-flash-lite",
+    subagent_model: str = "gemini-3.1-flash-lite",
 ) -> dict[str, Any]:
     """Execute the REAL reference oracle for any of the 6 Shift 2 Verbatim tasks through
     the exact same MeteredSqlProxy and MeteredSubagentProxy (zero access to held-out JSONs).
@@ -757,7 +757,7 @@ def run_shift2_verbatim_oracle(
     sql_proxy = MeteredSqlProxy(engine, allow_writes=task.writable)
     sql_proxy.start()
     sub_proxy = (
-        MeteredSubagentProxy(model=semantic_model, max_concurrency=24)
+        MeteredSubagentProxy(model=subagent_model, max_concurrency=24)
         if task.enable_subagent
         else None
     )

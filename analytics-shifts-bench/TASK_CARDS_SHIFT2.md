@@ -105,7 +105,7 @@ This suite comprises **12 bottom-up practitioner tasks** organized in two comple
 
 ---
 
-## Empirical Rollout Results (`max_turns=30`, `semantic_model=gemini-3.1-flash-lite`)
+## Empirical Rollout Results (`max_turns=30`, `subagent_model=gemini-3.1-flash-lite`)
 
 ### Wave 2 — Multi-Hop Parametric × Swarm (6 Tasks) — Aggregate Separation & Pure-Postgres Gate
 

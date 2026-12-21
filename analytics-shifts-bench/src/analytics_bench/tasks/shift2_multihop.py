@@ -699,7 +699,7 @@ def run_shift2_multihop_oracle(
     *,
     ro_dsn: str,
     cow_base_dir: Path = DEFAULT_COW_BASE_DIR,
-    semantic_model: str = "gemini-3.1-flash-lite",
+    subagent_model: str = "gemini-3.1-flash-lite",
 ) -> dict[str, Any]:
     """Execute the real reference SQL + parallel subagent pipeline for a Multi-Hop task."""
     brancher: PostgresCoWBrancher | None = None
@@ -717,7 +717,7 @@ def run_shift2_multihop_oracle(
         engine = PostgresEngine(ro_dsn)
 
     sql_proxy = MeteredSqlProxy(engine, allow_writes=task.writable)
-    sub_proxy = MeteredSubagentProxy(model=semantic_model, max_concurrency=48)
+    sub_proxy = MeteredSubagentProxy(model=subagent_model, max_concurrency=48)
     sql_proxy.start()
     sub_proxy.start()
     try:

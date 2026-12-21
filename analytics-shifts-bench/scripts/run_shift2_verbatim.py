@@ -47,8 +47,20 @@ def main() -> int:
         default=["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-4-neon"],
     )
     ap.add_argument("--tasks", nargs="*", default=None, help="Optional subset of task_ids")
-    ap.add_argument("--semantic-model", default="gemini-3.1-flash-lite")
+    ap.add_argument(
+        "--subagent-model",
+        default="gemini-3.1-flash-lite",
+        help="Worker model for metered `subagent` CLI in postgres+subagent mode (unused with --engine quail)",
+    )
     ap.add_argument("--engine", choices=["postgres", "quail"], default="postgres")
+    ap.add_argument("--quail-endpoint", default=None, help="Remote Quail Server gRPC endpoint e.g. grpc://127.0.0.1:50051 (omit for local GPU)")
+    ap.add_argument("--quail-model", default=None, help="Quail model spec (default: $QUAIL_MODEL or qwen4-35b-a3b-fp8)")
+    ap.add_argument("--quail-device", default=None, help="Quail GPU device spec (default: $QUAIL_DEVICE or h100-sxm)")
+    ap.add_argument("--quail-gpus", type=int, default=None, help="Number of Quail GPUs (default: $QUAIL_GPUS or 1)")
+    ap.add_argument("--quail-catalog", default=None, help="Attached ADBC catalog name in Quail SQL (default: pg)")
+    ap.add_argument("--quail-adbc-driver", default=None, help="ADBC PostgreSQL driver name or shared library path")
+    ap.add_argument("--quail-adbc-profile", default=None, help="Optional ADBC profile URI e.g. profile://asbench.toml")
+    ap.add_argument("--quail-dialect", choices=["snowflake", "bq"], default=None, help="Quail SQL dialect (default: snowflake)")
     ap.add_argument("--no-subagent", action="store_true", help="Disable subagent tool (pure-Postgres failure gate)")
     ap.add_argument("--max-turns", type=int, default=32)
     ap.add_argument("--workers", type=int, default=2)
@@ -80,14 +92,14 @@ def main() -> int:
                     t,
                     ro_dsn=ro_dsn,
                     cow_base_dir=DEFAULT_COW_BASE_DIR,
-                    semantic_model=args.semantic_model,
+                    subagent_model=args.subagent_model,
                 )
             else:
                 r = run_shift2_verbatim_oracle(
                     t,
                     ro_dsn=ro_dsn,
                     cow_base_dir=DEFAULT_COW_BASE_DIR,
-                    semantic_model=args.semantic_model,
+                    subagent_model=args.subagent_model,
                 )
             oracle_rows.append(r)
             t.oracle_sql_seconds = max(0.001, float(r["sql_metrics"]["sql_seconds"]))
@@ -118,6 +130,21 @@ def main() -> int:
     if args.out.exists():
         args.out.unlink()
 
+    quail_options = {
+        k: v
+        for k, v in {
+            "endpoint": args.quail_endpoint,
+            "model": args.quail_model,
+            "device": args.quail_device,
+            "gpus": args.quail_gpus,
+            "catalog": args.quail_catalog,
+            "adbc_driver": args.quail_adbc_driver,
+            "adbc_profile_uri": args.quail_adbc_profile,
+            "dialect": args.quail_dialect,
+        }.items()
+        if v is not None
+    }
+
     records = run_benchmark_suite(
         tasks=tasks,
         models=args.models,
@@ -129,8 +156,9 @@ def main() -> int:
         workers=args.workers,
         output_jsonl=args.out,
         cow_base_dir=DEFAULT_COW_BASE_DIR,
-        semantic_model=args.semantic_model,
+        subagent_model=args.subagent_model,
         engine_name=args.engine,
+        quail_options=quail_options or None,
     )
 
     print("\n=== SUMMARY TABLE ===", flush=True)

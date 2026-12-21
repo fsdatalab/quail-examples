@@ -59,7 +59,7 @@ def run_single_task(
     rw_password: str = "asbench_readwrite_pw",
     clone_lock: threading.Lock | None = None,
     cow_brancher: PostgresCoWBrancher | None = None,
-    semantic_model: str | None = None,
+    subagent_model: str | None = None,
     engine_name: str = "postgres",
     quail_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -152,7 +152,7 @@ def run_single_task(
 
     subagent_proxy: MeteredSubagentProxy | None = None
     if task.enable_subagent and engine_name != "quail":
-        subagent_proxy = MeteredSubagentProxy(model=semantic_model)
+        subagent_proxy = MeteredSubagentProxy(model=subagent_model)
         subagent_proxy.start()
 
     sim_proxy: MeteredSimProxy | None = None
@@ -296,7 +296,7 @@ def run_benchmark_suite(
     workers: int = 1,
     output_jsonl: Path | None = None,
     cow_base_dir: str | Path | None = DEFAULT_COW_BASE_DIR,
-    semantic_model: str | None = None,
+    subagent_model: str | None = None,
     engine_name: str = "postgres",
     quail_options: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
@@ -345,7 +345,7 @@ def run_benchmark_suite(
             exec_lock=db_exec_lock if workers > 1 else None,
             clone_lock=template_clone_lock,
             cow_brancher=cow_brancher,
-            semantic_model=semantic_model,
+            subagent_model=subagent_model,
             engine_name=engine_name,
             quail_options=quail_options,
         )
