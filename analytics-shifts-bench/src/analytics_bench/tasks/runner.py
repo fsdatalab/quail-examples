@@ -26,6 +26,7 @@ from analytics_bench.engines.postgres import (
 )
 from analytics_bench.harness.agent import (
     SYSTEM_PROMPT,
+    SYSTEM_PROMPT_QUAIL,
     SYSTEM_PROMPT_RW,
     SYSTEM_PROMPT_SHIFT2,
     SYSTEM_PROMPT_SIM,
@@ -60,6 +61,7 @@ def run_single_task(
     cow_brancher: PostgresCoWBrancher | None = None,
     semantic_model: str | None = None,
     engine_name: str = "postgres",
+    quail_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute one (model, task, context_mode, trial) run with isolated proxy & workspace.
 
@@ -69,6 +71,8 @@ def run_single_task(
       warehouse in ~150 ms O(1) with zero copy-up on `O_RDWR` opens and full concurrency.
     - Otherwise falls back to `CREATE DATABASE <clone> TEMPLATE <oltp_template_db>`.
     """
+    qopts = dict(quail_options or {})
+    quail_engine_ref: Any = None
     clone_db: str | None = None
     cow_handle: PostgresBranchHandle | None = None
     admin_engine: PostgresEngine | None = None
@@ -87,9 +91,19 @@ def run_single_task(
             branch_mode = "reflink_cow"
             branch_create_ms = cow_handle.branch_ms
             agent_dsn = cow_handle.admin_dsn if eff_user == "ubuntu" else cow_handle.dsn
-            engine = PostgresEngine(agent_dsn, default_timeout_s=60.0)
+            if engine_name == "quail":
+                from analytics_bench.engines.quail import QuailEngine
+
+                engine = QuailEngine(pg_dsn=agent_dsn, default_timeout_s=120.0, **qopts)
+                quail_engine_ref = engine
+            else:
+                engine = PostgresEngine(agent_dsn, default_timeout_s=60.0)
             admin_engine = PostgresEngine(cow_handle.admin_dsn, default_timeout_s=60.0)
-            proxy = MeteredSqlProxy(engine, default_timeout_s=60.0, allow_writes=True)
+            proxy = MeteredSqlProxy(
+                engine,
+                default_timeout_s=120.0 if engine_name == "quail" else 60.0,
+                allow_writes=True,
+            )
         else:
             clone_db = f"asbench_rw_{uuid.uuid4().hex[:10]}"
             branch_mode = "pg_template"
@@ -103,24 +117,41 @@ def run_single_task(
                 target_dsn = clone_admin_dsn
             else:
                 target_dsn = f"host=127.0.0.1 dbname={clone_db} user={eff_user} password={eff_password or ''}"
-            engine = PostgresEngine(target_dsn, default_timeout_s=60.0)
+            if engine_name == "quail":
+                from analytics_bench.engines.quail import QuailEngine
+
+                engine = QuailEngine(pg_dsn=target_dsn, default_timeout_s=120.0, **qopts)
+                quail_engine_ref = engine
+            else:
+                engine = PostgresEngine(target_dsn, default_timeout_s=60.0)
             admin_engine = PostgresEngine(clone_admin_dsn, default_timeout_s=60.0)
-            proxy = MeteredSqlProxy(engine, default_timeout_s=60.0, allow_writes=True)
+            proxy = MeteredSqlProxy(
+                engine,
+                default_timeout_s=120.0 if engine_name == "quail" else 60.0,
+                allow_writes=True,
+            )
     else:
+        target_ro_dsn = (
+            f"host=127.0.0.1 dbname={cfg.db_name} user={task.db_user} password={task.db_password or ''}"
+            if task.db_user is not None
+            else ro_dsn
+        )
         if engine_name == "quail":
             from analytics_bench.engines.quail import QuailEngine
 
-            engine = QuailEngine(default_timeout_s=120.0)
-        elif task.db_user is not None:
-            obo_dsn = f"host=127.0.0.1 dbname={cfg.db_name} user={task.db_user} password={task.db_password or ''}"
-            engine = PostgresEngine(obo_dsn, default_timeout_s=30.0)
+            engine = QuailEngine(pg_dsn=target_ro_dsn, default_timeout_s=120.0, **qopts)
+            quail_engine_ref = engine
         else:
-            engine = PostgresEngine(ro_dsn, default_timeout_s=30.0)
-        proxy = MeteredSqlProxy(engine, default_timeout_s=60.0 if task.shift == 2 else 30.0, allow_writes=False)
+            engine = PostgresEngine(target_ro_dsn, default_timeout_s=30.0)
+        proxy = MeteredSqlProxy(
+            engine,
+            default_timeout_s=120.0 if engine_name == "quail" else (60.0 if task.shift == 2 else 30.0),
+            allow_writes=False,
+        )
     proxy.start()
 
     subagent_proxy: MeteredSubagentProxy | None = None
-    if task.enable_subagent:
+    if task.enable_subagent and engine_name != "quail":
         subagent_proxy = MeteredSubagentProxy(model=semantic_model)
         subagent_proxy.start()
 
@@ -149,6 +180,9 @@ def run_single_task(
         agent = create_bash_agent(model=model, max_turns=max_turns)
         if sim_proxy is not None:
             sys_prompt = SYSTEM_PROMPT_SIM
+        elif engine_name == "quail":
+            cat_name = quail_engine_ref.catalog if quail_engine_ref is not None else "pg"
+            sys_prompt = SYSTEM_PROMPT_QUAIL.format(catalog=cat_name)
         elif task.writable:
             sys_prompt = SYSTEM_PROMPT_RW
         elif task.enable_subagent:
@@ -215,6 +249,7 @@ def run_single_task(
             "sql_overhead_x": overhead,
             "sql_metrics": run_res.sql_metrics,
             "semantic_metrics": subagent_proxy.metrics() if subagent_proxy is not None else None,
+            "quail_metrics": quail_engine_ref.quail_metrics() if quail_engine_ref is not None else None,
             "turns": run_res.turns,
             "wall_seconds": run_res.wall_seconds,
             "llm_seconds": run_res.llm_seconds,
@@ -263,6 +298,7 @@ def run_benchmark_suite(
     cow_base_dir: str | Path | None = DEFAULT_COW_BASE_DIR,
     semantic_model: str | None = None,
     engine_name: str = "postgres",
+    quail_options: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Run all (model, context_mode, task, trial) combinations.
 
@@ -311,6 +347,7 @@ def run_benchmark_suite(
             cow_brancher=cow_brancher,
             semantic_model=semantic_model,
             engine_name=engine_name,
+            quail_options=quail_options,
         )
 
     def _record(rec: dict[str, Any], idx: int) -> None:

@@ -103,6 +103,14 @@ def main() -> int:
     p_run.add_argument("--seed", type=int, default=42)
     p_run.add_argument("--shift", choices=["1", "2", "all"], default="1")
     p_run.add_argument("--engine", choices=["postgres", "quail"], default="postgres")
+    p_run.add_argument("--quail-endpoint", default=None, help="Remote Quail Server gRPC endpoint e.g. grpc://127.0.0.1:50051 (omit for local GPU)")
+    p_run.add_argument("--quail-model", default=None, help="Quail model spec (default: $QUAIL_MODEL or qwen4-35b-a3b-fp8)")
+    p_run.add_argument("--quail-device", default=None, help="Quail GPU device spec (default: $QUAIL_DEVICE or h100-sxm)")
+    p_run.add_argument("--quail-gpus", type=int, default=None, help="Number of Quail GPUs (default: $QUAIL_GPUS or 1)")
+    p_run.add_argument("--quail-catalog", default=None, help="Attached ADBC catalog name in Quail SQL (default: pg)")
+    p_run.add_argument("--quail-adbc-driver", default=None, help="ADBC PostgreSQL driver name or shared library path")
+    p_run.add_argument("--quail-adbc-profile", default=None, help="Optional ADBC profile URI e.g. profile://asbench.toml")
+    p_run.add_argument("--quail-dialect", choices=["snowflake", "bq"], default=None, help="Quail SQL dialect (default: snowflake)")
     p_run.add_argument("--semantic-model", default=None, help="Worker model for metered `subagent` CLI (default: gemini-4-hydrogen)")
     p_run.add_argument("--models", nargs="+", default=["gemini-4-hydrogen", "gemini-4-neon"])
     p_run.add_argument("--context-modes", nargs="+", default=["none", "full"])
@@ -272,6 +280,20 @@ def main() -> int:
             tasks = [t for t in tasks if t.task_id in set(args.task_ids)]
         if args.out.exists():
             args.out.unlink()
+        quail_options = {
+            k: v
+            for k, v in {
+                "endpoint": args.quail_endpoint,
+                "model": args.quail_model,
+                "device": args.quail_device,
+                "gpus": args.quail_gpus,
+                "catalog": args.quail_catalog,
+                "adbc_driver": args.quail_adbc_driver,
+                "adbc_profile_uri": args.quail_adbc_profile,
+                "dialect": args.quail_dialect,
+            }.items()
+            if v is not None
+        }
         results = run_benchmark_suite(
             tasks=tasks,
             models=args.models,
@@ -284,6 +306,7 @@ def main() -> int:
             output_jsonl=args.out,
             semantic_model=args.semantic_model,
             engine_name=args.engine,
+            quail_options=quail_options or None,
         )
         print("\n" + format_summary_table(results))
         return 0

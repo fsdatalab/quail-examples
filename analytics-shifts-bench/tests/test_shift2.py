@@ -397,5 +397,202 @@ class TestShift2DWritableCoWOracles(unittest.TestCase):
                 brancher.drop_branch(h)
 
 
+class TestQuailADBCEngine(unittest.TestCase):
+    def test_pg_dsn_to_uri_conversions(self) -> None:
+        from analytics_bench.engines.quail import pg_dsn_to_uri
+
+        self.assertEqual(
+            pg_dsn_to_uri("host=127.0.0.1 dbname=asbench_saas user=analyst_ro password=asbench_readonly_pw"),
+            "postgresql://analyst_ro:asbench_readonly_pw@127.0.0.1/asbench_saas",
+        )
+        self.assertEqual(
+            pg_dsn_to_uri("host=127.0.0.1 port=54399 dbname=asbench_saas user=analyst_rw password='p@w:1'"),
+            "postgresql://analyst_rw:p%40w%3A1@127.0.0.1:54399/asbench_saas",
+        )
+        self.assertEqual(
+            pg_dsn_to_uri("host=/tmp/pgsock dbname=asbench_saas user=ubuntu"),
+            "postgresql://ubuntu@/asbench_saas?host=%2Ftmp%2Fpgsock",
+        )
+        self.assertEqual(
+            pg_dsn_to_uri("postgresql://u:p@db.internal:5432/shop"),
+            "postgresql://u:p@db.internal:5432/shop",
+        )
+        self.assertEqual(pg_dsn_to_uri("profile://asbench.toml"), "profile://asbench.toml")
+
+    def test_quail_adbc_local_remote_explain_metrics_and_secret_scrubbing(self) -> None:
+        import sys
+        import types
+        from unittest.mock import patch
+
+        import pyarrow as pa
+
+        from analytics_bench.engines.quail import QuailEngine
+
+        attached: list[tuple[str, Any]] = []
+        submitted: list[tuple[str, str, float | None]] = []
+
+        class FakeADBC:
+            def __init__(self, *, uri: str | None = None, driver: str | None = None, db_kwargs: Any = None):
+                self.uri = uri
+                self.driver = driver
+                self.db_kwargs = db_kwargs
+
+        class FakeEngineConfig:
+            def __init__(self, *, model: str, device: str, gpus: int = 1):
+                self.model = model
+                self.device = device
+                self.gpus = gpus
+
+        class FakeResult:
+            def __init__(self, table: pa.Table, report: dict[str, Any]):
+                self._table = table
+                self.report = report
+
+            def collect(self) -> pa.Table:
+                return self._table
+
+        class FakeRun:
+            def __init__(self, table: pa.Table, report: dict[str, Any]):
+                self._res = FakeResult(table, report)
+
+            def result(self) -> FakeResult:
+                return self._res
+
+            def report(self) -> dict[str, Any]:
+                return self._res.report
+
+        class FakeQuery:
+            def __init__(self, sql: str, dialect: str, endpoint: str | None):
+                self.sql = sql
+                self.dialect = dialect
+                self.endpoint = endpoint
+
+            def explain(self) -> str:
+                return (
+                    "logical_plan:\n  TableScan: pg.docs.enterprise_contracts\n"
+                    "physical_plan:\n  DatabaseScanExec: sql=SELECT contract_id FROM docs.enterprise_contracts"
+                )
+
+            def run(self) -> FakeResult:
+                submitted.append(("local", self.sql, None))
+                tbl = pa.table({"account_id": [101, 102, 103], "has_cap": [True, False, True]})
+                return FakeResult(
+                    tbl,
+                    {
+                        "wall_s": 0.42,
+                        "boot_s": 1.1,
+                        "fresh_tokens": 1200,
+                        "cached_tokens": 300,
+                        "usd_per_query": 0.0008,
+                    },
+                )
+
+            def submit(self, *, timeout_s: float | None = None) -> FakeRun:
+                submitted.append(("remote", self.sql, timeout_s))
+                tbl = pa.table({"account_id": [201]})
+                return FakeRun(
+                    tbl,
+                    {
+                        "regions": [
+                            {"wall_s": 0.25, "boot_s": 0.0, "fresh_tokens": 500, "cached_tokens": 100, "usd_per_query": 0.0003},
+                            {"wall_s": 0.15, "boot_s": 0.0, "fresh_tokens": 250, "cached_tokens": 50, "usd_per_query": 0.0002},
+                        ]
+                    },
+                )
+
+        class FakeSession:
+            def __init__(self, *, config: FakeEngineConfig, endpoint: str | None = None):
+                self.config = config
+                self.endpoint = endpoint
+                self.closed = False
+
+            def attach(self, name: str, source: FakeADBC) -> None:
+                attached.append((name, source))
+
+            def sql(self, text: str, dialect: str = "snowflake") -> FakeQuery:
+                if "FAIL_SECRET" in text:
+                    raise RuntimeError("connect failed for postgresql://analyst_ro:super_secret_pw@127.0.0.1/asbench_saas")
+                return FakeQuery(text, dialect, self.endpoint)
+
+            def close(self) -> None:
+                self.closed = True
+
+        fake_mod = types.ModuleType("quail")
+        fake_mod.ADBC = FakeADBC  # type: ignore[attr-defined]
+        fake_mod.EngineConfig = FakeEngineConfig  # type: ignore[attr-defined]
+        fake_mod.Session = FakeSession  # type: ignore[attr-defined]
+
+        with patch.dict(sys.modules, {"quail": fake_mod}):
+            # 1. Local GPU session with libpq DSN -> ADBC URI conversion, EXPLAIN, max_rows truncation, secret scrubbing
+            eng = QuailEngine(
+                pg_dsn="host=127.0.0.1 dbname=asbench_saas user=analyst_ro password=super_secret_pw",
+                catalog="pg",
+                adbc_driver="postgresql",
+            )
+            try:
+                exp = eng.execute_readonly("EXPLAIN SELECT contract_id FROM pg.docs.enterprise_contracts;")
+                self.assertIsNone(exp.error)
+                self.assertEqual(exp.columns, ["QUERY PLAN"])
+                self.assertTrue(any("DatabaseScanExec" in row[0] for row in exp.rows))
+
+                res = eng.execute_readonly(
+                    "SELECT account_id, has_cap FROM pg.docs.enterprise_contracts WHERE AI.IF(PROMPT('Cap? {0}', body));",
+                    max_rows=2,
+                )
+                self.assertIsNone(res.error)
+                self.assertEqual(res.columns, ["account_id", "has_cap"])
+                self.assertEqual(res.row_count, 2)
+                self.assertTrue(res.truncated)
+                self.assertEqual(res.rows, [(101, True), (102, False)])
+
+                err = eng.execute_readonly("SELECT FAIL_SECRET FROM pg.docs.enterprise_contracts")
+                self.assertIsNotNone(err.error)
+                self.assertNotIn("super_secret_pw", err.error or "")
+                self.assertIn("[REDACTED]", err.error or "")
+
+                qm = eng.quail_metrics()
+                self.assertEqual(qm["quail_queries"], 1)
+                self.assertEqual(qm["fresh_tokens"], 1200)
+                self.assertEqual(qm["cached_tokens"], 300)
+                self.assertAlmostEqual(qm["ai_wall_s"], 0.42, places=3)
+            finally:
+                eng.close()
+
+            self.assertEqual(len(attached), 1)
+            self.assertEqual(attached[0][0], "pg")
+            self.assertEqual(attached[0][1].driver, "postgresql")
+            self.assertEqual(
+                attached[0][1].uri,
+                "postgresql://analyst_ro:super_secret_pw@127.0.0.1/asbench_saas",
+            )
+
+            # 2. Remote Quail Server session with ADBC profile:// URI
+            remote_eng = QuailEngine(
+                endpoint="grpc://127.0.0.1:50051",
+                adbc_profile_uri="profile://asbench.toml",
+                catalog="warehouse",
+                dialect="bq",
+            )
+            try:
+                r2 = remote_eng.execute_readonly(
+                    "SELECT account_id FROM warehouse.prod.dim_accounts",
+                    timeout_s=45.0,
+                )
+                self.assertIsNone(r2.error)
+                self.assertEqual(r2.rows, [(201,)])
+                qm2 = remote_eng.quail_metrics()
+                self.assertEqual(qm2["fresh_tokens"], 750)
+                self.assertEqual(qm2["cached_tokens"], 150)
+                self.assertAlmostEqual(qm2["ai_wall_s"], 0.40, places=3)
+            finally:
+                remote_eng.close()
+
+            self.assertEqual(attached[1][0], "warehouse")
+            self.assertIsNone(attached[1][1].driver)
+            self.assertEqual(attached[1][1].uri, "profile://asbench.toml")
+            self.assertEqual(submitted[-1][0], "remote")
+            self.assertEqual(submitted[-1][2], 45.0)
+
+
 if __name__ == "__main__":
     unittest.main()

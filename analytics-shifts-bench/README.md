@@ -80,13 +80,22 @@ asbench setup-shift2 --seed 42
 # 3. Inspect all 70 programmatically compiled tasks (35 Shift 1 + 35 Shift 2)
 asbench list-tasks --seed 42 --shift all
 
-# 4. Run Shift 1 or Shift 2 tracks (pluggable `--engine postgres` + metered `subagent` CLI, or `--engine quail`)
+# 4. Run Shift 2 with PostgreSQL + metered `subagent` CLI
 export GEMINI_API_KEY=...
 asbench run --shift 2 --engine postgres --semantic-model gemini-4-hydrogen \
   --models gemini-4-hydrogen gemini-4-neon \
   --context-modes none full \
   --tracks shift2a_trace_auditing shift2b_resolve_the_drop shift2c_business_memory shift2d_autonomous_trust \
-  --workers 4 --out results/shift2_validation.jsonl
+  --workers 4 --out results/shift2_postgres.jsonl
+
+# 5. Or run head-to-head with Quail AI-SQL querying PostgreSQL directly via ADBC
+#    (requires `uv pip install quail-engine` + `dbc install --level user postgresql` or `adbc-driver-postgresql`)
+asbench run --shift 2 --engine quail \
+  --quail-model qwen4-35b-a3b-fp8 --quail-device h100-sxm \
+  --quail-endpoint grpc://127.0.0.1:50051 \
+  --models gemini-4-neon --context-modes full \
+  --tracks shift2a_trace_auditing shift2c_business_memory \
+  --out results/shift2_quail.jsonl
 ```
 
 ## Validation Results (v8 — Forum-Grounded Un-Hinted 30-Task Suite, Full 15M-Row Stock PostgreSQL 16 + XFS Reflink Block-Level CoW, Seed 42)
