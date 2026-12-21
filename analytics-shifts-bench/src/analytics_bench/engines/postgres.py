@@ -562,12 +562,19 @@ def init_cow_base_pgdata(base_dir: Path = DEFAULT_COW_BASE_DIR) -> tuple[Path, P
     return base_dir, sock_dir
 
 
-def seal_cow_base_pgdata(base_dir: Path, sock_dir: Path, db_name: str) -> None:
-    """Run CHECKPOINT and cleanly stop the base PGDATA so it is immutable for reflink CoW branching."""
+def seal_cow_base_pgdata(
+    base_dir: Path,
+    sock_dir: Path,
+    db_name: str,
+    *,
+    vacuum_analyze: bool = True,
+) -> None:
+    """Run CHECKPOINT (and optional VACUUM ANALYZE) and cleanly stop the base PGDATA."""
     pg_bin = find_pg_bin_dir()
     with psycopg.connect(f"host={sock_dir} dbname={db_name} user=ubuntu", autocommit=True) as conn:
         with conn.cursor() as cur:
-            cur.execute("VACUUM ANALYZE")
+            if vacuum_analyze:
+                cur.execute("VACUUM ANALYZE")
             cur.execute("CHECKPOINT")
     subprocess.run(
         [str(pg_bin / "pg_ctl"), "-D", str(base_dir), "-m", "fast", "-w", "stop"],

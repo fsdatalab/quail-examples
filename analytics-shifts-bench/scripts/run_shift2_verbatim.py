@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Run the Shift 2 Pilot empirical verification suite:
-1. Measure naive SQL/regex baselines.
-2. Execute and meter all 4 REAL reference oracles (through MeteredSqlProxy + MeteredSubagentProxy).
-3. Run live agent rollouts across 3 models (weak -> medium -> strong):
+"""Run the Shift 2 Verbatim Practitioner Benchmark verification suite:
+
+1. Execute and meter all 6 REAL executable reference oracles through MeteredSqlProxy
+   + MeteredSubagentProxy (zero held-out label reads).
+2. Run live agent rollouts across weaker -> stronger models:
    `gemini-3.1-flash-lite`, `gemini-4-hydrogen`, `gemini-4-neon`.
-4. Save full trajectories (JSONL) and print monotonic accuracy + SQL/semantic latency + oracle headroom table.
+3. Save full trajectories (JSONL) and print monotonic accuracy, SQL/semantic latency,
+   and oracle headroom table.
 """
 
 from __future__ import annotations
@@ -17,7 +19,10 @@ from typing import Any
 
 from analytics_bench.engines.postgres import DEFAULT_COW_BASE_DIR, PostgresEngine
 from analytics_bench.tasks.runner import run_benchmark_suite
-from analytics_bench.tasks.shift2_pilot import compile_shift2_pilot_tasks, run_pilot_oracle
+from analytics_bench.tasks.shift2_verbatim import (
+    compile_shift2_verbatim_tasks,
+    run_shift2_verbatim_oracle,
+)
 from analytics_bench.world.config import WorldConfig
 
 
@@ -29,18 +34,18 @@ def main() -> int:
         default=["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-4-neon"],
     )
     ap.add_argument("--tasks", nargs="*", default=None, help="Optional subset of task_ids")
-    ap.add_argument("--semantic-model", default="gemini-4-hydrogen")
+    ap.add_argument("--semantic-model", default="gemini-3.1-flash-lite")
     ap.add_argument("--max-turns", type=int, default=30)
     ap.add_argument("--workers", type=int, default=2)
-    ap.add_argument("--out", type=Path, default=Path("results/shift2_pilot_rollouts.jsonl"))
-    ap.add_argument("--oracle-out", type=Path, default=Path("results/shift2_pilot_oracles.json"))
+    ap.add_argument("--out", type=Path, default=Path("results/shift2_verbatim_rollouts.jsonl"))
+    ap.add_argument("--oracle-out", type=Path, default=Path("results/shift2_verbatim_oracles.json"))
     ap.add_argument("--skip-oracle", action="store_true")
     args = ap.parse_args()
 
     ro_dsn = "host=127.0.0.1 dbname=asbench_saas user=analyst_ro password=asbench_readonly_pw"
     cfg = WorldConfig.from_seed(42)
     eng = PostgresEngine(ro_dsn)
-    tasks = compile_shift2_pilot_tasks(cfg, eng)
+    tasks = compile_shift2_verbatim_tasks(cfg, eng)
     eng.close()
 
     if args.tasks:
@@ -49,22 +54,21 @@ def main() -> int:
 
     oracle_rows: list[dict[str, Any]] = []
     if not args.skip_oracle:
-        print("=== Running REAL Executable Reference Oracles ===", flush=True)
+        print("=== Running REAL Executable Reference Oracles (6 Verbatim Tasks) ===", flush=True)
         for t in tasks:
-            r = run_pilot_oracle(
+            r = run_shift2_verbatim_oracle(
                 t,
                 ro_dsn=ro_dsn,
                 cow_base_dir=DEFAULT_COW_BASE_DIR,
                 semantic_model=args.semantic_model,
             )
             oracle_rows.append(r)
-            # Patch true measured oracle_sql_seconds into the TaskSpec for accurate overhead ratios
             t.oracle_sql_seconds = max(0.001, float(r["sql_metrics"]["sql_seconds"]))
             sm = r["sql_metrics"]
             sem = r["semantic_metrics"] or {}
             print(
-                f"  ORACLE | {t.task_id:38s} | pass={str(r['passed']):5s} score={r['score']:.3f} | "
-                f"sql={sm['sql_seconds']*1000:6.1f}ms (q={sm['num_queries']}) | "
+                f"  ORACLE | {t.task_id:34s} | pass={str(r['passed']):5s} score={r['score']:.3f} | "
+                f"sql={sm['sql_seconds']*1000:7.1f}ms (q={sm['num_queries']}) | "
                 f"sem={sem.get('semantic_seconds', 0.0):5.2f}s (c={sem.get('semantic_calls', 0)})",
                 flush=True,
             )
@@ -96,7 +100,6 @@ def main() -> int:
         semantic_model=args.semantic_model,
     )
 
-    # Print crisp summary table
     print("\n=== SUMMARY TABLE ===", flush=True)
     print(
         f"{'Model':24s} | {'Pass':6s} | {'Avg Score':9s} | {'Sum SQL':10s} | {'Sum Sem':9s} | {'Avg Q':6s} | {'Avg T':5s}",
