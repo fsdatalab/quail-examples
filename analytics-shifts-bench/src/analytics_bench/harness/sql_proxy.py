@@ -61,7 +61,7 @@ def _format_result(res: QueryResult, fmt: str) -> str:
             for row in res.rows
         ]
         # Keep stdout strictly valid JSON; truncation is surfaced via response metadata -> stderr.
-        return json.dumps(payload, indent=2) + "\n"
+        return json.dumps(payload, indent=2, default=str) + "\n"
 
     if fmt == "csv":
         buf = io.StringIO()

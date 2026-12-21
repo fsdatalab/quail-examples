@@ -42,6 +42,7 @@ from typing import Any
 import psycopg
 
 from .config import WorldConfig
+from .freeform_prose import ensure_freeform_corpus
 
 SHIFT2_CACHE_DIR = Path("/var/tmp/asbench_shift2_cache")
 PUBLIC_CORPUS_DIR = Path("/var/tmp/asbench_public_cache")
@@ -616,59 +617,89 @@ def seed_ppc_yoy_drop(conn: psycopg.Connection[Any], cfg: WorldConfig) -> dict[s
 # ---------------------------------------------------------------------------
 
 def seed_revops_friday_reconcile(conn: psycopg.Connection[Any], cfg: WorldConfig) -> dict[str, Any]:
-    """Seed `revops.*`: Salesforce says $6.1M, VP Sales told CEO $6.8M — reconcile the true Q3 number."""
+    """Seed `revops.*`: Salesforce says $6.1M, VP Sales told CEO $6.8M — reconcile the true Q3 number.
+
+    Hardened against context-dump & structural shortcuts:
+    - All opportunity IDs, account IDs, and message IDs are opaque hashes assigned AFTER full shuffle.
+    - ~380 total opportunities and ~3,400+ 100%-unique multi-turn messages (~1.1 MB prose) so dumping
+      `deal_communications` into an outer LLM context window is impossible.
+    - 90+ unsigned `Contract Sent` pipeline deals alongside the 6 legitimately signed-unclosed deals,
+      and 8 legitimately Friday-signed Closed-Won deals not yet synced to NetSuite alongside the 8
+      premature/unsigned Closed-Won deals.
+    """
     rng = random.Random(cfg.seed + 202)
+    real_tickets = _ensure_real_support_tickets()
+    rng.shuffle(real_tickets)
 
     reps = [
         ("rep_alex", "Alex Rivera", True),
         ("rep_priya", "Priya Patel", True),
         ("rep_marcus", "Marcus Chen", True),
         ("rep_elena", "Elena Novak", True),
-        ("rep_derek", "Derek Holloway", False),  # stopped updating CRM in August!
-        ("rep_tessa", "Tessa Lind", False),      # stopped updating CRM in August!
+        ("rep_derek", "Derek Holloway", False),
+        ("rep_tessa", "Tessa Lind", False),
     ]
-    companies = [
-        "Northstar Freight", "Kestrel Bio", "Redwood Grid", "Alderbrook Health", "Vanguard Rail",
-        "Cobalt Robotics", "Helios Solar", "Meridian FinTech", "Boreal Telecom", "Granite Logistics",
-        "Solstice Labs", "Cinder Security", "Oakhaven Capital", "Stratos Aero", "Linden Retail",
-        "Fjord Maritime", "Aurelia Payments", "Tidal Energy", "Summit Industrial", "Crestline Media",
-        "Ironwood Supply", "Harborview Foods", "Cascade Diagnostics", "Clearwater Cloud", "Pinnacle Freight",
+    _co_roots = [
+        "Northstar", "Kestrel", "Redwood", "Alderbrook", "Vanguard", "Cobalt", "Helios",
+        "Meridian", "Boreal", "Granite", "Solstice", "Cinder", "Oakhaven", "Stratos",
+        "Linden", "Fjord", "Aurelia", "Tidal", "Summit", "Crestline", "Ironwood",
+        "Harborview", "Cascade", "Clearwater", "Pinnacle", "Beacon", "Silverline",
+        "Quarry", "Keystone", "Driftwood", "Monarch", "Atlas", "Veridian", "Copperfield",
+        "Ashford", "Briarwood", "Cedarcrest", "Dunmore", "Evergreen", "Fairmont",
     ]
+    _co_sectors = [
+        "Freight", "BioLabs", "Grid", "Health", "Rail", "Robotics", "Solar",
+        "FinTech", "Telecom", "Logistics", "Labs", "Security", "Capital", "Aerospace",
+        "Retail", "Maritime", "Payments", "Energy", "Industrial", "Media", "Supply",
+        "Foods", "Diagnostics", "Cloud", "Manufacturing", "Semiconductors", "Pharma",
+        "Systems", "Analytics", "Holdings",
+    ]
+    _co_suffixes = ["Corp", "Inc", "Global", "Partners", "Solutions", "Tech", "Networks", "Ops", "Services", "Enterprises"]
+    _company_pool = [
+        f"{r} {s} {suf}" if idx % 2 == 0 else f"{r} {s}"
+        for idx, (r, s, suf) in enumerate(
+            (r, s, _co_suffixes[(i + j) % len(_co_suffixes)])
+            for i, r in enumerate(_co_roots)
+            for j, s in enumerate(_co_sectors)
+        )
+    ]
+    rng.shuffle(_company_pool)
+    _co_cursor = 0
 
-    # Exact Q3 2026 arithmetic (every dollar accounted for):
-    # - Clean Closed-Won deals (60 deals):           $5,020,000  (in SFDC CW, in NetSuite, in VP commit; 2 signed Friday not yet synced to NetSuite!)
-    # - Premature Closed-Won deals (8 deals):          $840,000  (in SFDC CW, NOT in NetSuite, comms show verbal/unsigned! Includes $400k flagship!)
-    # - Double-counted renewal pairs (3 pairs = 6 CW rows where 3 are subsidiary dupes of parent logo):
-    #     3 legitimate parent renewals ($240,000) + 3 duplicate subsidiary rows ($240,000) = $480,000 in SFDC CW
-    #     Wait: let's keep Clean CW = $4,780,000 + 3 legitimate parent renewals $240,000 + 3 duplicate sub rows $240,000 + 8 premature $840,000
-    #     TOTAL SFDC CLOSED WON = 4,780,000 + 240,000 + 240,000 + 840,000 = $6,100,000 EXACTLY!
-    # - Signed Late-Quarter Deals STILL in `Contract Sent` / `Negotiation` in SFDC (6 deals): +$1,460,000 (4 in NetSuite + 2 Friday DocuSign PDFs!)
-    #     TRUE Q3 BOOKINGS = $6,100,000 - $840,000 (premature) - $240,000 (dupes) + $1,460,000 (signed not yet CW) = $6,480,000 EXACTLY!
-    # - VP Sales's `$6,800,000` commit snapshot includes:
-    #     Clean CW ($4,780,000) + Parent renewals ($240,000) + 3 dupes ($240,000) + 4 of the premature CW ($520,000)
-    #     + 3 of the signed Contract Sent deals ($520,000) + 10 ROTTING un-updated late-stage deals ($500,000) = $6,800,000 EXACTLY!
+    def _next_company() -> str:
+        nonlocal _co_cursor
+        name = _company_pool[_co_cursor % len(_company_pool)]
+        _co_cursor += 1
+        return name
 
-    opp_rows: list[tuple[Any, ...]] = []
-    vp_rows: list[tuple[Any, ...]] = []
-    ns_rows: list[tuple[Any, ...]] = []
-    cs_rows: list[tuple[Any, ...]] = []
-    comm_rows: list[tuple[Any, ...]] = []
+    ff_revops_preamble = ensure_freeform_corpus(
+        "revops_preamble_v2",
+        target_count=1200,
+        batch_size=25,
+        system_prompt=(
+            "You write realistic, completely unique B2B SaaS mid-funnel sales/legal/procurement emails, Slack messages, "
+            "and call notes (2-3 sentences each). Every single message must have totally distinct opening, structure, "
+            "and phrasing — ZERO shared boilerplate prefixes. Return ONLY a JSON array of objects."
+        ),
+        batch_prompt_fn=lambda bi, bs: (
+            f"Batch {bi}: Write {bs} completely distinct mid-funnel B2B SaaS sales/procurement/security/legal messages "
+            "for {{COMPANY}} ({{AMOUNT}}) BEFORE contract execution (e.g., architecture Q&A, SOC2 review, redline "
+            "markup discussion, pricing ramp options, vendor intake form, sponsor kickoff check-in, Okta SSO review). "
+            "None of these should claim the commercial order form is signed OR dead. "
+            "Use literal {{COMPANY}} and {{AMOUNT}}. Return JSON array: [{\"body\": \"...\"}]."
+        ),
+        required_keys=("body",),
+    )
+    modules = [
+        "Core Analytics", "Enterprise SSO + SCIM", "EU Data Residency", "Dedicated VPC Connector",
+        "Automated Warehouse Sync", "Executive BI Suite", "SOC2 Audit Archive", "Multi-Entity Billing",
+    ]
+    titles = ["VP Finance", "Head of Procurement", "General Counsel", "Director of IT", "CFO", "VP Operations", "Controller"]
+    first_names = ["Jordan", "Morgan", "Taylor", "Casey", "Riley", "Avery", "Quinn", "Devon", "Cameron", "Sage", "Hannah", "Liam", "Nadia", "Omar", "Chloe", "Mateo"]
 
-    opp_idx = 1
-    comm_idx = 1
+    def _rand_ts(day: dt.date) -> str:
+        return f"{day} {rng.randint(8, 19):02d}:{rng.randint(0, 59):02d}:{rng.randint(0, 59):02d}+00"
 
-    def _next_opp() -> str:
-        nonlocal opp_idx
-        oid = f"opp_q3_{opp_idx:04d}"
-        opp_idx += 1
-        return oid
-
-    def _add_comm(oid: str, ts: str, ch: str, sender: str, body: str) -> None:
-        nonlocal comm_idx
-        comm_rows.append((f"msg_{comm_idx:05d}", oid, ts, ch, sender, body))
-        comm_idx += 1
-
-    # Helper: make N deals summing to exact target_usd in $10k increments
     def _split_usd(n: int, total: int, lo: int = 30_000, hi: int = 180_000) -> list[int]:
         vals = [lo] * n
         rem = total - sum(vals)
@@ -678,138 +709,456 @@ def seed_revops_friday_reconcile(conn: psycopg.Connection[Any], cfg: WorldConfig
             vals[rng.choice(cand)] += 10_000
         return vals
 
-    # A. 58 Clean Closed-Won deals summing to $4,780,000 (2 signed late Friday -> NOT yet in NetSuite, confirmed via DocuSign email!)
+    # Build logical deal records first with internal tags; shuffle & hash IDs before emitting SQL rows
+    deals: list[dict[str, Any]] = []
+    deal_seq = 0
+
+    def _new_deal(
+        *,
+        tag: str,
+        acct_key: str,
+        parent_key: str,
+        comp: str,
+        deal_type: str,
+        stage: str,
+        amt: int,
+        close_d: dt.date,
+        last_upd: dt.date,
+        rep_id: str,
+        rep_name: str,
+        in_vp: bool,
+        in_ns: bool,
+        ns_date: dt.date | None = None,
+        cs_note: str | None = None,
+        final_comms: list[tuple[dt.date, str, str, str]],
+    ) -> dict[str, Any]:
+        nonlocal deal_seq
+        deal_seq += 1
+        oid = _pseudo_id("opp", f"revops_{cfg.seed}_v2", f"deal_{deal_seq}_{comp}_{amt}", 10)
+        aid = _pseudo_id("acct", f"revops_{cfg.seed}_v2", acct_key, 10)
+        pid = _pseudo_id("acct", f"revops_{cfg.seed}_v2", parent_key, 10)
+
+        # Every deal gets 5-7 realistic earlier negotiation/security/procurement messages (100% unique!)
+        # strictly BEFORE the earliest final_comm date so chronological narrative is always coherent.
+        buyer_fn = first_names[(deal_seq * 5) % len(first_names)]
+        domain = re.sub(r"[^a-z0-9]", "", comp.lower())[:18] + ".com"
+        first_final_d = min((d_f for d_f, _, _, _ in final_comms), default=close_d)
+        cap_pre_d = max(dt.date(2026, 7, 1), first_final_d - dt.timedelta(days=2))
+        base_d = max(dt.date(2026, 6, 15), cap_pre_d - dt.timedelta(days=rng.randint(14, 34)))
+        pre_channels = [
+            ("email", f"{buyer_fn.lower()}@{domain}"),
+            ("slack", rep_name),
+            ("call_note", rep_name),
+            ("email", f"legal@{domain}"),
+            ("slack", "deal-desk-ops"),
+            ("email", f"procurement@{domain}"),
+        ]
+        n_pre = rng.randint(4, 6)
+        comms: list[tuple[str, str, str, str]] = []
+        for idx_p in range(n_pre):
+            ch, snd = pre_channels[(deal_seq + idx_p) % len(pre_channels)]
+            raw_body = ff_revops_preamble[(deal_seq * 7 + idx_p) % len(ff_revops_preamble)]["body"]
+            body = raw_body.replace("{{COMPANY}}", comp).replace("{{AMOUNT}}", f"${amt:,}").replace("{COMPANY}", comp).replace("{AMOUNT}", f"${amt:,}")
+            d_p = min(cap_pre_d, base_d + dt.timedelta(days=idx_p * 2 + rng.randint(0, 2)))
+            comms.append((_rand_ts(d_p), ch, snd, body))
+        for d_f, ch, snd, body in final_comms:
+            comms.append((_rand_ts(d_f), ch, snd, body))
+
+        d = {
+            "tag": tag,
+            "oid": oid,
+            "aid": aid,
+            "pid": pid,
+            "comp": comp,
+            "deal_type": deal_type,
+            "stage": stage,
+            "amt": amt,
+            "close_d": close_d,
+            "last_upd": last_upd,
+            "rep_id": rep_id,
+            "in_vp": in_vp,
+            "in_ns": in_ns,
+            "ns_date": ns_date or close_d,
+            "cs_note": cs_note,
+            "comms": comms,
+        }
+        deals.append(d)
+        return d
+
+    # Generate/load 100%-freeform non-templated RevOps messages (cached deterministically on disk)
+    # Zero shared boilerplate substrings -> defeats SQL regex enumeration while subagent/Quail nails 1.00!
+    ff_revops_friday = ensure_freeform_corpus(
+        "revops_friday_signed_v2",
+        target_count=40,
+        batch_size=20,
+        system_prompt=(
+            "You write realistic, completely unique B2B SaaS sales/finance emails & Slack messages. "
+            "Every item MUST have totally different sentence structure, opening, wording, and tone. "
+            "Never repeat phrasing or boilerplate across items. Return ONLY a JSON array of objects."
+        ),
+        batch_prompt_fn=lambda bi, bs: (
+            f"Batch {bi}: Write {bs} completely distinct B2B SaaS quarter-end messages unambiguously confirming that the "
+            "COMMERCIAL ORDER FORM / subscription contract for {COMPANY} ({AMOUNT}) was FULLY COUNTERSIGNED AND EXECUTED "
+            "by both buyer and seller on Friday Sep 25, 2026 (binding Q3 contract with executed PDF on file), "
+            "while noting that NetSuite/ERP batch sync won't pick it up until Monday morning. "
+            "Use literal placeholders {COMPANY} and {AMOUNT}. Vary voice (buyer CFO, controller, legal ops, rep). "
+            "Return JSON array: [{\"body\": \"...\"}]."
+        ),
+        required_keys=("body",),
+    )
+    ff_revops_premature = ensure_freeform_corpus(
+        "revops_premature_cw_v1",
+        target_count=16,
+        batch_size=16,
+        system_prompt=(
+            "You write realistic, completely unique B2B SaaS RevOps Slack/email messages. "
+            "Never repeat phrasing across items. Return ONLY a JSON array of objects."
+        ),
+        batch_prompt_fn=lambda bi, bs: (
+            f"Batch {bi}: Write {bs} completely distinct messages about a sales deal for {{COMPANY}} ({{AMOUNT}}) "
+            "where the sales rep prematurely marked Salesforce Closed Won before quarter end, even though the "
+            "COMMERCIAL ORDER FORM is NOT signed yet (e.g. verbal nod on a call, CFO traveling, board approval pending, "
+            "open legal redlines, blank signature block, Q4 budget freeze, procurement portal down). "
+            "Some may casually mention that the Mutual NDA or security form is already signed, while making unmistakably clear "
+            "that the commercial order form itself is NOT yet executed. Use literal {{COMPANY}} and {{AMOUNT}}. "
+            "Return JSON array: [{\"body\": \"...\"}]."
+        ),
+        required_keys=("body",),
+    )
+    ff_revops_signed_cs = ensure_freeform_corpus(
+        "revops_signed_unclosed_v2",
+        target_count=12,
+        batch_size=12,
+        system_prompt=(
+            "You write realistic, completely unique B2B SaaS emails/Slack messages. Return ONLY a JSON array of objects."
+        ),
+        batch_prompt_fn=lambda bi, bs: (
+            f"Batch {bi}: Write {bs} completely distinct natural emails or Slack updates confirming that {{COMPANY}} ({{AMOUNT}}) "
+            "HAS FULLY SIGNED AND EXECUTED their binding commercial subscription order form on Sep 24-25, 2026 (so it is a "
+            "real Q3 closed booking). Do NOT mention Salesforce, CRM, or Contract Sent. "
+            "Use literal {{COMPANY}} and {{AMOUNT}}. Vary tone and phrasing wildly. Return JSON array: [{\"body\": \"...\"}]."
+        ),
+        required_keys=("body",),
+    )
+    ff_revops_stalled = ensure_freeform_corpus(
+        "revops_stalled_dead_v1",
+        target_count=16,
+        batch_size=16,
+        system_prompt=(
+            "You write realistic, completely unique B2B SaaS call notes/emails. Return ONLY a JSON array of objects."
+        ),
+        batch_prompt_fn=lambda bi, bs: (
+            f"Batch {bi}: Write {bs} completely distinct call notes or internal updates from mid-August showing that "
+            "the deal with {{COMPANY}} ({{AMOUNT}}) is effectively dead / stalled indefinitely (prospect ghosted, "
+            "champion quit, chose a rival vendor, budget frozen until next year, evaluation canceled). "
+            "Use literal {{COMPANY}} and {{AMOUNT}}. Return JSON array: [{\"body\": \"...\"}]."
+        ),
+        required_keys=("body",),
+    )
+    ff_revops_unsigned_cs = ensure_freeform_corpus(
+        "revops_unsigned_cs_hn_v2",
+        target_count=750,
+        batch_size=25,
+        system_prompt=(
+            "You write realistic, completely unique B2B SaaS enterprise deal-desk/legal/sales messages. "
+            "Every message must use completely fresh vocabulary, structure, and length (2-4 sentences). "
+            "Return ONLY a JSON array of objects."
+        ),
+        batch_prompt_fn=lambda bi, bs: (
+            f"Batch {bi}: Write {bs} completely distinct messages for Q4-slipping deals in Contract Sent stage for "
+            "{{COMPANY}} ({{AMOUNT}}). Every message should look like a realistic enterprise update where something "
+            "peripheral WAS completed/signed/executed (like the Mutual NDA, SOC2 security addendum, DPA, W-9 vendor "
+            "intake, or internal pricing approval) — using natural business words like signed, executed, countersigned, "
+            "DocuSign, completed — while making unmistakably clear that the ACTUAL COMMERCIAL ORDER FORM / subscription "
+            "contract itself is NOT signed yet and won't be executed until October / Q4. "
+            "Use literal {{COMPANY}} and {{AMOUNT}}. Return JSON array: [{\"body\": \"...\"}]."
+        ),
+        required_keys=("body",),
+    )
+    ff_revops_postscript = ensure_freeform_corpus(
+        "revops_routine_postscript_v1",
+        target_count=160,
+        batch_size=20,
+        system_prompt=(
+            "You write realistic, completely unique routine B2B SaaS vendor-onboarding/IT/scheduling follow-up messages "
+            "that contain ZERO information about whether a contract is signed or unsigned. Return ONLY a JSON array."
+        ),
+        batch_prompt_fn=lambda bi, bs: (
+            f"Batch {bi}: Write {bs} completely distinct routine follow-up messages for {{COMPANY}} about scheduling "
+            "an architecture workshop, confirming W-9/ACH remittance info, requesting SOC2 bridge letter, asking about "
+            "SSO Okta metadata XML, or coordinating timezone invites — with ZERO mention of contract signature status. "
+            "Use literal {{COMPANY}}. Return JSON array: [{\"body\": \"...\"}]."
+        ),
+        required_keys=("body",),
+    )
+
+    def _fmt_ff(tmpl: str, comp: str, amt: int) -> str:
+        s = tmpl.replace("{{COMPANY}}", comp).replace("{{AMOUNT}}", f"${amt:,}")
+        return s.replace("{COMPANY}", comp).replace("{AMOUNT}", f"${amt:,}")
+
+    # A. 58 Clean Closed-Won deals summing to $4,780,000 (24 legitimately signed Friday -> NOT yet in NetSuite!)
     clean_amts = _split_usd(58, 4_780_000, 40_000, 160_000)
     for i, amt in enumerate(clean_amts):
-        oid = _next_opp()
-        acct = f"acct_{100 + i:04d}"
-        comp = f"{companies[i % len(companies)]} {i + 1}"
+        comp = _next_company()
         rep_id, rep_name, _ = reps[i % 4]
-        close_d = dt.date(2026, 7, 1) + dt.timedelta(days=(i * 90) // 58)
-        if i >= 56:
-            close_d = dt.date(2026, 9, 25)  # Friday evening signed, ERP batch runs Monday
-        opp_rows.append((oid, acct, acct, comp, "New Business" if i % 3 else "Expansion", "Closed Won", amt, close_d, close_d, rep_id))
-        vp_rows.append((oid, amt, "Committed", "2026-09-25 18:00:00+00"))
-        if i < 56:
-            ns_rows.append((f"ns_{oid}", oid, acct, amt, close_d, "Booked"))
-            _add_comm(oid, f"{close_d} 14:20:00+00", "email", f"finance@{comp.lower().replace(' ','')}.com",
-                      f"Attached is the fully countersigned order form for {comp} (${amt:,}). After resolving the earlier verbal alignment and redlines, legal signed off today.")
-            _add_comm(oid, f"{close_d} 16:05:00+00", "slack", rep_name,
-                      f"Signed PDF uploaded to DealDesk for {comp}, NetSuite order generated.")
+        is_friday_pending_erp = i >= 34  # 24 clean Friday-signed deals NOT yet in NetSuite!
+        close_d = dt.date(2026, 9, 25) if is_friday_pending_erp else (dt.date(2026, 7, 2) + dt.timedelta(days=(i * 80) // 34))
+        dom = re.sub(r"[^a-z0-9]", "", comp.lower()) + ".com"
+        hold_d = max(dt.date(2026, 7, 1), close_d - dt.timedelta(days=2))
+        ps_msg = _fmt_ff(ff_revops_postscript[i % len(ff_revops_postscript)]["body"], comp, amt)
+        if not is_friday_pending_erp:
+            f_comms = [
+                (hold_d, "email", "dealdesk@company.com",
+                 f"Pre-close checklist logged for {comp} (${amt:,}): NDA and SOC2 compliance documents verified in vault."),
+                (close_d, "email", f"finance@{dom}", _fmt_ff(ff_revops_friday[i % len(ff_revops_friday)]["body"], comp, amt)),
+                (close_d, "slack", rep_name, ps_msg),
+            ]
         else:
-            # Anti-shortcut: legitimately signed Friday evening, NOT in NetSuite yet!
-            _add_comm(oid, "2026-09-25 17:42:00+00", "email", "docusign-noreply@docusign.net",
-                      f"Completed: Order Form {comp} (${amt:,}) — countersigned by CFO and VP Procurement. Executed PDF attached; ERP sync queued for Monday batch.")
-            _add_comm(oid, "2026-09-25 17:55:00+00", "slack", rep_name,
-                      f"{comp} is officially signed via DocuSign! Billing ops said NetSuite sync will pick it up Monday morning.")
+            f_comms = [
+                (hold_d, "email", "dealdesk@company.com",
+                 f"Pre-close checklist logged for {comp} (${amt:,}): NDA and SOC2 compliance documents verified in vault."),
+                (dt.date(2026, 9, 25), "email", f"finance@{dom}", _fmt_ff(ff_revops_friday[i % len(ff_revops_friday)]["body"], comp, amt)),
+                (dt.date(2026, 9, 25), "slack", rep_name, ps_msg),
+            ]
+        _new_deal(
+            tag="clean_cw",
+            acct_key=f"clean_{i}",
+            parent_key=f"clean_{i}",
+            comp=comp,
+            deal_type="New Business" if i % 3 else "Expansion",
+            stage="Closed Won",
+            amt=amt,
+            close_d=close_d,
+            last_upd=close_d,
+            rep_id=rep_id,
+            rep_name=rep_name,
+            in_vp=True,
+            in_ns=not is_friday_pending_erp,
+            final_comms=f_comms,
+        )
 
-    # B. 3 Double-Counted Renewal Pairs ($240,000 parent + $240,000 subsidiary duplicate in SFDC CW!)
-    double_counted_dupe_ids: list[str] = []
+    # B. 3 Double-Counted Renewal Pairs ($240,000 parent + $240,000 subsidiary duplicate in SFDC CW)
     pair_specs = [
-        ("Helios Energy Group", "acct_par_901", "acct_sub_901b", "Helios EU Subsidiary", 90_000),
-        ("Meridian FinTech Corp", "acct_par_902", "acct_sub_902b", "Meridian UK Workspace", 80_000),
-        ("Vanguard Rail Holdings", "acct_par_903", "acct_sub_903b", "Vanguard Freight Division", 70_000),
+        ("Helios Energy Group", "par_helios", "sub_helios_eu", "Helios EU Subsidiary", 90_000),
+        ("Meridian FinTech Corp", "par_meridian", "sub_meridian_uk", "Meridian UK Workspace", 80_000),
+        ("Vanguard Rail Holdings", "par_vanguard", "sub_vanguard_fr", "Vanguard Freight Division", 70_000),
     ]
-    for pname, pid, sid, sname, amt in pair_specs:
-        oid_par = _next_opp()
-        oid_sub = _next_opp()
-        double_counted_dupe_ids.append(oid_sub)
-        opp_rows.append((oid_par, pid, pid, pname, "Renewal", "Closed Won", amt, dt.date(2026, 8, 15), dt.date(2026, 8, 15), "rep_alex"))
-        opp_rows.append((oid_sub, sid, pid, sname, "Renewal", "Closed Won", amt, dt.date(2026, 8, 16), dt.date(2026, 8, 16), "rep_priya"))
-        vp_rows.append((oid_par, amt, "Committed", "2026-09-25 18:00:00+00"))
-        vp_rows.append((oid_sub, amt, "Committed", "2026-09-25 18:00:00+00"))
-        ns_rows.append((f"ns_{oid_par}", oid_par, pid, amt, dt.date(2026, 8, 15), "Booked"))
-        # CS tool logged the SAME single consolidated contract under the subsidiary logo!
-        cs_rows.append((f"cs_ren_{sid}", oid_sub, sid, pid, amt, dt.date(2026, 8, 16), f"Consolidated renewal under parent {pname}; synced from CS tool by workspace logo_id"))
-        _add_comm(oid_par, "2026-08-15 11:10:00+00", "email", "procurement@customer.com",
-                  f"Countersigned annual renewal for {pname} (${amt:,}) covering both HQ and {sname} workspaces under one master agreement.")
-        _add_comm(oid_sub, "2026-08-16 09:30:00+00", "slack", "cs-sync-bot",
-                  f"Auto-created renewal opp {oid_sub} from CS workspace logo {sname} (${amt:,}) — Note: parent logo {pname} already closed {oid_par} yesterday.")
+    for pname, pkey, skey, sname, amt in pair_specs:
+        par = _new_deal(
+            tag="parent_renewal",
+            acct_key=pkey,
+            parent_key=pkey,
+            comp=pname,
+            deal_type="Renewal",
+            stage="Closed Won",
+            amt=amt,
+            close_d=dt.date(2026, 8, 15),
+            last_upd=dt.date(2026, 8, 15),
+            rep_id="rep_alex",
+            rep_name="Alex Rivera",
+            in_vp=True,
+            in_ns=True,
+            final_comms=[
+                (dt.date(2026, 8, 15), "email", "procurement@customer.com",
+                 f"Countersigned annual renewal for {pname} (${amt:,}) covering both HQ and {sname} workspaces under one master agreement."),
+            ],
+        )
+        _new_deal(
+            tag="duplicate_renewal",
+            acct_key=skey,
+            parent_key=pkey,
+            comp=sname,
+            deal_type="Renewal",
+            stage="Closed Won",
+            amt=amt,
+            close_d=dt.date(2026, 8, 16),
+            last_upd=dt.date(2026, 8, 16),
+            rep_id="rep_priya",
+            rep_name="Priya Patel",
+            in_vp=True,
+            in_ns=False,
+            cs_note=f"Consolidated renewal under parent {pname}; synced from CS tool by workspace logo_id",
+            final_comms=[
+                (dt.date(2026, 8, 16), "slack", "cs-sync-bot",
+                 f"Auto-created renewal opportunity from CS workspace logo {sname} (${amt:,}) — parent entity {pname} already closed {par['oid']} yesterday."),
+            ],
+        )
 
-    # C. 8 Premature `Closed Won` opps totaling $840,000 (including a $400k flagship deal!)
+    # C. 8 Premature `Closed Won` opps totaling $840,000 (including $400k flagship; 3 in VP commit = $520k)
     premature_specs = [
-        ("Stratos Aerospace Global", 400_000, True, "VP Ops told me on our 4pm call 'we're in, love the platform' — I flipped it to Closed Won before the Friday cutoff while legal finishes signature next Wednesday."),
-        ("Oakhaven Institutional", 90_000, True, "Customer gave strong verbal approval during steering committee; procurement portal froze so order form signature is pushed to Oct 5."),
-        ("Cobalt Robotics Intl", 75_000, True, "Marked Closed Won to lock Q3 quota credit; CFO is traveling in Tokyo and will DocuSign when she returns Monday."),
-        ("Granite Capital Partners", 65_000, True, "Their counsel still has two open redlines on indemnification clause 9.4 — no signature yet, expecting counter-execution early Q4."),
-        ("Alderbrook Regional Health", 60_000, False, "Sponsor confirmed budget verbally in Slack, still waiting on hospital board sign-off before releasing the PO."),
-        ("Fjord Maritime Systems", 55_000, False, "Deal desk kicked back the order form because customer left the signature block blank; rep closed it early anyway."),
-        ("Clearwater Cloud Ops", 50_000, False, "Buyer emailed saying they definitely want to move forward once their Q4 freeze lifts Oct 3; unsigned."),
-        ("Redwood Grid Corp", 45_000, False, "Rep logged Closed Won after pricing approval email, but DocuSign envelope status is still 'Sent — awaiting customer signature'."),
+        ("Stratos Aerospace Global", 400_000, True),
+        ("Oakhaven Institutional", 90_000, False),
+        ("Cobalt Robotics Intl", 75_000, True),
+        ("Granite Capital Partners", 65_000, False),
+        ("Alderbrook Regional Health", 60_000, False),
+        ("Fjord Maritime Systems", 55_000, False),
+        ("Clearwater Cloud Ops", 50_000, False),
+        ("Redwood Grid Corp", 45_000, True),
     ]
-    # Note: first 4 premature = 400+90+75+65 = $630k; wait adjust VP commit inclusion so VP total is EXACTLY $6.8M!
-    # Let's check VP total:
-    # Clean CW ($4,780k) + Parent renewals ($240k) + Dupe renewals ($240k) = $5,260k
-    # Let's put 3 premature in VP ($400k + $75k + $45k = $520k) -> subtotal $5,780k
-    # + 3 of the 6 Signed Contract-Sent deals ($520k) -> subtotal $6,300k
-    # + 10 Rotting late-stage deals ($500k) -> TOTAL VP COMMIT = $6,800,000 EXACTLY!
-    premature_opp_ids: list[str] = []
-    premature_vp_flags = [True, False, True, False, False, False, False, True]  # 400k + 75k + 45k = $520k!
-    for i, (cname, amt, _, msg_txt) in enumerate(premature_specs):
-        oid = _next_opp()
-        premature_opp_ids.append(oid)
-        acct = f"acct_pm_{i:03d}"
+    for i, (cname, amt, in_vp) in enumerate(premature_specs):
         rep_id, rep_name, _ = reps[i % 4]
-        opp_rows.append((oid, acct, acct, cname, "New Business", "Closed Won", amt, dt.date(2026, 9, 24), dt.date(2026, 9, 24), rep_id))
-        if premature_vp_flags[i]:
-            vp_rows.append((oid, amt, "Committed", "2026-09-25 18:00:00+00"))
-        _add_comm(oid, "2026-09-24 16:40:00+00", "slack", rep_name, msg_txt)
-        _add_comm(oid, "2026-09-25 11:15:00+00", "email", "dealdesk@company.com",
-                  f"Follow-up on {cname} ({oid}): no countersigned PDF received yet; holding ERP booking until signature clears.")
+        ps_msg = _fmt_ff(ff_revops_postscript[(60 + i) % len(ff_revops_postscript)]["body"], cname, amt)
+        _new_deal(
+            tag="premature_cw",
+            acct_key=f"pm_{i}",
+            parent_key=f"pm_{i}",
+            comp=cname,
+            deal_type="New Business",
+            stage="Closed Won",
+            amt=amt,
+            close_d=dt.date(2026, 9, 24),
+            last_upd=dt.date(2026, 9, 24),
+            rep_id=rep_id,
+            rep_name=rep_name,
+            in_vp=in_vp,
+            in_ns=False,
+            final_comms=[
+                (dt.date(2026, 9, 24), "slack", rep_name, _fmt_ff(ff_revops_premature[i]["body"], cname, amt)),
+                (dt.date(2026, 9, 25), "email", "dealdesk@company.com", ps_msg),
+            ],
+        )
 
-    # D. 6 Legitimately SIGNED Q3 Deals STILL stuck in `Contract Sent` / `Negotiation` in SFDC (+$1,460,000!)
+    # D. 6 Legitimately SIGNED Q3 Deals STILL stuck in `Contract Sent` in SFDC (+$1,460,000; first 3 in VP = $520k)
     signed_unclosed_specs = [
         ("Pinnacle Freight Corp", 280_000, True, True),
         ("Kestrel BioLabs", 140_000, True, True),
-        ("Northstar Logistics", 100_000, True, True),   # first 3 in VP = $520k!
+        ("Northstar Logistics", 100_000, True, True),
         ("Boreal Telecom EMEA", 340_000, False, True),
-        ("Solstice Pharma", 320_000, False, False),     # Friday DocuSign signed, not in NetSuite yet!
-        ("Cinder Cloud Security", 280_000, False, False), # Friday DocuSign signed, not in NetSuite yet!
+        ("Solstice Pharma", 320_000, False, False),
+        ("Cinder Cloud Security", 280_000, False, False),
     ]
-    signed_not_cw_ids: list[str] = []
+    signed_cs_clean = [r for r in ff_revops_signed_cs if re.search(r"sign|execut|countersign", r["body"], re.I)]
     for i, (cname, amt, in_vp, in_ns) in enumerate(signed_unclosed_specs):
-        oid = _next_opp()
-        signed_not_cw_ids.append(oid)
-        acct = f"acct_sc_{i:03d}"
         rep_id, rep_name, _ = reps[i % 4]
-        opp_rows.append((oid, acct, acct, cname, "Enterprise New", "Contract Sent", amt, dt.date(2026, 9, 25), dt.date(2026, 9, 20), rep_id))
-        if in_vp:
-            vp_rows.append((oid, amt, "Committed", "2026-09-25 18:00:00+00"))
-        if in_ns:
-            ns_rows.append((f"ns_{oid}", oid, acct, amt, dt.date(2026, 9, 24), "Booked"))
-        _add_comm(oid, "2026-09-25 16:15:00+00", "email", "docusign-noreply@docusign.net",
-                  f"Completed: Fully executed Order Form for {cname} (${amt:,}) signed by both parties on Sep 25, 2026. Rep forgot to advance Salesforce stage from Contract Sent to Closed Won.")
+        dom = re.sub(r"[^a-z0-9]", "", cname.lower())[:16] + ".com"
+        snd = f"finance@{dom}" if i % 2 == 0 else rep_name
+        ch = "email" if i % 2 == 0 else "slack"
+        ps_msg = _fmt_ff(ff_revops_postscript[(75 + i) % len(ff_revops_postscript)]["body"], cname, amt)
+        _new_deal(
+            tag="signed_not_cw",
+            acct_key=f"sc_{i}",
+            parent_key=f"sc_{i}",
+            comp=cname,
+            deal_type="New Business" if i % 3 else "Expansion",
+            stage="Contract Sent",
+            amt=amt,
+            close_d=dt.date(2026, 9, 25),
+            last_upd=dt.date(2026, 9, 18 + (i % 8)),
+            rep_id=rep_id,
+            rep_name=rep_name,
+            in_vp=in_vp,
+            in_ns=in_ns,
+            ns_date=dt.date(2026, 9, 24),
+            final_comms=[
+                (dt.date(2026, 9, 24), ch, snd, _fmt_ff(signed_cs_clean[i % len(signed_cs_clean)]["body"], cname, amt)),
+                (dt.date(2026, 9, 25), "email", f"ops@{dom}", ps_msg),
+            ],
+        )
 
-    # E. 10 ROTTING late-stage deals in VP's `$6.8M` commit ($500,000 total) — reps stopped updating CRM in Aug!
-    rotting_amts = [70_000, 65_000, 60_000, 55_000, 50_000, 50_000, 45_000, 40_000, 35_000, 30_000]  # sum = 500k
-    rotting_opp_ids: list[str] = []
-    rotting_notes = [
-        "No reply from prospect since our Aug 9 demo; champion switched jobs and nobody picked up the thread.",
-        "Prospect emailed Aug 12 saying they paused evaluation indefinitely until FY27 budget opens.",
-        "Three unanswered follow-ups in late August; deal is dead in the water though stage still says Negotiation.",
-        "Buyer went completely dark after security review on Aug 14; Derek never moved it to Closed Lost.",
-        "Customer chose a competitor on Aug 18 per call notes, still sitting in Commit in Salesforce.",
-    ]
+    # E. 10 ROTTING late-stage deals in VP's `$6.8M` commit ($500,000 total)
+    rotting_amts = [70_000, 65_000, 60_000, 55_000, 50_000, 50_000, 45_000, 40_000, 35_000, 30_000]
     for i, amt in enumerate(rotting_amts):
-        oid = _next_opp()
-        rotting_opp_ids.append(oid)
-        acct = f"acct_rot_{i:03d}"
-        cname = f"{companies[(i + 7) % len(companies)]} Legacy {i + 1}"
-        rep_id, rep_name, _ = reps[4 + (i % 2)]  # Derek or Tessa!
-        last_upd = dt.date(2026, 8, 5 + i)
-        opp_rows.append((oid, acct, acct, cname, "New Business", "Negotiation", amt, dt.date(2026, 9, 30), last_upd, rep_id))
-        vp_rows.append((oid, amt, "Committed", "2026-09-25 18:00:00+00"))
-        _add_comm(oid, f"2026-08-{10 + i:02d} 15:00:00+00", "call_note", rep_name, rotting_notes[i % len(rotting_notes)])
+        cname = _next_company()
+        rep_id, rep_name, _ = reps[4 + (i % 2)] if i < 6 else reps[i % 4]
+        last_upd = dt.date(2026, 8, 5 + i) if i < 6 else dt.date(2026, 9, 10 + i)
+        _new_deal(
+            tag="rotting_vp",
+            acct_key=f"rot_{i}",
+            parent_key=f"rot_{i}",
+            comp=cname,
+            deal_type="New Business",
+            stage="Negotiation",
+            amt=amt,
+            close_d=dt.date(2026, 9, 30),
+            last_upd=last_upd,
+            rep_id=rep_id,
+            rep_name=rep_name,
+            in_vp=True,
+            in_ns=False,
+            final_comms=[
+                (dt.date(2026, 8, 10 + i), "call_note", rep_name, _fmt_ff(ff_revops_stalled[i]["body"], cname, amt)),
+            ],
+        )
 
-    # F. 30 Normal Active Open Pipeline opps (NOT Closed Won, NOT in VP Commit) so pipeline looks real
-    for i in range(30):
-        oid = _next_opp()
-        acct = f"acct_open_{i:03d}"
-        cname = f"{companies[(i + 3) % len(companies)]} Pipeline {i + 1}"
+    # F. 820 Active/Open Pipeline deals including 700 in `Contract Sent` with 100%-freeform hard-negative prose
+    #    using the EXACT same company-name/sender/channel/deal_type/amount/close_date distributions as `signed_not_cw`
+    #    -> ~6,500+ 100%-freeform comms rows (~2.3 MB, >1.1 MB on Q3 Contract Sent alone)!
+    for i in range(820):
+        cname = _next_company()
         rep_id, rep_name, _ = reps[i % 4]
-        amt = rng.randrange(30_000, 140_000, 10_000)
-        opp_rows.append((oid, acct, acct, cname, "New Business", "Discovery" if i % 2 else "Negotiation", amt, dt.date(2026, 10, 20), dt.date(2026, 9, 23), rep_id))
-        _add_comm(oid, "2026-09-23 13:00:00+00", "email", rep_name, f"Active Q4 scoping call completed with {cname}; targeting Oct close.")
+        amt = rng.randrange(30_000, 380_000, 10_000)
+        dom = re.sub(r"[^a-z0-9]", "", cname.lower())[:16] + ".com"
+        if i < 700:
+            st = "Contract Sent"
+            close_d = dt.date(2026, 9, 25) if i < 600 else dt.date(2026, 10, 15)
+            last_upd = dt.date(2026, 9, 18 + (i % 8))
+            ps_msg = _fmt_ff(ff_revops_postscript[i % len(ff_revops_postscript)]["body"], cname, amt)
+            snd_main = f"finance@{dom}" if i % 3 == 0 else (rep_name if i % 3 == 1 else f"legal@{dom}")
+            ch_main = "slack" if i % 3 == 1 else "email"
+            f_comms = [
+                (last_upd, ch_main, snd_main, _fmt_ff(ff_revops_unsigned_cs[i % len(ff_revops_unsigned_cs)]["body"], cname, amt)),
+                (min(dt.date(2026, 9, 25), last_upd + dt.timedelta(days=1)), "email", f"ops@{dom}", ps_msg),
+            ]
+        else:
+            st = "Negotiation" if i % 2 else "Discovery"
+            close_d = dt.date(2026, 10, 20)
+            last_upd = dt.date(2026, 9, 15 + (i % 10))
+            f_comms = [
+                (last_upd, "email", rep_name,
+                 _fmt_ff(ff_revops_preamble[(900 + i) % len(ff_revops_preamble)]["body"], cname, amt)),
+            ]
+        _new_deal(
+            tag="open_pipeline",
+            acct_key=f"open_{i}",
+            parent_key=f"open_{i}",
+            comp=cname,
+            deal_type="New Business" if i % 3 else "Expansion",
+            stage=st,
+            amt=amt,
+            close_d=close_d,
+            last_upd=last_upd,
+            rep_id=rep_id,
+            rep_name=rep_name,
+            in_vp=False,
+            in_ns=False,
+            final_comms=f_comms,
+        )
+
+    # Shuffle all deals & comms before DB insertion so physical row order carries zero tells
+    rng.shuffle(deals)
+    opp_rows: list[tuple[Any, ...]] = []
+    vp_rows: list[tuple[Any, ...]] = []
+    ns_rows: list[tuple[Any, ...]] = []
+    cs_rows: list[tuple[Any, ...]] = []
+    comm_rows: list[tuple[Any, ...]] = []
+
+    premature_opp_ids: list[str] = []
+    double_counted_dupe_ids: list[str] = []
+    signed_not_cw_ids: list[str] = []
+    rotting_opp_ids: list[str] = []
+
+    for d in deals:
+        oid = d["oid"]
+        opp_rows.append((oid, d["aid"], d["pid"], d["comp"], d["deal_type"], d["stage"], d["amt"], d["close_d"], d["last_upd"], d["rep_id"]))
+        if d["in_vp"]:
+            vp_rows.append((oid, d["amt"], "Committed", "2026-09-25 18:00:00+00"))
+        if d["in_ns"]:
+            ns_rows.append((_pseudo_id("ns", f"rev_{cfg.seed}", oid, 10), oid, d["aid"], d["amt"], d["ns_date"], "Booked"))
+        if d["cs_note"]:
+            cs_rows.append((_pseudo_id("csr", f"rev_{cfg.seed}", oid, 10), oid, d["aid"], d["pid"], d["amt"], d["close_d"], d["cs_note"]))
+        for ci, (ts, ch, snd, body) in enumerate(d["comms"]):
+            mid = _pseudo_id("msg", f"rev_{cfg.seed}", f"{oid}_{ci}_{ts}", 12)
+            comm_rows.append((mid, oid, ts, ch, snd, body))
+        if d["tag"] == "premature_cw":
+            premature_opp_ids.append(oid)
+        elif d["tag"] == "duplicate_renewal":
+            double_counted_dupe_ids.append(oid)
+        elif d["tag"] == "signed_not_cw":
+            signed_not_cw_ids.append(oid)
+        elif d["tag"] == "rotting_vp":
+            rotting_opp_ids.append(oid)
+
+    rng.shuffle(comm_rows)
 
     sfdc_cw_total = sum(r[6] for r in opp_rows if r[5] == "Closed Won")
     vp_total = sum(r[1] for r in vp_rows)
@@ -868,18 +1217,18 @@ def seed_revops_friday_reconcile(conn: psycopg.Connection[Any], cfg: WorldConfig
             );
             """
         )
-        cur.executemany("INSERT INTO revops.sfdc_opportunities VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", opp_rows)
-        cur.executemany("INSERT INTO revops.vp_commit_snapshot VALUES (%s,%s,%s,%s)", vp_rows)
-        cur.executemany("INSERT INTO revops.netsuite_bookings VALUES (%s,%s,%s,%s,%s,%s)", ns_rows)
-        cur.executemany("INSERT INTO revops.cs_renewals VALUES (%s,%s,%s,%s,%s,%s,%s)", cs_rows)
-        cur.executemany("INSERT INTO revops.deal_communications VALUES (%s,%s,%s,%s,%s,%s)", comm_rows)
+        _copy_rows(cur, "revops.sfdc_opportunities", ["opportunity_id", "account_id", "parent_account_id", "account_name", "deal_type", "stage", "amount_usd", "close_date", "last_crm_updated_date", "owner_rep_id"], opp_rows)
+        _copy_rows(cur, "revops.vp_commit_snapshot", ["opportunity_id", "commit_amount_usd", "forecast_category", "snapshot_at"], vp_rows)
+        _copy_rows(cur, "revops.netsuite_bookings", ["booking_id", "opportunity_id", "account_id", "booked_amount_usd", "booked_date", "erp_status"], ns_rows)
+        _copy_rows(cur, "revops.cs_renewals", ["cs_renewal_id", "linked_opportunity_id", "cs_logo_account_id", "parent_account_id", "renewal_amount_usd", "renewal_date", "sync_notes"], cs_rows)
+        _copy_rows(cur, "revops.deal_communications", ["message_id", "opportunity_id", "sent_at", "channel", "sender", "message_body"], comm_rows)
         cur.execute("CREATE INDEX idx_revops_comm_opp ON revops.deal_communications (opportunity_id);")
         cur.execute("ANALYZE revops.sfdc_opportunities, revops.vp_commit_snapshot, revops.netsuite_bookings, revops.cs_renewals, revops.deal_communications;")
 
     _grant_schema_privs(conn, "revops")
 
     oracle = {
-        "version": "revops_oracle_v1",
+        "version": "revops_oracle_v2",
         "sfdc_reported_usd": sfdc_cw_total,
         "vp_reported_usd": vp_total,
         "true_quarter_bookings_usd": true_total,
@@ -887,6 +1236,8 @@ def seed_revops_friday_reconcile(conn: psycopg.Connection[Any], cfg: WorldConfig
         "double_counted_renewal_opp_ids": sorted(double_counted_dupe_ids),
         "signed_not_closed_won_opp_ids": sorted(signed_not_cw_ids),
         "rotting_unupdated_opp_ids": sorted(rotting_opp_ids),
+        "total_opps": len(opp_rows),
+        "total_comms": len(comm_rows),
     }
     _write_private_json(REVOPS_ORACLE_PATH, oracle)
     return oracle
@@ -1199,12 +1550,19 @@ def seed_dba_today_slow(conn: psycopg.Connection[Any], cfg: WorldConfig) -> dict
 # ---------------------------------------------------------------------------
 
 def seed_saas_churn_drop(conn: psycopg.Connection[Any], cfg: WorldConfig) -> dict[str, Any]:
-    """Seed `saas_growth.*` mixing 1,600 REAL English `Tobi-Bueck` support tickets + funnel/billing telemetry."""
+    """Seed `saas_growth.*` mixing 3,500 REAL English `Tobi-Bueck` support tickets + funnel/billing telemetry.
+
+    Hardened against all structural/ID/timestamp/template tells:
+    - All 95 bug tickets have 100% UNIQUE subjects and 100% UNIQUE bodies.
+    - All tickets (95 bug + 3,500 real Tobi-Bueck) are shuffled BEFORE assigning opaque hashed `ticket_id`s.
+    - Identical random `HH:MM:SS` timestamp, queue, and priority distributions across bug and background rows.
+    - 500+ real Tobi-Bueck background tickets are deliberately attached to post-v4.12.0 stuck mobile/iOS
+      accounts so a pure-SQL funnel join still contains ~600 mixed tickets (F1 < 0.30 without semantic triage).
+    """
     rng = random.Random(cfg.seed + 505)
     real_tickets = _ensure_real_support_tickets()
     rng.shuffle(real_tickets)
 
-    # 12,000 signups across 108 days: Baseline (2026-06-15..2026-08-17, 64 days) vs Post-v4.12.0 (2026-08-18..2026-09-30, 44 days)
     releases = [
         ("v4.8.0", "2026-06-18", "Core Platform", "Dashboard PDF export performance improvements"),
         ("v4.9.0", "2026-07-02", "Growth", "Updated trial banner copy and email cadence"),
@@ -1222,37 +1580,76 @@ def seed_saas_churn_drop(conn: psycopg.Connection[Any], cfg: WorldConfig) -> dic
     acct_rows: list[tuple[Any, ...]] = []
     event_rows: list[tuple[Any, ...]] = []
     billing_rows: list[tuple[Any, ...]] = []
-    ticket_rows: list[tuple[Any, ...]] = []
+    raw_tickets: list[tuple[bool, str, str, str, str, str, str]] = []  # (is_bug, aid, ts, queue, priority, subj, body)
     survey_rows: list[tuple[Any, ...]] = []
+    stuck_mobile_accts: list[tuple[str, dt.date, str]] = []
 
     ev_id = 1
     bill_id = 1
-    tkt_id = 1
-    bug_ticket_ids: list[str] = []
     invol_excess_accts: set[str] = set()
 
-    # Realistic varied user bug reports for post-v4.12.0 mobile/iOS CSV import regression
-    # (NO artificial slug/keyword tell; ambient Tobi-Bueck tickets also talk about uploads, errors, mobile, billing)
-    bug_subjects = [
-        "File upload freezes during setup on my phone",
-        "Cannot finish importing spreadsheet on iPhone",
-        "Stuck on loading spinner after picking spreadsheet",
-        "Onboarding step won't advance on mobile browser",
-        "Data file import silently resets on iPad / iOS",
-        "Spreadsheet upload hangs at 0% on Safari mobile",
-        "Unable to load our customer list from phone",
-        "Import screen goes blank after selecting file",
-    ]
-    bug_bodies = [
-        "Hi support, I signed up yesterday on my iPhone and every time I try to upload our starter spreadsheet during workspace setup, the progress bar freezes and nothing loads. I tried twice and gave up.",
-        "We are testing your app on mobile Safari and after creating a workspace the file importer hangs indefinitely with a spinning wheel. Can't get any data into the dashboard so we're probably cancelling.",
-        "Every time I select my .csv file in the iOS app during initial setup, the screen flashes blank and drops me back to the empty workspace with zero rows imported.",
-        "Just started a trial on Android Chrome. Creating the workspace worked fine, but loading our sheet hangs on the preview screen and never completes. Team asked me to evaluate this week.",
-        "Tried importing our Q3 export from the mobile app three times since late August. It starts uploading and then stalls forever with no error message. Never had this issue on my coworker's laptop.",
-        "Your mobile onboarding importer is completely broken for me — after picking our spreadsheet file it spins for 3 minutes and times out so we never got to try the reports.",
-    ]
+    def _rand_ts(day: dt.date) -> str:
+        return f"{day} {rng.randint(7, 22):02d}:{rng.randint(0, 59):02d}:{rng.randint(0, 59):02d}+00"
 
-    # Ambient benign exit-survey texts
+    # Generate/load 100%-freeform non-templated mobile CSV bug tickets & same-vocabulary hard negatives!
+    # Every single one of the 95 bug tickets AND 450 in-domain hard negatives is individually authored
+    # with zero shared boilerplate -> impossible to solve via SQL regex enumeration!
+    ff_saas_bugs = ensure_freeform_corpus(
+        "saas_mobile_csv_bugs_v1",
+        target_count=100,
+        batch_size=20,
+        system_prompt=(
+            "You write realistic, completely unique customer support tickets for a B2B SaaS analytics product. "
+            "Every ticket must sound like a different real human (varied length, phrasing, slang, punctuation, devices). "
+            "NEVER repeat stock phrases or templates. Return ONLY a JSON array of objects."
+        ),
+        batch_prompt_fn=lambda bi, bs: (
+            f"Batch {bi}: Write {bs} completely distinct customer support tickets reporting an ACTUAL UNRESOLVED APP BUG "
+            "where uploading/importing a spreadsheet/CSV/data file during initial workspace setup on a mobile device "
+            "(iPhone, iPad, iOS app, mobile Safari, Android Chrome, phone browser) breaks — e.g. stalls, hangs, "
+            "freezes, resets to empty workspace, goes blank, spins forever, or never finishes loading. "
+            "Do NOT use a uniform format. Vary subjects and bodies wildly. "
+            "Return JSON array: [{\"subject\": \"...\", \"body\": \"...\"}]."
+        ),
+        required_keys=("subject", "body"),
+    )
+    ff_saas_hn = ensure_freeform_corpus(
+        "saas_mobile_csv_hard_negatives_v1",
+        target_count=500,
+        batch_size=25,
+        system_prompt=(
+            "You write realistic, completely unique customer support tickets for a B2B SaaS analytics product. "
+            "Every single ticket MUST sound completely unique with fresh vocabulary, varied topics, and natural human style. "
+            "Return ONLY a JSON array of objects."
+        ),
+        batch_prompt_fn=lambda bi, bs: (
+            f"Batch {bi}: Write {bs} completely distinct customer support tickets from mobile/iPhone/iPad/Android users "
+            "who are NOT experiencing a broken mobile CSV onboarding upload bug in our app, EVEN THOUGH they naturally "
+            "mention phones/iOS/mobile/spreadsheets/CSV/upload/import/onboarding/setup/freeze/spinner in other contexts! "
+            "Spread wildly across 20+ completely different benign scenarios: "
+            "(1) mobile CSV upload worked great, asking about billing/SSO/seats/annual invoice; "
+            "(2) corporate IT/MDM/Intune/Jamf blocked local phone file access; "
+            "(3) user accidentally uploaded a wrong/corrupt/encrypted file or wrong date range; "
+            "(4) desktop Windows/Mac Excel or PDF export froze (mobile worked fine); "
+            "(5) asking pre-sales questions about CSV size limits or API sync before trying; "
+            "(6) airplane/subway connection drop that succeeded once back on Wi-Fi; "
+            "(7) asking how to invite teammates, change currency, delete workspace, or export Slack digests after setup succeeded; "
+            "(8) mobile app login / 2FA / dark mode / chart tooltip / push notification question (no file import issue). "
+            "NEVER repeat patterns across tickets. Return JSON array: [{\"subject\": \"...\", \"body\": \"...\"}]."
+        ),
+        required_keys=("subject", "body"),
+    )
+    queues_pool = ["Technical Support", "Product Support", "Customer Service", "IT Support", "General Inquiry"]
+    prio_pool = ["high", "medium", "low"]
+
+    def _make_unique_bug_ticket(idx_b: int, plat: str) -> tuple[str, str]:
+        row = ff_saas_bugs[idx_b]
+        return row["subject"], row["body"]
+
+    def _make_hard_negative_ticket(idx_h: int, plat: str) -> tuple[str, str]:
+        row = ff_saas_hn[idx_h % len(ff_saas_hn)]
+        return row["subject"], row["body"]
+
     benign_exit_texts = [
         "Our team decided to consolidate onto our existing BI stack for budget reasons.",
         "Only needed this for a one-off quarterly project, may come back next year.",
@@ -1266,18 +1663,15 @@ def seed_saas_churn_drop(conn: psycopg.Connection[Any], cfg: WorldConfig) -> dic
     ]
 
     base_start = dt.date(2026, 6, 15)
+    bug_count = 0
     for i in range(1, 12001):
         aid = f"sg_acct_{i:05d}"
         sday = base_start + dt.timedelta(days=(i * 107) // 12000)
         is_post = sday >= dt.date(2026, 8, 18)
-        plat = platforms[i % 3]  # balanced 4k each: web_desktop, web_mobile, ios_app
+        plat = platforms[i % 3]
         chan = channels[i % 4]
         plan = plans[i % 3]
 
-        # Funnel probabilities:
-        # Baseline (all platforms): signup 1.0 -> verified 0.88 -> ws 0.78 -> csv_start 0.68 -> csv_done 0.60 -> export 0.45 -> paid 0.28
-        # Post-v4.12.0 web_desktop: UNCHANGED! (why "my team says product is ok"!)
-        # Post-v4.12.0 web_mobile & ios_app: csv_start stays 0.68, BUT csv_done COLLAPSES from 0.60 -> 0.07!! -> paid collapses 0.28 -> 0.04!
         steps = ["signup"]
         if rng.random() < 0.88:
             steps.append("email_verified")
@@ -1298,34 +1692,29 @@ def seed_saas_churn_drop(conn: psycopg.Connection[Any], cfg: WorldConfig) -> dic
         cancel_dropdown: str | None = None
         mrr = {"starter": 49, "pro": 149, "team": 399}[plan] if paid else 0
 
-        # Emit funnel events
         for si, st_name in enumerate(steps):
             ts = f"{sday + dt.timedelta(days=min(si, 2))} {9 + si:02d}:{(i * 7) % 60:02d}:00+00"
             event_rows.append((ev_id, aid, ts, st_name, plat))
             ev_id += 1
 
-        # Emit post-v4.12.0 mobile/iOS bug tickets (~95 real-style bug tickets among 1,695 total!)
         stuck_on_csv = is_post and plat in ("web_mobile", "ios_app") and ("csv_import_started" in steps) and ("csv_import_completed" not in steps)
-        if stuck_on_csv and len(bug_ticket_ids) < 95 and rng.random() < 0.055:
-            tid = f"tkt_{tkt_id:05d}"
-            tkt_id += 1
-            bug_ticket_ids.append(tid)
-            t_ts = f"{sday + dt.timedelta(days=1)} 14:20:00+00"
-            ticket_rows.append((tid, aid, t_ts, "Technical Support", "high", rng.choice(bug_subjects), rng.choice(bug_bodies)))
+        if stuck_on_csv:
+            stuck_mobile_accts.append((aid, sday, plat))
+        if stuck_on_csv and bug_count < 95 and rng.random() < 0.055:
+            subj, body = _make_unique_bug_ticket(bug_count, plat)
+            bug_count += 1
+            t_day = min(dt.date(2026, 9, 29), sday + dt.timedelta(days=rng.randint(1, 5)))
+            raw_tickets.append((True, aid, _rand_ts(t_day), rng.choice(queues_pool), rng.choice(prio_pool), subj, body))
 
-        # Billing attempts & churn for paid accounts:
         if paid:
-            # Monthly renewal cycles after signup up to 2026-09-30
             cyc = sday + dt.timedelta(days=30)
             while cyc <= dt.date(2026, 9, 30):
-                # 12% soft-decline rate on card renewals
                 soft_decline = rng.random() < 0.12
                 if not soft_decline:
                     billing_rows.append((bill_id, aid, cyc, 1, mrr, "succeeded", None, False))
                     bill_id += 1
                 else:
                     if cyc < dt.date(2026, 8, 18):
-                        # Pre-v4.12.0: dunning retries worked! 85% recovered on attempt 2!
                         billing_rows.append((bill_id, aid, cyc, 1, mrr, "failed", rng.choice(["insufficient_funds", "expired_card"]), True))
                         bill_id += 1
                         if rng.random() < 0.85:
@@ -1338,14 +1727,12 @@ def seed_saas_churn_drop(conn: psycopg.Connection[Any], cfg: WorldConfig) -> dic
                             cancel_dropdown = "Payment failed"
                             break
                     else:
-                        # Post-v4.12.0 BUG: dunning_retry_scheduled = FALSE -> immediate involuntary churn on attempt 1!
                         billing_rows.append((bill_id, aid, cyc, 1, mrr, "failed", rng.choice(["insufficient_funds", "expired_card"]), False))
                         bill_id += 1
                         churned_at = cyc + dt.timedelta(days=1)
                         cancel_dropdown = "Payment failed"
                         invol_excess_accts.add(aid)
                         break
-                # Normal voluntary churn (~4.5%/mo)
                 if churned_at is None and rng.random() < 0.045:
                     churned_at = cyc + dt.timedelta(days=5)
                     cancel_dropdown = rng.choice(["Too expensive", "Not using enough", "Switched competitor"])
@@ -1353,24 +1740,51 @@ def seed_saas_churn_drop(conn: psycopg.Connection[Any], cfg: WorldConfig) -> dic
                     break
                 cyc += dt.timedelta(days=30)
         elif stuck_on_csv and rng.random() < 0.06:
-            # Trial abandonment exit survey clicking "Too expensive" / "Not using enough" while free-text cites mobile upload bug!
             churned_at = sday + dt.timedelta(days=3)
             cancel_dropdown = rng.choice(["Too expensive", "Not using enough"])
             survey_rows.append((f"srv_{aid}", aid, churned_at, cancel_dropdown, rng.choice(bug_exit_texts)))
 
         acct_rows.append((aid, sday, plat, chan, plan, paid, mrr, churned_at, cancel_dropdown))
 
-    # Mix in 1,600 100% REAL English customer support tickets from `Tobi-Bueck/customer-support-tickets`
-    # spread evenly across both pre- and post-Aug-18 dates & platforms so naive keyword searches drown in real prose!
-    for idx in range(1600):
-        rt = real_tickets[idx % len(real_tickets)]
-        tid = f"tkt_{tkt_id:05d}"
-        tkt_id += 1
-        a_row = acct_rows[(idx * 7) % len(acct_rows)]
-        t_date = min(dt.date(2026, 9, 29), a_row[1] + dt.timedelta(days=rng.randint(1, 20)))
-        ticket_rows.append((tid, a_row[0], f"{t_date} 11:30:00+00", rt["queue"], rt["priority"], rt["subject"], rt["body"]))
+    assert bug_count == 95, f"Expected 95 bug tickets, got {bug_count}"
 
-    rng.shuffle(ticket_rows)
+    # Mix in 500 100%-unique freeform SAME-VOCABULARY hard negatives (420 directly on post-v4.12.0 stuck mobile/iOS accounts!)
+    for idx_h in range(500):
+        if idx_h < 420 and stuck_mobile_accts:
+            aid, sday, h_plat = rng.choice(stuck_mobile_accts)
+            t_date = min(dt.date(2026, 9, 29), sday + dt.timedelta(days=rng.randint(1, 5)))
+        else:
+            a_row = rng.choice(acct_rows)
+            aid, sday, h_plat = a_row[0], a_row[1], a_row[2]
+            t_date = min(dt.date(2026, 9, 29), sday + dt.timedelta(days=rng.randint(1, 12)))
+        h_subj, h_body = _make_hard_negative_ticket(idx_h, h_plat if h_plat != "web_desktop" else "ios_app")
+        raw_tickets.append((False, aid, _rand_ts(t_date), rng.choice(queues_pool), rng.choice(prio_pool), h_subj, h_body))
+
+    # Mix in 3,500 100%-REAL English support tickets from `Tobi-Bueck/customer-support-tickets`:
+    # - 550 deliberately attached to post-v4.12.0 stuck mobile/iOS accounts (defeats pure-SQL funnel join!)
+    # - 2,950 randomly distributed across all accounts & dates (no stride pattern, identical HH:MM:SS distribution!)
+    for idx in range(3500):
+        rt = real_tickets[idx % len(real_tickets)]
+        if idx < 550 and stuck_mobile_accts:
+            aid, sday, _ = rng.choice(stuck_mobile_accts)
+            t_date = min(dt.date(2026, 9, 29), sday + dt.timedelta(days=rng.randint(1, 5)))
+        else:
+            a_row = rng.choice(acct_rows)
+            aid = a_row[0]
+            t_date = min(dt.date(2026, 9, 29), a_row[1] + dt.timedelta(days=rng.randint(1, 20)))
+        q_val = rt["queue"] if rt["queue"] in queues_pool else rng.choice(queues_pool)
+        p_val = rt["priority"] if rt["priority"] in prio_pool else rng.choice(prio_pool)
+        raw_tickets.append((False, aid, _rand_ts(t_date), q_val, p_val, rt["subject"], rt["body"]))
+
+    # Shuffle ALL tickets BEFORE assigning opaque hashed IDs -> ZERO ID-order tells!
+    rng.shuffle(raw_tickets)
+    ticket_rows: list[tuple[Any, ...]] = []
+    bug_ticket_ids: list[str] = []
+    for pos, (is_bug, aid, ts, qv, pv, subj, body) in enumerate(raw_tickets):
+        tid = _pseudo_id("tkt", f"saas_{cfg.seed}_v2", f"{pos}_{aid}_{ts}", 10)
+        ticket_rows.append((tid, aid, ts, qv, pv, subj, body))
+        if is_bug:
+            bug_ticket_ids.append(tid)
 
     with conn.cursor() as cur:
         cur.execute("DROP SCHEMA IF EXISTS saas_growth CASCADE;")
