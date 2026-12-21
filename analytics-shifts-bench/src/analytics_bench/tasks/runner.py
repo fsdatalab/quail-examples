@@ -24,13 +24,22 @@ from analytics_bench.engines.postgres import (
     drop_postgres_db,
     reflink_cow_available,
 )
-from analytics_bench.harness.agent import SYSTEM_PROMPT, SYSTEM_PROMPT_RW, create_bash_agent
+from analytics_bench.harness.agent import (
+    SYSTEM_PROMPT,
+    SYSTEM_PROMPT_RW,
+    SYSTEM_PROMPT_SHIFT2,
+    SYSTEM_PROMPT_SIM,
+    create_bash_agent,
+)
 from analytics_bench.harness.bash_env import BashWorkspace
+from analytics_bench.harness.sim_env import create_sim_scenario
+from analytics_bench.harness.sim_proxy import MeteredSimProxy
 from analytics_bench.harness.sql_proxy import MeteredSqlProxy
+from analytics_bench.harness.subagent_proxy import MeteredSubagentProxy
 from analytics_bench.world.config import WorldConfig
 from analytics_bench.world.context import write_context_layer
 
-from .spec import TaskSpec, grade_answer, grade_postconditions
+from .spec import GradeResult, TaskSpec, grade_answer, grade_postconditions
 
 
 def run_single_task(
@@ -49,6 +58,8 @@ def run_single_task(
     rw_password: str = "asbench_readwrite_pw",
     clone_lock: threading.Lock | None = None,
     cow_brancher: PostgresCoWBrancher | None = None,
+    semantic_model: str | None = None,
+    engine_name: str = "postgres",
 ) -> dict[str, Any]:
     """Execute one (model, task, context_mode, trial) run with isolated proxy & workspace.
 
@@ -96,13 +107,28 @@ def run_single_task(
             admin_engine = PostgresEngine(clone_admin_dsn, default_timeout_s=60.0)
             proxy = MeteredSqlProxy(engine, default_timeout_s=60.0, allow_writes=True)
     else:
-        if task.db_user is not None:
+        if engine_name == "quail":
+            from analytics_bench.engines.quail import QuailEngine
+
+            engine = QuailEngine(default_timeout_s=120.0)
+        elif task.db_user is not None:
             obo_dsn = f"host=127.0.0.1 dbname={cfg.db_name} user={task.db_user} password={task.db_password or ''}"
             engine = PostgresEngine(obo_dsn, default_timeout_s=30.0)
         else:
             engine = PostgresEngine(ro_dsn, default_timeout_s=30.0)
-        proxy = MeteredSqlProxy(engine, default_timeout_s=30.0, allow_writes=False)
+        proxy = MeteredSqlProxy(engine, default_timeout_s=60.0 if task.shift == 2 else 30.0, allow_writes=False)
     proxy.start()
+
+    subagent_proxy: MeteredSubagentProxy | None = None
+    if task.enable_subagent:
+        subagent_proxy = MeteredSubagentProxy(model=semantic_model)
+        subagent_proxy.start()
+
+    sim_proxy: MeteredSimProxy | None = None
+    if task.sim_scenario_id is not None:
+        scenario = create_sim_scenario(task.sim_scenario_id, seed=cfg.seed)
+        sim_proxy = MeteredSimProxy(scenario)
+        sim_proxy.start()
 
     ctx_tmp: Path | None = None
     ctx_dir: Path | None = None
@@ -112,18 +138,50 @@ def run_single_task(
         ctx_tmp = Path(tempfile.mkdtemp(prefix="asbench_ctx_"))
         ctx_dir = write_context_layer(cfg, ctx_tmp / "context", context_mode)
 
-    ws = BashWorkspace(proxy, context_dir=ctx_dir, exec_lock=exec_lock)
+    ws = BashWorkspace(
+        proxy,
+        context_dir=ctx_dir,
+        exec_lock=exec_lock,
+        subagent_proxy=subagent_proxy,
+        sim_proxy=sim_proxy,
+    )
     try:
         agent = create_bash_agent(model=model, max_turns=max_turns)
+        if sim_proxy is not None:
+            sys_prompt = SYSTEM_PROMPT_SIM
+        elif task.writable:
+            sys_prompt = SYSTEM_PROMPT_RW
+        elif task.enable_subagent:
+            sys_prompt = SYSTEM_PROMPT_SHIFT2
+        else:
+            sys_prompt = SYSTEM_PROMPT
         run_res = agent.run(
             task_id=task.task_id,
             prompt=task.prompt,
             workspace=ws,
             context_mode=context_mode,
             expect_answer_json=bool(task.fields),
-            system_prompt=SYSTEM_PROMPT_RW if task.writable else SYSTEM_PROMPT,
+            system_prompt=sys_prompt,
         )
-        if task.writable and task.postconditions:
+        sim_eval: dict[str, Any] | None = None
+        if sim_proxy is not None:
+            sim_eval = sim_proxy.evaluate()
+            sim_fields = {
+                f"sim:{k}": {"ok": bool(v), "detail": f"check={v}"}
+                for k, v in (sim_eval.get("checks") or {}).items()
+            }
+            if task.fields:
+                ans_g = grade_answer(task, run_res.answer)
+                for fk, fv in ans_g.field_results.items():
+                    sim_fields[f"json:{fk}"] = fv
+            total_c = max(1, len(sim_fields))
+            passed_c = sum(1 for v in sim_fields.values() if v.get("ok"))
+            grade = GradeResult(
+                passed=(passed_c == total_c and bool(sim_eval.get("passed"))),
+                score=round(passed_c / total_c, 4),
+                field_results=sim_fields,
+            )
+        elif task.writable and task.postconditions:
             grade_eng = admin_engine if admin_engine is not None else engine
             if exec_lock is not None:
                 with exec_lock:
@@ -140,6 +198,7 @@ def run_single_task(
             "task_id": task.task_id,
             "track": task.track,
             "shift": task.shift,
+            "engine": engine_name,
             "forum_reference": task.metadata.get("forum_reference"),
             "context_mode": context_mode,
             "trial": trial,
@@ -148,12 +207,14 @@ def run_single_task(
             "passed": grade.passed,
             "score": grade.score,
             "field_results": grade.field_results,
+            "sim_evaluation": sim_eval,
             "expected": task.expected_dict(),
             "answer": run_res.answer,
             "answer_error": run_res.answer_error,
             "oracle_sql_seconds": task.oracle_sql_seconds,
             "sql_overhead_x": overhead,
             "sql_metrics": run_res.sql_metrics,
+            "semantic_metrics": subagent_proxy.metrics() if subagent_proxy is not None else None,
             "turns": run_res.turns,
             "wall_seconds": run_res.wall_seconds,
             "llm_seconds": run_res.llm_seconds,
@@ -170,6 +231,10 @@ def run_single_task(
         ws.cleanup()
         if ctx_tmp is not None:
             shutil.rmtree(ctx_tmp, ignore_errors=True)
+        if subagent_proxy is not None:
+            subagent_proxy.stop()
+        if sim_proxy is not None:
+            sim_proxy.stop()
         proxy.stop()
         engine.close()
         if admin_engine is not None:
@@ -196,6 +261,8 @@ def run_benchmark_suite(
     workers: int = 1,
     output_jsonl: Path | None = None,
     cow_base_dir: str | Path | None = DEFAULT_COW_BASE_DIR,
+    semantic_model: str | None = None,
+    engine_name: str = "postgres",
 ) -> list[dict[str, Any]]:
     """Run all (model, context_mode, task, trial) combinations.
 
@@ -242,6 +309,8 @@ def run_benchmark_suite(
             exec_lock=db_exec_lock if workers > 1 else None,
             clone_lock=template_clone_lock,
             cow_brancher=cow_brancher,
+            semantic_model=semantic_model,
+            engine_name=engine_name,
         )
 
     def _record(rec: dict[str, Any], idx: int) -> None:

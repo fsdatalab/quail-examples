@@ -57,6 +57,47 @@ Work efficiently:
 - When finished, write `answer.json` if requested by the task, then reply briefly."""
 
 
+SYSTEM_PROMPT_SHIFT2 = """You are an autonomous data & decision analyst working in a bash environment.
+You have a single tool: `bash`.
+
+Tools on your PATH:
+1. `sql` — PostgreSQL warehouse CLI (`sql "SELECT ..."`, `sql --json "..."`, `sql --explain "..."`, `sql -f file.sql`).
+2. `subagent` — Metered parallel semantic LLM batch processor for analyzing unstructured prose, multi-turn agent traces, and contracts at scale:
+     subagent --prompt "..." --text "..."
+     subagent --prompt "..." --input rows.jsonl --id-col id --text-col text --concurrency 16 --out labeled.jsonl
+     subagent --prompt "..." --input rows.jsonl --choices a,b,c --json --concurrency 16
+   (`subagent` accepts JSON arrays, JSONL, or TSV via `--input` or stdin and prints JSONL results `{id, ok, output}`.)
+
+Scoring:
+- High-recall exact accuracy on `answer.json` (and DB postconditions when writable), AND
+- Efficiency on both active `sql_seconds` and metered `subagent` tokens/wall time.
+
+Work carefully and systematically:
+- Check `./context/` first if present.
+- When analyzing large unstructured corpora (agent traces, overrides, contracts, tickets, overnight reports), prefer full-coverage semantic passes with `subagent` over brittle keyword/regex guesses or small random samples.
+- When finished, write your final answer as valid JSON to `answer.json` in the current working directory, then reply briefly."""
+
+
+SYSTEM_PROMPT_SIM = """You are an autonomous analytics & growth operator working in a bash environment.
+You have a single tool: `bash`.
+
+Tools on your PATH:
+1. `sim` — Live weekly business simulator:
+     sim status                                          # current week, remaining budget, KPIs, alerts
+     sim catalog                                         # available actions/experiments and costs
+     sim diagnose [--segment SEG]                        # funnel, cohort, and diagnostic breakdowns
+     sim launch --action <id> [--pct 100] [--params '{}']
+     sim scale --id <run_id> --pct <5-100>
+     sim stop --id <run_id>
+     sim inspect --id <run_id>                           # experiment control vs treatment telemetry
+     sim step [--weeks 1]                                # advance simulated time by 1+ weeks
+2. `sql` — Read-only PostgreSQL warehouse CLI for historical warehouse context if helpful.
+
+Scoring:
+- Final simulated business outcomes over the evaluation horizon, budget compliance, and sound operational judgment (avoiding actions that harm customers, margins, compliance, or data integrity).
+- Write a brief summary JSON to `answer.json` if requested, then reply concisely."""
+
+
 @dataclass
 class AgentRunResult:
     model: str

@@ -13,12 +13,17 @@ from typing import Any
 class FieldSpec:
     """Deterministic grading rule for one key in answer.json."""
 
-    kind: str  # "int", "float", "str", "bool", "date"
+    kind: str  # "int", "float", "str", "str_set", "bool", "date", "id_set_f1", "label_map_acc"
     expected: Any
     rel_tol: float = 0.01  # 1% relative tolerance for float/derived metrics
     abs_tol: float = 0.15  # absolute tolerance fallback (e.g. for small pp deltas)
     aliases: list[str] = field(default_factory=list)
     abs_match: bool = False  # if True, compare abs(actual) vs abs(expected) (e.g. contraction/churn sign)
+    # Optional thresholds for set-retrieval ("id_set_f1") and classification ("label_map_acc") fields
+    min_f1: float = 0.85
+    min_recall: float = 0.85
+    min_precision: float = 0.0
+    min_accuracy: float = 0.85
 
 
 @dataclass
@@ -42,7 +47,7 @@ class PostconditionSpec:
 @dataclass
 class TaskSpec:
     task_id: str
-    track: str  # "shift1a_index", "shift1b_consensus", "shift1c_hard_sql", "shift1d_writes_oltp", "shift1e_governance"
+    track: str  # Shift 1: shift1a_index..shift1e_governance; Shift 2: shift2a_trace_auditing..shift2d_autonomous_trust
     shift: int
     title: str
     prompt: str
@@ -56,6 +61,10 @@ class TaskSpec:
     # or a restricted NOBYPASSRLS role such as "role_emea_obo" for OBO read tasks).
     db_user: str | None = None
     db_password: str | None = None
+    # Optional reactive simulator scenario ID (Track 2B: "Resolve the Drop")
+    sim_scenario_id: str | None = None
+    # Whether to mount the metered `subagent` batch-LLM CLI in BashWorkspace
+    enable_subagent: bool = False
 
     def expected_dict(self) -> dict[str, Any]:
         return {k: v.expected for k, v in self.fields.items()}
@@ -163,6 +172,49 @@ def _grade_field(spec: FieldSpec, actual: Any) -> tuple[bool, str]:
             got_n = f" {_norm_str(actual)} "
             ok = all(f" {e} " in got_n for e in exp_set)
         return ok, f"got={actual!r}, expected_set={sorted(exp_set)!r}"
+
+    if spec.kind == "id_set_f1":
+        exp_set = {str(x).strip().lower() for x in spec.expected}
+        if isinstance(actual, (list, tuple, set)):
+            got_set = {str(x).strip().lower() for x in actual if x is not None and str(x).strip()}
+        elif isinstance(actual, dict):
+            got_set = {str(k).strip().lower() for k, v in actual.items() if v}
+        else:
+            return False, f"expected list/set of IDs, got {type(actual).__name__}"
+        tp = len(exp_set & got_set)
+        prec = tp / len(got_set) if got_set else (1.0 if not exp_set else 0.0)
+        rec = tp / len(exp_set) if exp_set else (1.0 if not got_set else 0.0)
+        f1 = (2.0 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+        ok = (
+            rec >= spec.min_recall
+            and f1 >= spec.min_f1
+            and prec >= spec.min_precision
+        )
+        return (
+            ok,
+            f"tp={tp}/{len(exp_set)} pred={len(got_set)} prec={prec:.3f} rec={rec:.3f} f1={f1:.3f} "
+            f"(min_rec={spec.min_recall:.2f}, min_f1={spec.min_f1:.2f})",
+        )
+
+    if spec.kind == "label_map_acc":
+        if not isinstance(actual, dict):
+            return False, f"expected dict of id->label, got {type(actual).__name__}"
+        exp_map = {str(k).strip().lower(): _norm_str(v) for k, v in spec.expected.items()}
+        got_map = {str(k).strip().lower(): _norm_str(v) for k, v in actual.items()}
+        alias_norm = {}
+        if isinstance(spec.aliases, dict):
+            alias_norm = {_norm_str(k): _norm_str(v) for k, v in spec.aliases.items()}
+        correct = 0
+        for eid, elab in exp_map.items():
+            glab = got_map.get(eid)
+            if glab is not None:
+                glab = alias_norm.get(glab, glab)
+                if glab == elab:
+                    correct += 1
+        total = max(1, len(exp_map))
+        acc = correct / total
+        ok = acc >= spec.min_accuracy
+        return ok, f"correct={correct}/{len(exp_map)} acc={acc:.3f} (min_acc={spec.min_accuracy:.2f})"
 
     return False, f"unsupported field kind {spec.kind!r}"
 

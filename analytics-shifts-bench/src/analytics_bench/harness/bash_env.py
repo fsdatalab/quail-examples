@@ -22,11 +22,15 @@ class BashWorkspace:
         proxy: MeteredSqlProxy,
         *,
         context_dir: Path | None = None,
-        command_timeout_s: float = 60.0,
+        command_timeout_s: float = 120.0,
         max_output_chars: int = 24000,
         exec_lock: Any | None = None,
+        subagent_proxy: Any | None = None,
+        sim_proxy: Any | None = None,
     ) -> None:
         self.proxy = proxy
+        self.subagent_proxy = subagent_proxy
+        self.sim_proxy = sim_proxy
         self.command_timeout_s = command_timeout_s
         self.max_output_chars = max_output_chars
         self._exec_lock = exec_lock
@@ -42,6 +46,18 @@ class BashWorkspace:
         shutil.copy2(cli_src, cli_dst)
         cli_dst.chmod(cli_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
+        if self.subagent_proxy is not None:
+            sub_src = Path(__file__).with_name("subagent_cli.py")
+            sub_dst = self.bindir / "subagent"
+            shutil.copy2(sub_src, sub_dst)
+            sub_dst.chmod(sub_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+        if self.sim_proxy is not None:
+            sim_src = Path(__file__).with_name("sim_cli.py")
+            sim_dst = self.bindir / "sim"
+            shutil.copy2(sim_src, sim_dst)
+            sim_dst.chmod(sim_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
         if context_dir is not None and context_dir.exists():
             shutil.copytree(context_dir, self.workdir / "context")
 
@@ -53,6 +69,12 @@ class BashWorkspace:
         env["PATH"] = f"{self.bindir}:{base_path}"
         env["ASBENCH_SQL_URL"] = self.proxy.url
         env["ASBENCH_SQL_TOKEN"] = self.proxy.token
+        if self.subagent_proxy is not None:
+            env["ASBENCH_SUBAGENT_URL"] = self.subagent_proxy.url
+            env["ASBENCH_SUBAGENT_TOKEN"] = self.subagent_proxy.token
+        if self.sim_proxy is not None:
+            env["ASBENCH_SIM_URL"] = self.sim_proxy.url
+            env["ASBENCH_SIM_TOKEN"] = self.sim_proxy.token
         return env
 
     def run_bash(self, command: str) -> dict[str, object]:

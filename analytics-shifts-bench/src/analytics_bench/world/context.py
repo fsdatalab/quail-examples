@@ -225,6 +225,12 @@ def _performance_guide_full(cfg: WorldConfig) -> str:
    - `ops.slack_messages` (`msg_id, channel, author, posted_at, body`)
    - `ops.dbt_pull_requests` (`pr_id, title, author, merged_at, models_touched, diff_summary, sql_diff`)
    - `gtm.call_transcripts` (`call_id, account_id, call_date, segment, region, deal_outcome, rep_name, transcript`)
+
+6. **Agent traces, prose documents & autonomous analytics ops:**
+   - Real agent audit & production traces: `arena.audit_sessions`, `arena.audit_messages`, `arena.audit_turns`, `arena.prod_sessions`, `arena.prod_messages`, `arena.prod_turns`
+   - SaaS operational traces & human overrides: `traces.sessions`, `traces.messages`, `traces.human_overrides`
+   - Unstructured business records: `docs.enterprise_contracts`, `docs.support_escalations`
+   - Autonomous reporting & pipeline ops: `ops.overnight_reports`, `analytics_ops.weekly_kpi_defs`, `analytics_ops.weekly_kpi_snapshots`, `analytics_ops.renewal_pipeline`, `analytics_ops.pipeline_audit_log`, `analytics_ops.daily_metric_series`, `analytics_ops.anomaly_rules`, `analytics_ops.v_detected_anomalies`
 """
 
 
