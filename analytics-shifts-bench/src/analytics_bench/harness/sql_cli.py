@@ -108,6 +108,11 @@ def main() -> int:
     out = data.get("output", "")
     dur_ms = data.get("duration_ms")
     cum_ms = data.get("cumulative_sql_ms")
+    trunc_note = (
+        f"[truncated at {data.get('row_count')} rows; pass --max-rows N for more]\n"
+        if data.get("truncated") and args.fmt == "json"
+        else ""
+    )
     meter = (
         f"[sql: {dur_ms:.1f} ms | total_union: {cum_ms:.1f} ms]\n"
         if dur_ms is not None and cum_ms is not None
@@ -115,6 +120,8 @@ def main() -> int:
     )
     if data.get("ok"):
         sys.stdout.write(out)
+        if trunc_note:
+            sys.stderr.write(trunc_note)
         if meter:
             sys.stderr.write(meter)
         return 0

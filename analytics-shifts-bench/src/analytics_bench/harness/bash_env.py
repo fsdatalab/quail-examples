@@ -28,8 +28,9 @@ _SYSTEM_DIRS = tuple(
 
 # Runs inside `unshare -rmn` (private mount + network namespaces: no route to the internet or
 # to host loopback; the CLIs reach the host proxies through AF_UNIX sockets in the workspace).
-# argv: $1 = dir to keep visible under /tmp, $2 = N, $3..$(N+2) = extra dirs to hide, then the
-# agent command as a single argv element.
+# argv: $1 = dir to keep visible under /tmp (contains a persistent per-session `tmp/` subdir
+# bind-mounted onto `/tmp` so scratch files survive across turns without exposing host `/tmp`),
+# $2 = N, $3..$(N+2) = extra dirs to hide, then the agent command as a single argv element.
 _SANDBOX_SETUP = r"""
 set -u
 fail() { echo "asbench sandbox: $*" >&2; exit 125; }
@@ -37,7 +38,7 @@ keep=$1; n=$2; shift 2
 stage=/var/tmp/.asbench_keep
 mount -t tmpfs -o mode=1777,size=1g tmpfs /var/tmp || fail "cannot hide /var/tmp"
 mkdir "$stage" && mount --bind "$keep" "$stage" || fail "cannot stage workspace"
-mount -t tmpfs -o mode=1777,size=1g tmpfs /tmp || fail "cannot hide /tmp"
+mount --bind "$stage/tmp" /tmp || fail "cannot mount session /tmp"
 mkdir -p "$keep" && mount --bind "$stage" "$keep" || fail "cannot restore workspace"
 umount "$stage" && rmdir "$stage" || fail "cannot unstage workspace"
 i=0
@@ -182,8 +183,11 @@ class BashWorkspace:
         self._tmpdir = Path(tempfile.mkdtemp(prefix="asbench_ws_", dir=str(_WORKSPACE_PARENT))).resolve()
         self.workdir = self._tmpdir / "workspace"
         self.bindir = self._tmpdir / "bin"
+        self._session_tmp = self._tmpdir / "tmp"
         self.workdir.mkdir(parents=True)
         self.bindir.mkdir(parents=True)
+        self._session_tmp.mkdir(parents=True)
+        self._session_tmp.chmod(0o777)
 
         # Install the metered `sql` CLI shim into bindir
         cli_src = Path(__file__).with_name("sql_cli.py")

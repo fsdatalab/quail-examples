@@ -50,14 +50,18 @@ def _format_result(res: QueryResult, fmt: str) -> str:
 
     if fmt == "json":
         payload = [
-            {col: (None if v is None else (v if isinstance(v, (int, float, bool)) else str(v)))
-             for col, v in zip(res.columns, row)}
+            {
+                col: (
+                    None
+                    if v is None
+                    else (v if isinstance(v, (int, float, bool, list, dict)) else str(v))
+                )
+                for col, v in zip(res.columns, row)
+            }
             for row in res.rows
         ]
-        out = json.dumps(payload, indent=2)
-        if res.truncated:
-            out += f"\n-- TRUNCATED at {res.row_count} rows --"
-        return out + "\n"
+        # Keep stdout strictly valid JSON; truncation is surfaced via response metadata -> stderr.
+        return json.dumps(payload, indent=2) + "\n"
 
     if fmt == "csv":
         buf = io.StringIO()
@@ -186,6 +190,7 @@ class MeteredSqlProxy:
                         "duration_ms": round((t_end - t_start) * 1000.0, 2),
                         "cumulative_sql_ms": round(cum_sql_s * 1000.0, 2),
                         "row_count": res.row_count,
+                        "truncated": res.truncated,
                     }
                 ).encode("utf-8")
                 self.send_response(200)

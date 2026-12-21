@@ -303,7 +303,7 @@ class GeminiBashAgent:
                     response_parts.append(
                         types.Part.from_function_response(
                             name="bash",
-                            response=res,
+                            response={**res, "turn": turn, "max_turns": self.max_turns},
                         )
                     )
                 contents.append(types.Content(role="user", parts=response_parts))
@@ -542,7 +542,7 @@ class AnthropicBashAgent:
                         {
                             "type": "tool_result",
                             "tool_use_id": tu.id,
-                            "content": json.dumps(res),
+                            "content": json.dumps({**res, "turn": turn, "max_turns": self.max_turns}),
                         }
                     )
                 messages.append({"role": "user", "content": tool_results})
@@ -821,7 +821,7 @@ class OpenAICompatibleBashAgent:
                         {
                             "role": "tool",
                             "tool_call_id": tc.id,
-                            "content": json.dumps(res),
+                            "content": json.dumps({**res, "turn": turn, "max_turns": self.max_turns}),
                         }
                     )
         except Exception as exc:  # noqa: BLE001
