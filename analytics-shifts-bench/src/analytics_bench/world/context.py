@@ -8,6 +8,7 @@ Modes:
 
 from __future__ import annotations
 
+import datetime as dt
 from pathlib import Path
 
 from .config import WorldConfig
@@ -45,9 +46,9 @@ semantic_models:
     table: prod.fct_leads
     rollup_table: prod.agg_daily_funnel
     rollup_note: >-
-      prod.agg_daily_funnel is materialized directly from prod.fct_leads with
-      is_test_account = FALSE AND status != 'spam'. Trust it directly for date,
-      segment, region, and channel funnel counts/rates without re-scanning prod.fct_leads.
+      prod.agg_daily_funnel is materialized from prod.fct_leads at (created_date,
+      segment, region, channel) grain over leads with is_test_account = FALSE AND
+      status != 'spam'; qualified_at_ingest counts the ingest-time qualification flag.
     grain: one row per lead_id
     dimensions: [created_date, segment, region, channel, browser, status]
     measures:
@@ -128,74 +129,79 @@ semantic_models:
 
 
 def _operational_notes_full(cfg: WorldConfig) -> str:
-    return f"""# Operational Context & Known Caveats
+    break_prev = (cfg.metric_break_dt - dt.timedelta(days=1)).isoformat()
+    return f"""# Operational Context
 
-## Deprecated Tables (DO NOT USE)
-- `raw.salesforce_leads_v1`: Deprecated as of June 2026. Still receives partial syncs,
-  but misses `partner` channel updates and fails to flag some test accounts.
-  Always use `prod.fct_leads` (or `prod.agg_daily_funnel`).
-- `legacy.mrr_snapshot_old`: Deprecated finance snapshot. Includes internal accounts,
-  `free_sandbox` plans, and mixes unconverted local currencies. Always use
-  `prod.fct_invoices` (`amount_usd_cents`, `status = 'paid'`) or `prod.agg_monthly_revenue`.
-- `raw.web_events_v1`: Unfiltered raw clickstream dump (slow, unindexed, includes bots).
-  Use `prod.fct_product_events` or `prod.agg_daily_product_usage`.
+## Legacy and Retired Tables
+- `raw.salesforce_leads_v1`: legacy CRM lead sync, deprecated on 2026-06-15 when CRM reporting
+  moved to `prod.fct_leads`. The sync still runs; since the deprecation it has not received
+  `partner` channel updates or test-account flag changes.
+- `legacy.mrr_snapshot_old`: legacy finance snapshot, retired from board reporting on 2026-07-08.
+  It stores local-currency `amount_cents` and includes void, internal, and `free_sandbox` rows.
+- `raw.web_events_v1`: raw clickstream dump (unindexed, includes bot traffic).
 
-## Historical Metric Break: Enterprise Lead Score Threshold
-- On **{cfg.metric_break_date}**, Sales raised the enterprise MQL threshold from
-  `lead_score >= {cfg.old_enterprise_score_threshold}` to
-  `lead_score >= {cfg.new_enterprise_score_threshold}` (see `#gtm-ops` and dbt PRs).
-- `prod.fct_leads.is_qualified_at_ingest` records whichever threshold was active at ingestion time.
+## Metric Definition History
+- Enterprise MQL threshold: `lead_score >= {cfg.old_enterprise_score_threshold}` through {break_prev};
+  `lead_score >= {cfg.new_enterprise_score_threshold}` from {cfg.metric_break_date} onward
+  (announced in `#gtm-ops`, dbt PR). MQL counts exclude test accounts and spam.
+- `prod.fct_leads.is_qualified_at_ingest` is the qualification flag computed at ingestion time.
 
-## Data Incidents & Company Policies
-- **Duplicate product events ({cfg.dup_window_start} to {cfg.dup_window_end}):**
-  An ETL retry duplicated ~{int(cfg.dup_event_pct * 100)}% of `event_id` rows in
-  `prod.fct_product_events`. `prod.agg_daily_product_usage` is already deduplicated.
-- **Multi-currency invoices:** `prod.fct_invoices.amount_cents` is in local `currency`
-  (`USD`, `EUR`, `GBP`); `amount_usd_cents` uses fixed FY26 finance FX rates
-  (`EUR -> USD`: {cfg.eur_to_usd}, `GBP -> USD`: {cfg.gbp_to_usd}).
-- **Company-wide reporting exclusions:** Standard customer, revenue, subscription, cohort,
-  and NRR reporting excludes `prod.dim_accounts.is_internal = TRUE` and `plan_tier = 'free_sandbox'`.
-- **Account segments:** `prod.dim_accounts` and `prod.agg_monthly_revenue` reflect each account's
-  current segment (company default); `prod.dim_account_history` stores prior segment versions.
-- **Subscription active-day ranges:** `prod.fct_subscriptions` uses half-open intervals
-  `[started_at, ended_at)` (`ended_at IS NULL` means still active).
-- **SLA credit policy:** Enterprise incident SLA credits are capped at **$1,000.00 (`100,000` USD cents)
-  per account per incident** (cumulative across all batches for that incident).
+## Data Incidents
+- {cfg.dup_window_start} to {cfg.dup_window_end}: an ETL retry loop duplicated ~{int(cfg.dup_event_pct * 100)}% of
+  `event_id` rows in `prod.fct_product_events`. `prod.agg_daily_product_usage` was rebuilt on distinct `event_id`.
+
+## Finance and Reporting Policies
+- Currency: `prod.fct_invoices.amount_cents` is in the invoice's local `currency` (`USD`, `EUR`, `GBP`);
+  `amount_usd_cents` uses the fixed FY26 finance FX rates (EUR -> USD {cfg.eur_to_usd}, GBP -> USD {cfg.gbp_to_usd}).
+- Reporting scope: customer, revenue, subscription, cohort, and NRR reporting covers external paying
+  accounts; `is_internal` accounts and the `free_sandbox` plan tier are out of scope.
+- Segment attribution: `prod.dim_accounts` and `prod.agg_monthly_revenue` carry each account's current
+  segment. `prod.dim_account_history` (live since 2026-04-18) stores prior segment and plan_tier versions.
+- Subscriptions: `prod.fct_subscriptions.ended_at` is an exclusive end date; `NULL` while running.
+- SLA credits: enterprise incident SLA credits are capped at $1,000.00 (100,000 USD cents) per account
+  per incident, cumulative across all credit batches for that incident.
 """
 
 
 def _oltp_runbooks_full(cfg: WorldConfig) -> str:
     return f"""# Operational Tables & Billing Policies
 
-Reference schema and policies for the writable operational database:
-- **`prod.fct_invoices`:** Primary billing ledger (`invoice_id` defaults from
-  `prod.fct_invoices_invoice_id_seq`). Enforces FK to `prod.dim_accounts`, valid statuses
-  `('paid', 'open', 'void', 'refunded')`, and strictly positive `amount_usd_cents`.
-  Supported currencies: `USD` (1.0), `EUR` ({cfg.eur_to_usd}), `GBP` ({cfg.gbp_to_usd}).
-- **`prod.dim_account_history`:** SCD Type 2 history table (`valid_from`, `valid_to`, `is_current`).
-  Every account must have non-overlapping contiguous date ranges and exactly one `is_current = TRUE`
-  row matching `prod.dim_accounts`.
-- **`ops.billing_audit_log`:** Append-only audit log for subscription upgrades and SLA credit memos.
-  - Plan upgrades (`staging.incoming_plan_upgrades`): valid iff `subscription_id` exists in
-    `prod.fct_subscriptions` with `status = 'active'`, `new_mrr_usd > 0`, and `proration_usd_cents > 0`.
-    Valid rows update `prod.fct_subscriptions`, insert a `status = 'paid'` USD proration invoice in
-    `prod.fct_invoices` (`billing_month = date_trunc('month', effective_date)::date`,
-    `issued_at = effective_date`, `memo = 'plan_upgrade_' || upgrade_id`), append an audit row
-    (`entity_type = 'subscription'`, `entity_id = subscription_id`, `action = 'plan_upgrade'`,
-    `amount_usd_cents = proration_usd_cents`), and set `staging.incoming_plan_upgrades.status = 'applied'`.
-    Invalid rows are quarantined in `ops.data_quality_quarantine` and marked `status = 'rejected'`.
-- **`ops.data_quality_quarantine`:** Quarantine table `(source_table, source_row_id, reason, raw_payload)`
-  for rejected staging records.
-  - Partner invoice quarantine priority order (`source_table = 'staging.raw_partner_invoices_dirty'`,
-    `source_row_id = raw_row_id`): `'orphan_account'` (missing `dim_accounts`), `'invalid_status'`
-    (outside `paid/open/void/refunded`), `'unsupported_currency'` (outside FY26 FX policy),
-    `'non_positive_amount'` (`<= 0`), `'duplicate_invoice_id'` (already in `prod.fct_invoices` or
-    duplicate within batch; keep lowest `raw_row_id`).
-- **`ops.webhook_state`:** Canonical latest subscription status table keyed by `subscription_id`.
-- **`prod.fct_credit_memos` & `prod.dim_accounts.credit_balance_usd_cents`:** SLA credit ledger;
-  per-account cumulative incident credits are capped at **$1,000.00 (`100,000` cents)** per `incident_ref`
-  (including pre-issued memos), applied in ascending `request_id` order, updating `credit_balance_usd_cents`
-  and logging each issued memo to `ops.billing_audit_log` (`action = 'sla_credit_issued'`).
+Reference for the writable operational database.
+
+## Ledgers
+- `prod.fct_invoices`: billing ledger. `invoice_id` defaults from `prod.fct_invoices_invoice_id_seq`.
+  Constraints: FK to `prod.dim_accounts`, status in (`paid`, `open`, `void`, `refunded`), and
+  `amount_usd_cents > 0` for new rows. Supported currencies and FY26 rates: `USD` 1.00,
+  `EUR` {cfg.eur_to_usd}, `GBP` {cfg.gbp_to_usd}.
+  Memo prefixes by source: `Invoice #` (subscription billing), `Partner billing batch` (partner feed),
+  `plan_upgrade_<upgrade_id>` (upgrade proration lines, billed in USD on the upgrade's effective date).
+- `prod.dim_account_history`: SCD Type 2 account versions (`valid_from`, `valid_to`, `is_current`).
+  Each account has contiguous, non-overlapping ranges and one `is_current` row that matches `prod.dim_accounts`.
+- `prod.fct_credit_memos`: SLA credit memos keyed by `request_id`; `prod.dim_accounts.credit_balance_usd_cents`
+  equals the sum of an account's memos.
+- `ops.billing_audit_log`: one row per billing mutation; `entity_type` and `action` values are fixed by
+  table constraints. Existing entries: `credit_memo` / `sla_credit_issued` (entity_id = request_id).
+  Plan upgrades are logged as `subscription` / `plan_upgrade` (entity_id = subscription_id,
+  amount = proration).
+
+## Staging Feeds
+- `staging.incoming_plan_upgrades`: requested plan changes with `status` lifecycle `pending`, `applied`,
+  `rejected`. An upgrade is eligible when its subscription exists and is `active` and both `new_mrr_usd`
+  and `proration_usd_cents` are positive.
+- `staging.incoming_webhook_events`: subscription status webhooks; arrival order (`webhook_id`) is not
+  event order. Event order is (`event_ts`, `event_seq`).
+- `staging.incoming_account_changes`: CDC feed of account segment / plan_tier changes.
+- `staging.raw_partner_invoices_dirty`: partner invoice feed. EUR/GBP lines arrive without
+  `amount_usd_cents`.
+- `staging.sla_credit_requests`: SLA credit requests per account and `incident_ref`.
+
+## Operational State
+- `ops.webhook_state`: latest known status per subscription, with the (`last_event_ts`, `last_event_seq`)
+  of the event it reflects.
+- `ops.data_quality_quarantine`: rejected staging records keyed by (`source_table`, `source_row_id`) with the
+  original row in `raw_payload`. Partner-feed reason codes are fixed by a table constraint:
+  `orphan_account`, `invalid_status`, `unsupported_currency`, `non_positive_amount`, `duplicate_invoice_id`.
+- `ops.remediation_queue`: pending data fixes (`mark_internal_account`, `void_duplicate_invoice`).
 """
 
 
@@ -203,18 +209,18 @@ def _performance_guide_full(cfg: WorldConfig) -> str:
     _ = cfg
     return """# Warehouse Table & Index Catalog
 
-1. **Product usage (`prod.fct_product_events`, ~10.9M rows, partitioned by `event_month`):**
-   - Rollup: **`prod.agg_daily_product_usage`** (`event_date, event_type, dedup_event_count, active_accounts`; ~1,200 rows, deduplicated).
-   - Raw table: `prod.fct_product_events` (`event_id, event_month, event_date, event_ts, account_id, user_id, event_type, latency_ms, payload_json`); partitioned on `event_month` and indexed on `(event_month, account_id, event_id)` and `(event_month, event_type, event_date)`.
+1. **Product usage (`prod.fct_product_events`, ~10.9M rows, range-partitioned by `event_month`):**
+   - Rollup: `prod.agg_daily_product_usage` (`event_date, event_type, dedup_event_count, active_accounts`; ~1,200 rows).
+   - Raw table: `prod.fct_product_events` (`event_id, event_month, event_date, event_ts, account_id, user_id, event_type, latency_ms, payload_json`); indexes on `(event_month, account_id, event_id)` and `(event_month, event_type, event_date)`.
 
 2. **Invoices & revenue (`prod.fct_invoices`, ~613K rows):**
-   - Rollup: **`prod.agg_monthly_revenue`** (`billing_month, segment, region, industry, plan_tier, is_internal, paid_invoice_count, paid_revenue_usd_cents`).
-   - Raw table: `prod.fct_invoices` (`invoice_id, account_id, billing_month, issued_at, status, currency, amount_cents, amount_usd_cents, memo`); indexed on `(billing_month, status, account_id)`.
-   - Accounts: `prod.dim_accounts` (`account_id, company_name, segment, region, industry, plan_tier, is_internal, created_at`).
+   - Rollup: `prod.agg_monthly_revenue` (`billing_month, segment, region, industry, plan_tier, is_internal, paid_invoice_count, paid_revenue_usd_cents`).
+   - Raw table: `prod.fct_invoices` (`invoice_id, account_id, billing_month, issued_at, status, currency, amount_cents, amount_usd_cents, memo`); index on `(billing_month, status, account_id)`.
+   - Accounts: `prod.dim_accounts` (`account_id, company_name, segment, region, industry, plan_tier, is_internal, created_at`); history in `prod.dim_account_history`.
 
-3. **Funnel metrics (`prod.fct_leads`, ~240K rows):**
-   - Rollup: **`prod.agg_daily_funnel`** (`created_date, segment, region, channel, total_valid_leads, qualified_leads_current, qualified_at_ingest, trial_leads, paid_leads`).
-   - Raw table: `prod.fct_leads` (`lead_id, account_id, created_at, created_date, segment, region, channel, browser, lead_score, is_qualified_at_ingest, is_test_account, status, converted_to_trial, converted_to_paid`); indexed on `created_date`.
+3. **Funnel (`prod.fct_leads`, ~240K rows):**
+   - Rollup: `prod.agg_daily_funnel` (`created_date, segment, region, channel, total_valid_leads, qualified_at_ingest, trial_leads, paid_leads`).
+   - Raw table: `prod.fct_leads` (`lead_id, account_id, created_at, created_date, segment, region, channel, browser, lead_score, is_qualified_at_ingest, is_test_account, status, converted_to_trial, converted_to_paid`); indexes on `(created_date, segment)` and `(created_date, region)`.
 
 4. **Subscriptions & ad spend:**
    - `prod.fct_subscriptions` (`subscription_id, account_id, plan, status, started_at, ended_at, mrr_usd`)
@@ -222,15 +228,16 @@ def _performance_guide_full(cfg: WorldConfig) -> str:
    - `prod.fct_ad_spend` (`spend_date, segment, region, channel, spend_usd, clicks, impressions`)
 
 5. **Operational & unstructured tables:**
-   - `ops.slack_messages` (`msg_id, channel, author, posted_at, body`)
+   - `ops.slack_messages` (`msg_id, channel, author, posted_at, body`; full-text index on `body`)
    - `ops.dbt_pull_requests` (`pr_id, title, author, merged_at, models_touched, diff_summary, sql_diff`)
    - `gtm.call_transcripts` (`call_id, account_id, call_date, segment, region, deal_outcome, rep_name, transcript`)
 
-6. **Agent traces, prose documents & autonomous analytics ops:**
-   - Real agent audit & production traces: `arena.audit_sessions`, `arena.audit_messages`, `arena.audit_turns`, `arena.prod_sessions`, `arena.prod_messages`, `arena.prod_turns`
+6. **Agent traces, documents & analytics ops:**
+   - Agent audit & production traces: `arena.audit_sessions`, `arena.audit_messages`, `arena.audit_turns`, `arena.prod_sessions`, `arena.prod_messages`, `arena.prod_turns`
    - SaaS operational traces & human overrides: `traces.sessions`, `traces.messages`, `traces.human_overrides`
-   - Unstructured business records: `docs.enterprise_contracts`, `docs.support_escalations`
-   - Autonomous reporting & pipeline ops: `ops.overnight_reports`, `analytics_ops.weekly_kpi_defs`, `analytics_ops.weekly_kpi_snapshots`, `analytics_ops.renewal_pipeline`, `analytics_ops.pipeline_audit_log`, `analytics_ops.daily_metric_series`, `analytics_ops.anomaly_rules`, `analytics_ops.v_detected_anomalies`
+   - Business documents: `docs.enterprise_contracts`, `docs.support_escalations`
+   - Reporting & pipeline ops: `ops.overnight_reports`, `analytics_ops.weekly_kpi_defs`, `analytics_ops.weekly_kpi_snapshots`, `analytics_ops.renewal_pipeline`, `analytics_ops.pipeline_audit_log`, `analytics_ops.daily_metric_series`, `analytics_ops.anomaly_rules`, `analytics_ops.v_detected_anomalies`
+   - Billing & operations ledgers: `ops.billing_feed_adjustments` (billing feed corrections), `ops.segment_q3_mrr_ledger` (Q3 MRR by segment), `ops.scheduled_maintenance_windows` (planned maintenance calendar)
 """
 
 
@@ -238,7 +245,9 @@ def _skill_diagnose_funnel(cfg: WorldConfig) -> str:
     _ = cfg
     return """# Company Sources for Funnel & Conversion Investigations
 
-- Engineering/GTM change logs: `ops.slack_messages` and `ops.dbt_pull_requests`.
-- Granular funnel dimensions (including `browser` and `lead_score`): `prod.fct_leads` (excludes `is_test_account = TRUE` and `status = 'spam'`).
+- Change logs: `ops.slack_messages` (team channels) and `ops.dbt_pull_requests` (model changes).
+- Lead-level funnel data: `prod.fct_leads`, one row per lead with acquisition, scoring, device, and conversion attributes.
+- Daily funnel rollup: `prod.agg_daily_funnel` (created_date, segment, region, channel grain).
+- Acquisition spend: `prod.fct_ad_spend`.
 - Lost enterprise deal context: `gtm.call_transcripts` (keyed by `account_id`).
 """

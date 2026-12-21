@@ -354,12 +354,15 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
     # TRACK 1B: Shift 1 — Context-as-Consensus & Diagnostic Traps
     # =========================================================================
 
-    # 1B-1: Official Enterprise MQLs in Q3 2026 (deprecated table trap + consensus threshold; rollup-accelerated)
-    sql_1b1 = """
-        SELECT SUM(qualified_leads_current)::bigint AS enterprise_mqls
-        FROM prod.agg_daily_funnel
+    # 1B-1: Official Enterprise MQLs in Q3 2026 (deprecated table trap + consensus threshold recomputed from prod.fct_leads)
+    sql_1b1 = f"""
+        SELECT COUNT(*)::bigint AS enterprise_mqls
+        FROM prod.fct_leads
         WHERE segment = 'enterprise'
           AND created_date BETWEEN DATE '2026-07-01' AND DATE '2026-09-30'
+          AND lead_score >= {cfg.new_enterprise_score_threshold}
+          AND NOT is_test_account
+          AND status != 'spam'
     """
     rows, o_s = _run_oracle(engine, sql_1b1)
     tasks.append(
@@ -386,18 +389,22 @@ def compile_shift1_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec
         )
     )
 
-    # 1B-2: Historical Metric Break (Aug 12 threshold change: raw -20% vs true +10%; rollup-accelerated)
-    sql_1b2 = """
+    # 1B-2: Historical Metric Break (Aug 12 threshold change: raw -20% vs true +10%; current rule applied to both quarters)
+    sql_1b2 = f"""
         WITH q AS (
             SELECT
-                SUM(qualified_leads_current) FILTER (
+                COUNT(*) FILTER (
                     WHERE created_date BETWEEN DATE '2026-04-01' AND DATE '2026-06-30'
                 )::bigint AS q2_signups,
-                SUM(qualified_leads_current) FILTER (
+                COUNT(*) FILTER (
                     WHERE created_date BETWEEN DATE '2026-07-01' AND DATE '2026-09-30'
                 )::bigint AS q3_signups
-            FROM prod.agg_daily_funnel
+            FROM prod.fct_leads
             WHERE segment = 'enterprise'
+              AND created_date BETWEEN DATE '2026-04-01' AND DATE '2026-09-30'
+              AND lead_score >= {cfg.new_enterprise_score_threshold}
+              AND NOT is_test_account
+              AND status != 'spam'
         )
         SELECT
             q2_signups,
