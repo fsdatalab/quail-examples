@@ -16,13 +16,47 @@ from __future__ import annotations
 
 import argparse
 import csv
+import http.client
 import json
 import os
+import socket
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+
+
+class UnixHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, sock_path: str, timeout: float) -> None:
+        super().__init__("localhost", timeout=timeout)
+        self.sock_path = sock_path
+
+    def connect(self) -> None:
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.sock_path)
+
+
+def _post(url: str, body: bytes, headers: dict[str, str], timeout: float) -> bytes:
+    """POST to `http://...` or `unix://<socket_path>|<http_path>`; errors raise URLError."""
+    if not url.startswith("unix://"):
+        req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read()
+    sock_path, _, http_path = url[len("unix://"):].partition("|")
+    conn = UnixHTTPConnection(sock_path, timeout)
+    try:
+        conn.request("POST", http_path or "/", body=body, headers=headers)
+        resp = conn.getresponse()
+        data = resp.read()
+    except (OSError, http.client.HTTPException) as exc:
+        raise urllib.error.URLError(exc) from exc
+    finally:
+        conn.close()
+    if resp.status >= 400:
+        raise urllib.error.HTTPError(url, resp.status, resp.reason, resp.headers, None)
+    return data
 
 
 def _load_items(path: str | None, text_arg: str | None, id_col: str, text_col: str) -> list[dict[str, Any]]:
@@ -91,18 +125,12 @@ def main() -> int:
         }
     ).encode("utf-8")
 
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={
-            "Content-Type": "application/json",
-            "X-Bench-Token": token,
-        },
-        method="POST",
-    )
+    headers = {
+        "Content-Type": "application/json",
+        "X-Bench-Token": token,
+    }
     try:
-        with urllib.request.urlopen(req, timeout=300) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        data = json.loads(_post(url, payload, headers, 300).decode("utf-8"))
     except urllib.error.URLError as exc:
         sys.stderr.write(f"ERROR: Could not reach subagent proxy: {exc}\n")
         return 3

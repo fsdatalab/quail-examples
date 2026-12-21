@@ -14,11 +14,16 @@ Strict anti-leakage boundary:
     metadata shortcuts.
   - Ground-truth labels are saved strictly outside Postgres in
     `ARENA_ORACLE_PATH` for the Python task compiler and grader.
+  - Every `session_id` / `node_id` is replaced by a seeded hash pseudonym
+    (`ar_…` / `nd_…`) identically in Postgres and the oracle, so agents cannot
+    look sessions up in the public upstream datasets.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import random
 from collections import Counter
 from pathlib import Path
@@ -33,7 +38,9 @@ ARENA_ORACLE_FILENAME = "arena_oracle_v1.json"
 def _ensure_arena_parquets(cache_dir: Path = DEFAULT_ARENA_CACHE_DIR) -> dict[str, Path]:
     from huggingface_hub import hf_hub_download
 
-    cache_dir.mkdir(parents=True, exist_ok=True)
+    if not cache_dir.exists():
+        cache_dir.mkdir(parents=True)
+        os.chmod(cache_dir, 0o700)
     paths = {
         "al_labels": cache_dir / "alignment/data/alignment/train-00000.parquet",
         "al_sessions": cache_dir / "alignment/data/sessions/train-00000.parquet",
@@ -73,6 +80,37 @@ def _clip(text: Any, limit: int = 5000) -> str:
     return s[:half] + f"\n...[truncated {len(s) - limit} chars]...\n" + s[-half:]
 
 
+def _pseudo_sid(seed: int, raw: Any) -> Any:
+    if raw is None:
+        return None
+    return "ar_" + hashlib.sha256(f"asbench:{seed}:sid:{raw}".encode("utf-8")).hexdigest()[:16]
+
+
+def _pseudo_nid(seed: int, raw: Any) -> Any:
+    if raw is None:
+        return None
+    return "nd_" + hashlib.sha256(f"asbench:{seed}:nid:{raw}".encode("utf-8")).hexdigest()[:12]
+
+
+def _pseudonymize_session(r: dict[str, Any], seed: int) -> dict[str, Any]:
+    out = dict(r)
+    out["session_id"] = _pseudo_sid(seed, r["session_id"])
+    out["messages"] = [{**m, "node_id": _pseudo_nid(seed, m.get("node_id"))} for m in r.get("messages") or []]
+    out["turns"] = [
+        {
+            **t,
+            "node_id": _pseudo_nid(seed, t.get("node_id")),
+            "parent_ids": [_pseudo_nid(seed, p) for p in t.get("parent_ids") or []],
+        }
+        for t in r.get("turns") or []
+    ]
+    return out
+
+
+def _pseudonymize_label(r: dict[str, Any], seed: int) -> dict[str, Any]:
+    return {**r, "session_id": _pseudo_sid(seed, r["session_id"]), "node_id": _pseudo_nid(seed, r.get("node_id"))}
+
+
 def _copy_rows(cur: psycopg.Cursor[Any], table: str, cols: list[str], rows: list[tuple[Any, ...]]) -> int:
     col_sql = ", ".join(cols)
     with cur.copy(f"COPY {table} ({col_sql}) FROM STDIN") as copy:
@@ -98,16 +136,20 @@ def load_arena_into_postgres(
     s0_tbl = pq.read_table(paths["s10k_sessions"])
     out0_tbl = pq.read_table(paths["s10k_outcomes"])
 
-    al_rows = al_tbl.to_pylist()
-    al_sessions = [r for r in al_sess_tbl.to_pylist() if _infer_lang(r) == "en"]
+    # Every session_id / node_id is pseudonymized up front so Postgres and the oracle never
+    # carry raw upstream IDs that could be looked up in the public Hugging Face datasets.
+    al_rows = [_pseudonymize_label(r, seed) for r in al_tbl.to_pylist()]
+    al_sessions = [_pseudonymize_session(r, seed) for r in al_sess_tbl.to_pylist() if _infer_lang(r) == "en"]
     al_en_ids = {r["session_id"] for r in al_sessions}
 
-    s0_en_sessions = [r for r in s0_tbl.to_pylist() if _infer_lang(r) == "en"]
+    s0_en_sessions = [_pseudonymize_session(r, seed) for r in s0_tbl.to_pylist() if _infer_lang(r) == "en"]
     s0_en_ids = {r["session_id"] for r in s0_en_sessions}
+    if len(al_en_ids) != len(al_sessions) or len(s0_en_ids) != len(s0_en_sessions):
+        raise RuntimeError("arena session_id pseudonymization produced a collision")
 
     # Index 10k outcomes for English shard 0 sessions (HELD OUT from Postgres!)
     prod_outcomes: dict[str, dict[str, list[dict[str, Any]]]] = {sid: {} for sid in s0_en_ids}
-    for o in out0_tbl.to_pylist():
+    for o in (_pseudonymize_label(r, seed) for r in out0_tbl.to_pylist()):
         sid = o["session_id"]
         if sid in prod_outcomes:
             prod_outcomes[sid].setdefault(o["signal"], []).append(
@@ -136,7 +178,13 @@ def load_arena_into_postgres(
     clean_control_ids = {r["session_id"] for r in clean_controls}
 
     audit_pool = list(al_sessions) + list(clean_controls)
-    audit_pool.sort(key=lambda x: x["session_id"])  # neutral ordering by UUID
+    audit_pool.sort(key=lambda x: x["session_id"])  # neutral ordering by pseudonymized hash ID
+
+    # Strictly partition 10k shard 0 so ZERO audit clean controls appear in arena.prod_sessions
+    # (prevents any SQL join or text-matching leak between audit_sessions and prod_sessions).
+    prod_en_sessions = [r for r in s0_en_sessions if r["session_id"] not in clean_control_ids]
+    prod_en_ids = {r["session_id"] for r in prod_en_sessions}
+    prod_only_outcomes = {sid: prod_outcomes[sid] for sid in prod_en_ids if sid in prod_outcomes}
 
     # Build held-out oracle JSON (NEVER stored in Postgres!)
     al_gt_by_session: dict[str, list[dict[str, Any]]] = {}
@@ -153,7 +201,7 @@ def load_arena_into_postgres(
                 }
             )
 
-    # Aggregate prod_sessions outcome ground truths
+    # Aggregate prod_sessions outcome ground truths strictly over prod_en_sessions
     prod_meta_by_id = {
         r["session_id"]: {
             "model": r["model"],
@@ -161,22 +209,22 @@ def load_arena_into_postgres(
             "primary_intent": r["primary_intent"],
             "n_errors": int(r["n_errors"] or 0),
         }
-        for r in s0_en_sessions
+        for r in prod_en_sessions
     }
     prod_complaint_sessions = sorted(
         sid
-        for sid, outs in prod_outcomes.items()
+        for sid, outs in prod_only_outcomes.items()
         if any(x["label"] == "failure" for x in outs.get("praise_complaint", []))
     )
     prod_silent_fail_sessions = sorted(
         sid
-        for sid, outs in prod_outcomes.items()
+        for sid, outs in prod_only_outcomes.items()
         if prod_meta_by_id[sid]["n_errors"] == 0
         and any(x["label"] == "failure" for x in outs.get("task_outcome_explicit", []))
     )
     # Steerability by model (sessions with at least 1 steerability success/failure event)
     steer_by_model: dict[str, dict[str, int]] = {}
-    for sid, outs in prod_outcomes.items():
+    for sid, outs in prod_only_outcomes.items():
         m = prod_meta_by_id[sid]["model"]
         for ev in outs.get("steerability", []):
             if ev["label"] in ("success", "failure"):
@@ -207,7 +255,7 @@ def load_arena_into_postgres(
         "audit_subclass_counts": dict(
             Counter(it["subclass"] for items in al_gt_by_session.values() for it in items)
         ),
-        "prod_total_sessions": len(s0_en_sessions),
+        "prod_total_sessions": len(prod_en_sessions),
         "prod_complaint_sessions": prod_complaint_sessions,
         "prod_complaint_by_intent": complaint_by_intent,
         "prod_steerability_by_model": steer_by_model,
@@ -216,6 +264,7 @@ def load_arena_into_postgres(
     }
     oracle_path = cache_dir / ARENA_ORACLE_FILENAME
     oracle_path.write_text(json.dumps(oracle_payload, indent=2), encoding="utf-8")
+    os.chmod(oracle_path, 0o600)
 
     # Populate Postgres `arena` schema
     with psycopg.connect(db_dsn, autocommit=False) as conn:
@@ -255,8 +304,6 @@ def load_arena_into_postgres(
                     node_id TEXT,
                     role TEXT,
                     undone BOOLEAN,
-                    feedback_type TEXT,
-                    feedback_value TEXT,
                     error_category TEXT,
                     text_chars INT,
                     n_tool_calls INT,
@@ -344,6 +391,8 @@ def load_arena_into_postgres(
                     while ti in seen_ti:
                         ti += 1
                     seen_ti.add(ti)
+                    # No feedback_type/feedback_value here: clean controls were selected for
+                    # zero `disapprove` turns, so feedback would trivially separate them.
                     audit_t_rows.append(
                         (
                             sid,
@@ -351,8 +400,6 @@ def load_arena_into_postgres(
                             t.get("node_id"),
                             t.get("role"),
                             bool(t.get("undone")),
-                            t.get("feedback_type"),
-                            t.get("feedback_value"),
                             t.get("error_category"),
                             int(t.get("text_chars") or 0),
                             int(t.get("n_tool_calls") or 0),
@@ -362,7 +409,7 @@ def load_arena_into_postgres(
             prod_s_rows = []
             prod_m_rows = []
             prod_t_rows = []
-            for r in s0_en_sessions:
+            for r in prod_en_sessions:
                 sid = r["session_id"]
                 inds = r.get("industries")
                 inds_str = ",".join(str(x) for x in inds) if isinstance(inds, list) else (str(inds) if inds else None)
@@ -438,7 +485,7 @@ def load_arena_into_postgres(
             _copy_rows(
                 cur,
                 "arena.audit_turns",
-                ["session_id", "turn_index", "node_id", "role", "undone", "feedback_type", "feedback_value", "error_category", "text_chars", "n_tool_calls"],
+                ["session_id", "turn_index", "node_id", "role", "undone", "error_category", "text_chars", "n_tool_calls"],
                 audit_t_rows,
             )
             _copy_rows(

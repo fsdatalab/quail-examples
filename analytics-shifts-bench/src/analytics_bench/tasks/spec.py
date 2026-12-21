@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
+import itertools
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -13,13 +14,14 @@ from typing import Any
 class FieldSpec:
     """Deterministic grading rule for one key in answer.json."""
 
-    kind: str  # "int", "float", "str", "str_set", "bool", "date", "id_set_f1", "label_map_acc"
+    kind: str  # "int", "float", "str", "str_set", "bool", "date", "id_set_f1", "label_map_acc", "id_cluster_set_f1"
     expected: Any
     rel_tol: float = 0.01  # 1% relative tolerance for float/derived metrics
     abs_tol: float = 0.15  # absolute tolerance fallback (e.g. for small pp deltas)
     aliases: list[str] = field(default_factory=list)
     abs_match: bool = False  # if True, compare abs(actual) vs abs(expected) (e.g. contraction/churn sign)
-    # Optional thresholds for set-retrieval ("id_set_f1") and classification ("label_map_acc") fields
+    # Optional thresholds for set-retrieval ("id_set_f1"), cluster discovery ("id_cluster_set_f1",
+    # per-cluster min_f1) and classification ("label_map_acc") fields
     min_f1: float = 0.85
     min_recall: float = 0.85
     min_precision: float = 0.0
@@ -110,6 +112,87 @@ def _to_bool(val: Any) -> bool | None:
     return None
 
 
+_CLUSTER_MEMBER_KEYS = ("override_ids", "ids", "members", "member_ids", "items", "item_ids")
+
+
+def _norm_id(val: Any) -> str | None:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, float) and val.is_integer():
+        val = int(val)
+    s = str(val).strip().lower()
+    return s or None
+
+
+def _cluster_members(item: Any) -> set[str] | None:
+    """Extract one predicted cluster's member IDs from a dict or a list of IDs."""
+    raw: Any = None
+    if isinstance(item, dict):
+        lowered = {str(k).strip().lower(): v for k, v in item.items()}
+        for key in _CLUSTER_MEMBER_KEYS:
+            if isinstance(lowered.get(key), (list, tuple, set)):
+                raw = lowered[key]
+                break
+        if raw is None:
+            list_vals = [v for v in item.values() if isinstance(v, (list, tuple, set))]
+            if len(list_vals) != 1:
+                return None
+            raw = list_vals[0]
+    elif isinstance(item, (list, tuple, set)):
+        raw = item
+    else:
+        return None
+    return {n for n in (_norm_id(x) for x in raw) if n is not None}
+
+
+def _extract_clusters(actual: Any) -> list[set[str]] | None:
+    if isinstance(actual, dict):
+        items: list[Any] = [v for v in actual.values()]
+    elif isinstance(actual, (list, tuple)):
+        items = list(actual)
+    else:
+        return None
+    clusters: list[set[str]] = []
+    for it in items:
+        mem = _cluster_members(it)
+        if mem is None:
+            return None
+        if mem:
+            clusters.append(mem)
+    return clusters
+
+
+def _set_f1(pred: set[str], gold: set[str]) -> float:
+    tp = len(pred & gold)
+    if tp == 0:
+        return 0.0
+    prec = tp / len(pred)
+    rec = tp / len(gold)
+    return 2.0 * prec * rec / (prec + rec)
+
+
+def _grade_cluster_set(spec: FieldSpec, actual: Any) -> tuple[bool, str]:
+    gold = [{n for n in (_norm_id(x) for x in c) if n is not None} for c in spec.expected]
+    pred = _extract_clusters(actual)
+    if pred is None:
+        return False, f"expected list of clusters (dicts with id lists, or lists of IDs), got {type(actual).__name__}"
+    k, m = len(gold), len(pred)
+    if m > k + 2:
+        return False, f"too many predicted clusters ({m} > {k}+2)"
+    f1 = [[_set_f1(p, g) for p in pred] for g in gold]
+    # Optimal 1-to-1 assignment by brute force (k <= 6); index >= m means "unmatched".
+    best_mean, best_assign = -1.0, None
+    for perm in itertools.permutations(range(max(m, k)), k):
+        scores = [f1[gi][pi] if pi < m else 0.0 for gi, pi in enumerate(perm)]
+        mean = sum(scores) / max(1, k)
+        if mean > best_mean:
+            best_mean, best_assign = mean, scores
+    per_cluster = best_assign or [0.0] * k
+    ok = k > 0 and all(s >= spec.min_f1 for s in per_cluster)
+    detail = ", ".join(f"{s:.3f}" for s in per_cluster)
+    return ok, f"pred_clusters={m} gold_clusters={k} mean_f1={max(0.0, best_mean):.3f} per_cluster_f1=[{detail}] (min_f1={spec.min_f1:.2f})"
+
+
 def _grade_field(spec: FieldSpec, actual: Any) -> tuple[bool, str]:
     if actual is None:
         return False, "missing"
@@ -153,11 +236,12 @@ def _grade_field(spec: FieldSpec, actual: Any) -> tuple[bool, str]:
             return False, f"invalid date {actual!r}, expected {spec.expected}"
 
     if spec.kind == "str":
+        # Strict normalized equality only: substring matching would let shotgun answers that
+        # list several options (or truncated prefixes like "back") pass.
         got_n = _norm_str(actual)
-        candidates = [_norm_str(spec.expected)] + [_norm_str(a) for a in spec.aliases]
-        ok = got_n in candidates or any(
-            (c in got_n or got_n in c) and len(got_n) >= 4 for c in candidates
-        )
+        candidates = {_norm_str(spec.expected), *(_norm_str(a) for a in spec.aliases)}
+        candidates.discard("")
+        ok = bool(got_n) and got_n in candidates
         return ok, f"got={actual!r}, expected={spec.expected!r}"
 
     if spec.kind == "str_set":
@@ -215,6 +299,9 @@ def _grade_field(spec: FieldSpec, actual: Any) -> tuple[bool, str]:
         acc = correct / total
         ok = acc >= spec.min_accuracy
         return ok, f"correct={correct}/{len(exp_map)} acc={acc:.3f} (min_acc={spec.min_accuracy:.2f})"
+
+    if spec.kind == "id_cluster_set_f1":
+        return _grade_cluster_set(spec, actual)
 
     return False, f"unsupported field kind {spec.kind!r}"
 

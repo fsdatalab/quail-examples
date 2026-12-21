@@ -2,16 +2,159 @@
 
 from __future__ import annotations
 
+import functools
 import os
 import shutil
+import socket
 import stat
 import subprocess
+import sys
 import tempfile
+import threading
+import urllib.parse
 from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
 from .sql_proxy import MeteredSqlProxy
+
+_WORKSPACE_PARENT = Path("/tmp")
+_HIDDEN_SCRATCH_DIRS = (Path("/tmp"), Path("/var/tmp"))
+# Host dirs holding agent transcripts, stores, and user caches; covered with an empty tmpfs.
+_HOST_PRIVATE_DIRS = (Path("/home"), Path("/cursor"))
+_SYSTEM_DIRS = tuple(
+    Path(p) for p in ("/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/dev", "/proc", "/sys", "/run")
+)
+
+# Runs inside `unshare -rmn` (private mount + network namespaces: no route to the internet or
+# to host loopback; the CLIs reach the host proxies through AF_UNIX sockets in the workspace).
+# argv: $1 = dir to keep visible under /tmp, $2 = N, $3..$(N+2) = extra dirs to hide, then the
+# agent command as a single argv element.
+_SANDBOX_SETUP = r"""
+set -u
+fail() { echo "asbench sandbox: $*" >&2; exit 125; }
+keep=$1; n=$2; shift 2
+stage=/var/tmp/.asbench_keep
+mount -t tmpfs -o mode=1777,size=1g tmpfs /var/tmp || fail "cannot hide /var/tmp"
+mkdir "$stage" && mount --bind "$keep" "$stage" || fail "cannot stage workspace"
+mount -t tmpfs -o mode=1777,size=1g tmpfs /tmp || fail "cannot hide /tmp"
+mkdir -p "$keep" && mount --bind "$stage" "$keep" || fail "cannot restore workspace"
+umount "$stage" && rmdir "$stage" || fail "cannot unstage workspace"
+i=0
+while [ "$i" -lt "$n" ]; do
+  mount -t tmpfs -o mode=755,size=1m tmpfs "$1" || fail "cannot hide $1"
+  shift; i=$((i + 1))
+done
+cd "$PWD" 2>/dev/null || fail "workspace not visible"
+exec bash -c "$1"
+"""
+
+
+@functools.lru_cache(maxsize=1)
+def sandbox_available() -> bool:
+    """Whether unprivileged mount + network namespaces (`unshare -rmn`) work on this host."""
+    if not sys.platform.startswith("linux") or shutil.which("unshare") is None:
+        return False
+    try:
+        proc = subprocess.run(
+            ["unshare", "-rmn", "bash", "-c", "mount -t tmpfs tmpfs /var/tmp"],
+            capture_output=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0
+
+
+def _repo_root() -> Path:
+    """Git checkout containing analytics_bench, else the project root (parent of `src/`)."""
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / ".git").exists():
+            return parent
+    return here.parents[3]
+
+
+def _is_within(path: Path, root: Path) -> bool:
+    return path == root or root in path.parents
+
+
+def _pump(src: socket.socket, dst: socket.socket) -> None:
+    try:
+        while data := src.recv(65536):
+            dst.sendall(data)
+    except OSError:
+        pass
+    finally:
+        try:
+            dst.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+
+class _UnixToTcpForwarder:
+    """Relays connections accepted on an AF_UNIX socket to a host-side TCP proxy. Filesystem
+    Unix sockets are not scoped by network namespaces, so CLIs inside `unshare -n` can use them."""
+
+    def __init__(self, sock_path: Path, target_url: str) -> None:
+        parts = urllib.parse.urlsplit(target_url)
+        self.sock_path = sock_path
+        self.http_path = parts.path or "/"
+        self._target = (parts.hostname or "127.0.0.1", parts.port or 80)
+        self._stop = threading.Event()
+        self._conns: set[socket.socket] = set()
+        self._conns_lock = threading.Lock()
+        self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self._listener.bind(str(sock_path))
+        self._listener.listen(128)
+        self._listener.settimeout(0.2)
+        self._thread = threading.Thread(target=self._accept_loop, name=f"asbench-fwd-{sock_path.name}", daemon=True)
+        self._thread.start()
+
+    @property
+    def url(self) -> str:
+        return f"unix://{self.sock_path}|{self.http_path}"
+
+    def _accept_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                client, _ = self._listener.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            client.settimeout(None)
+            threading.Thread(target=self._relay, args=(client,), daemon=True).start()
+
+    def _relay(self, client: socket.socket) -> None:
+        try:
+            upstream = socket.create_connection(self._target, timeout=10)
+        except OSError:
+            client.close()
+            return
+        upstream.settimeout(None)
+        with self._conns_lock:
+            self._conns.update((client, upstream))
+        back = threading.Thread(target=_pump, args=(upstream, client), daemon=True)
+        back.start()
+        _pump(client, upstream)
+        back.join()
+        with self._conns_lock:
+            self._conns.difference_update((client, upstream))
+        client.close()
+        upstream.close()
+
+    def close(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=2)
+        self._listener.close()
+        with self._conns_lock:
+            for conn in self._conns:
+                try:
+                    conn.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+        self.sock_path.unlink(missing_ok=True)
 
 
 class BashWorkspace:
@@ -34,7 +177,9 @@ class BashWorkspace:
         self.command_timeout_s = command_timeout_s
         self.max_output_chars = max_output_chars
         self._exec_lock = exec_lock
-        self._tmpdir = Path(tempfile.mkdtemp(prefix="asbench_ws_"))
+        # Always under /tmp (ignoring TMPDIR): the sandbox rebinds exactly this dir into an
+        # otherwise-empty /tmp, and /var/tmp plus the repo are hidden entirely.
+        self._tmpdir = Path(tempfile.mkdtemp(prefix="asbench_ws_", dir=str(_WORKSPACE_PARENT))).resolve()
         self.workdir = self._tmpdir / "workspace"
         self.bindir = self._tmpdir / "bin"
         self.workdir.mkdir(parents=True)
@@ -61,28 +206,118 @@ class BashWorkspace:
         if context_dir is not None and context_dir.exists():
             shutil.copytree(context_dir, self.workdir / "context")
 
+        self.sandboxed = sandbox_available()
+        self._hidden_dirs = self._select_hidden_dirs() if self.sandboxed else []
+        self._forwarders: dict[str, _UnixToTcpForwarder] = {}
+        self._forwarders_lock = threading.Lock()
+        if not self.sandboxed:
+            print(
+                "[asbench] WARNING: `unshare -rmn` unavailable; agent bash runs WITHOUT filesystem "
+                "or network sandboxing (oracle caches, the benchmark repo, and the internet are reachable).",
+                file=sys.stderr,
+            )
+
+    def _select_hidden_dirs(self) -> list[Path]:
+        """Extra dirs (beyond /tmp and /var/tmp) to cover with an empty tmpfs: /home and /cursor,
+        plus the repo's parent when safe (so the checkout is not even listed), else the repo root."""
+        must_stay_visible = [self.workdir, self.bindir, *_SYSTEM_DIRS]
+        hidden: list[Path] = []
+
+        def covered(path: Path) -> bool:
+            return any(_is_within(path, d) for d in (*_HIDDEN_SCRATCH_DIRS, *hidden))
+
+        def hideable(candidate: Path) -> bool:
+            if candidate == Path(candidate.anchor) or not candidate.is_dir() or covered(candidate):
+                return False
+            if any(_is_within(keep, candidate) for keep in must_stay_visible):
+                return False
+            extra = [*hidden, candidate]
+            return self._tool_outside("python3", extra) and self._tool_outside("bash", extra)
+
+        hidden.extend(d for d in _HOST_PRIVATE_DIRS if hideable(d))
+
+        repo = _repo_root()
+        if repo.is_dir() and not covered(repo):
+            candidates = [repo.parent] if len(repo.parent.parts) >= 3 else []
+            for candidate in (*candidates, repo):
+                if hideable(candidate):
+                    hidden.append(candidate)
+                    break
+        return hidden
+
+    def _sandbox_path(self, hidden: list[Path]) -> str:
+        base_path = os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin")
+        entries = [
+            e
+            for e in base_path.split(os.pathsep)
+            if e and not any(_is_within(Path(e).resolve(), h) for h in hidden)
+        ]
+        return os.pathsep.join([str(self.bindir), *entries])
+
+    def _tool_outside(self, tool: str, extra_hidden: list[Path]) -> bool:
+        hidden = [*_HIDDEN_SCRATCH_DIRS, *extra_hidden]
+        found = shutil.which(tool, path=self._sandbox_path(hidden))
+        if found is None:
+            return False
+        real = Path(found).resolve()
+        return not any(_is_within(real, h) for h in hidden)
+
+    def _proxy_url(self, name: str, proxy: Any) -> str:
+        """Proxy URL as seen from inside the sandbox: `unix://<sock>|<http_path>` under network
+        isolation (forwarder started on first use), else the proxy's plain loopback URL."""
+        if not self.sandboxed:
+            return proxy.url
+        with self._forwarders_lock:
+            fwd = self._forwarders.get(name)
+            if fwd is None:
+                fwd = _UnixToTcpForwarder(self.bindir / f"{name}.sock", proxy.url)
+                self._forwarders[name] = fwd
+        return fwd.url
+
     def _env(self) -> dict[str, str]:
         # Strip sensitive environment variables (like API keys or PG credentials)
-        allowed_keys = ("HOME", "USER", "LANG", "LC_ALL", "TERM", "TZ")
+        allowed_keys = ("USER", "LANG", "LC_ALL", "TERM", "TZ")
         env = {k: os.environ[k] for k in allowed_keys if k in os.environ}
-        base_path = os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin")
-        env["PATH"] = f"{self.bindir}:{base_path}"
-        env["ASBENCH_SQL_URL"] = self.proxy.url
+        if self.sandboxed:
+            env["PATH"] = self._sandbox_path([*_HIDDEN_SCRATCH_DIRS, *self._hidden_dirs])
+        else:
+            env["PATH"] = f"{self.bindir}:{os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin')}"
+        env["HOME"] = str(self.workdir)
+        env["PYTHONPATH"] = ""
+        env["PYTHONNOUSERSITE"] = "1"
+        env["ASBENCH_SQL_URL"] = self._proxy_url("sql", self.proxy)
         env["ASBENCH_SQL_TOKEN"] = self.proxy.token
         if self.subagent_proxy is not None:
-            env["ASBENCH_SUBAGENT_URL"] = self.subagent_proxy.url
+            env["ASBENCH_SUBAGENT_URL"] = self._proxy_url("subagent", self.subagent_proxy)
             env["ASBENCH_SUBAGENT_TOKEN"] = self.subagent_proxy.token
         if self.sim_proxy is not None:
-            env["ASBENCH_SIM_URL"] = self.sim_proxy.url
+            env["ASBENCH_SIM_URL"] = self._proxy_url("sim", self.sim_proxy)
             env["ASBENCH_SIM_TOKEN"] = self.sim_proxy.token
         return env
+
+    def _argv(self, command: str) -> list[str]:
+        if not self.sandboxed:
+            return ["bash", "-c", command]
+        return [
+            "unshare",
+            "-rmn",
+            "--",
+            "bash",
+            "-c",
+            _SANDBOX_SETUP,
+            "asbench-sandbox",
+            str(self._tmpdir),
+            str(len(self._hidden_dirs)),
+            *(str(d) for d in self._hidden_dirs),
+            command,
+        ]
 
     def run_bash(self, command: str) -> dict[str, object]:
         lock_ctx = self._exec_lock if self._exec_lock is not None else nullcontext()
         with lock_ctx:
             try:
                 proc = subprocess.run(
-                    ["bash", "-c", command],
+                    self._argv(command),
                     cwd=str(self.workdir),
                     env=self._env(),
                     capture_output=True,
@@ -129,4 +364,9 @@ class BashWorkspace:
             return None, f"Invalid JSON in answer.json: {exc}"
 
     def cleanup(self) -> None:
+        with self._forwarders_lock:
+            forwarders = list(self._forwarders.values())
+            self._forwarders.clear()
+        for fwd in forwarders:
+            fwd.close()
         shutil.rmtree(self._tmpdir, ignore_errors=True)
