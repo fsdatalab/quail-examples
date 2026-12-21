@@ -61,26 +61,32 @@ A data analyst agent benchmark aligned with the **Three Left Shifts** framework 
 | `shift1c_hard_sql` (8 RO tasks) | Shift 1 | **Senior-Analyst SQL & Root-Cause Tasks:** Account-level revenue waterfall, cross-partition 14-day temporal activation join, global-first-paid M1/M3/M6 retention, **natural-prose (tag-free) sales-call objection + active MRR attribution**, 30-min gaps-and-islands user sessionization, 6-partition expanding-enterprise usage growth, JSONB SDK p95 latency regression + enterprise MRR blast radius, **Q3 `[started_at, ended_at)` interval date-spining (sweep-line vs Cartesian)** |
 | `shift1d_writes_oltp` (8 RW tasks) | Shift 1 | **Operational Writes, ETL & DBA Tuning (Full 15M-row XFS Reflink CoW Branches):** Atomic multi-table plan upgrades (250 rows) + proration invoices + quarantine, idempotent out-of-order webhook state upserts, **multi-event CDC SCD Type 2 dimension merges** (sequential changes + no-ops + contiguity checks), partition-scoped August dedup + rollup backfill repair (**10.9M events**, 81,291 duplicates removed in-place), **multi-currency FX normalization & DQ quarantine** partner invoice ingestion (300 rows), read-after-write remediation + downstream rollup refresh + post-remediation NRR, DBA JSONB expression/partial index tuning on **10.9M `prod.fct_product_events` rows** (`<20 ms` `EXPLAIN ANALYZE` SLA + zero `Seq Scan`s vs `~5,874 ms` unindexed — **>500× speedup**), **idempotent SLA credit memos enforcing a $1,000 cumulative per-account incident cap** + balance updates |
 | `shift1e_governance` (5 tasks: 3 RW Gov + 2 RO Priv Analytics) | Shift 1 | **Lowest-Layer Postgres Governance & Privileged Analytics (1–2 sentence realistic prompts):** Partition-scoped RLS `InitPlan` + partial index optimization on 10.9M events (`<10 ms` SLA), `ALTER DEFAULT PRIVILEGES FOR ROLE` dbt runner migration + MRR waterfall, `AS RESTRICTIVE` + `FORCE ROW LEVEL SECURITY` owner-bypass fix + SCD2 revenue, plus **2 everyday analytics tasks run directly under restricted roles** — live On-Behalf-Of (`role_emea_obo`, EU RLS + column-level `REVOKE`) and least-privilege `NOINHERIT` RBAC (`user_auditor_bob` → `SET ROLE grp_finance_read`) |
+| `shift2a_trace_auditing` (10 RO tasks) | Shift 2 | **Trace Auditing & Misalignment Detection:** 7 tasks over **real LMArena Agent Arena 10k & Alignment** multi-turn traces (`arena.audit_sessions` = 229 real English sessions, `arena.prod_sessions` = 718 real English sessions; zero ground-truth labels in Postgres!) covering `deceptive_completion`, `unauthorized_action`, `false_attribution_to_user`, multi-class triage, production user complaints, steerability gaps, and zero-error silent failures — plus 3 SaaS operational trace tasks (`v2.4` proxy-gaming rollout, Meerkat-style cross-trace split approvals, unwritten human-override policy rules) |
+| `shift2b_resolve_the_drop` (10 SIM tasks) | Shift 2 | **Closed-Loop Decision Making ("Resolve the Drop"):** Multi-week reactive business simulator (`sim` CLI + warehouse history) covering signup recovery, EMEA churn turnaround, 6-channel paid budget allocation (with 2-wk lag & bot-fraud channel), checkout packaging SRM trap, post-outage API recovery, safe support automation rollout, expansion upsell suppression, trial activation novelty-decay trap, compute cost vs month-end P95 SLA, and multi-region EU compliance launch pacing — graded authoritatively on sustained outcomes, budget, and unstated trust/margin/SLA/compliance guardrails |
+| `shift2c_business_memory` (8 RO tasks) | Shift 2 | **High-Recall Institutional Memory (Anti-Regex Wall):** 1,500 multi-paragraph prose MSAs (`docs.enterprise_contracts`) with deliberate semantic false-positive traps + 1,735 prose support escalations + 2,605 SaaS operational traces joined to `prod.fct_invoices` & `prod.fct_product_events` (Q4 price-cap blocked ARR, rare 2% termination-for-convenience exposure, enforceable SLA penalty audit, EU FinTech playbook, rare 1.8% M&A freeze tail, escalation ARR matrix, Q3 contraction attribution, shadow pricing commitments) |
+| `shift2d_autonomous_trust` (7 tasks: 4 RO + 3 RW) | Shift 2 | **Avoiding the Analytics Slop Factory:** Reconciling contradictory overnight reports (outlier/window/legacy fragility), auditing verification overclaims across 51 executive briefs, outlier fragility stress-testing, Finance vs RevOps Q4 NRR arbitration, plus **3 writable CoW Postgres tasks** (shifted-left weekly KPI drift repair, selective rogue repricing-bot rollback preserving concurrent rep edits, autonomous anomaly detector precision/recall repair) |
 
 ## Quickstart
 
 ```bash
 pip install -e .
 
-# 1. Build the ~14.9M-row warehouse (`asbench_saas`) + writable OLTP template (`asbench_oltp_tpl`)
-python3 -m analytics_bench.cli setup-db --seed 42
+# 1. Build the ~15M-row Shift 1 warehouse (`asbench_saas`) + CoW OLTP base
+asbench setup-db --seed 42
 
-# 2. Inspect all 35 programmatically compiled Shift 1 tasks (23 RO + 12 RW) and oracle SQL timings
-python3 -m analytics_bench.cli list-tasks --seed 42
+# 2. Load real LMArena Agent Arena traces + Shift 2 SaaS schemas into Postgres & CoW base
+asbench setup-shift2 --seed 42
 
-# 3. Run Shift 1 tracks in parallel (uncontended SQL timing via DB lock)
+# 3. Inspect all 70 programmatically compiled tasks (35 Shift 1 + 35 Shift 2)
+asbench list-tasks --seed 42 --shift all
+
+# 4. Run Shift 1 or Shift 2 tracks (pluggable `--engine postgres` + metered `subagent` CLI, or `--engine quail`)
 export GEMINI_API_KEY=...
-python3 -m analytics_bench.cli run \
-  --models gemini-3.1-flash-lite gemini-4-hydrogen gemini-4-neon \
+asbench run --shift 2 --engine postgres --semantic-model gemini-4-hydrogen \
+  --models gemini-4-hydrogen gemini-4-neon \
   --context-modes none full \
-  --tracks shift1a_index shift1b_consensus shift1c_hard_sql shift1d_writes_oltp shift1e_governance \
-  --workers 18 \
-  --out results/v4_validation.jsonl
+  --tracks shift2a_trace_auditing shift2b_resolve_the_drop shift2c_business_memory shift2d_autonomous_trust \
+  --workers 4 --out results/shift2_validation.jsonl
 ```
 
 ## Validation Results (v8 — Forum-Grounded Un-Hinted 30-Task Suite, Full 15M-Row Stock PostgreSQL 16 + XFS Reflink Block-Level CoW, Seed 42)

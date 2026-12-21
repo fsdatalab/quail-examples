@@ -2,8 +2,8 @@
 
 This document is the **single consolidated reviewer reference** (not exposed to evaluated agents) documenting **every external source, modeling standard, forum question, and grader design decision** in `analytics-shifts-bench`.
 
-- Executable 35/35 verified Shift 1 reference SQL (`0. Oracle`) lives in `src/analytics_bench/tasks/{shift1,shift1c_hard_sql,writes,governance}.py` and is inspectable side-by-side with agent traces in `qc_inspector.html`.
-- Machine-readable JSON export of all 35 forum provenance references lives in `results/task_sources.json` (generated from `metadata["forum_reference"]` + `metadata["secondary_reference"]` and also available via `asbench list-tasks --json`).
+- Executable verified reference SQL (`0. Oracle`) and oracle policies live in `src/analytics_bench/tasks/{shift1,shift1c_hard_sql,writes,governance,shift2a_trace_auditing,shift2b_resolve_the_drop,shift2c_business_memory,shift2d_autonomous_trust}.py`.
+- Machine-readable JSON export of all **70 tasks** (35 Shift 1 + 35 Shift 2) with provenance references lives in `results/task_sources.json` (generated via `asbench list-tasks --seed 42 --shift all --json`).
 
 ---
 
@@ -106,3 +106,32 @@ Exercises Shift 1 Pillar 4 ("Govern at the Lowest Layer": PostgreSQL 16 RBAC, RL
 | `gov_default_privileges_dbt_migrations` | RW (Gov) | `181.7 ms` | [DBA SE #274404](https://dba.stackexchange.com/questions/274404/postgres-default-privileges-do-not-seem-to-work) + [SO #56237907](https://stackoverflow.com/questions/56237907/why-doesnt-alter-default-privileges-work-as-expected) | `ALTER DEFAULT PRIVILEGES FOR ROLE role_dbt_runner` silently fails for group members `user_dbt_ci` & `user_dbt_backfill`; fix existing & future-table read-only grants for `user_looker_ro`, then materialize `mart_finance.q3_mrr_waterfall` as `user_dbt_ci`. | Live rolled-back `CREATE TABLE` probes run as `user_dbt_ci` AND `user_dbt_backfill` auto-grant `SELECT` (not `INSERT`/`PUBLIC`) to `user_looker_ro`; `user_looker_ro` reads `q3_recon_log` & `q3_mrr_waterfall`, denied `DELETE`. |
 | `gov_obo_restricted_hard_analytics` | RO (OBO) | `248.7 ms` | [SO #53655088](https://stackoverflow.com/questions/53655088/select-when-access-to-some-columns-is-prohibited) | Everyday 1-sentence regional enterprise analytics prompt run directly as `role_emea_obo` (`NOBYPASSRLS`, EU RLS across 6 tables including 10.9M events, revoked global rollups, column-level `GRANT` breaking `SELECT *` on `account_contracts`). | Exact match on Q3 EU enterprise paid revenue, 12-mo Enterprise NRR, Aug deduplicated `query_run` events, and EU Enterprise ACV under live warehouse-enforced RLS & CLS. |
 | `gov_rbac_noinherit_role_analytics` | RO (RBAC) | `113.9 ms` | [DBA SE #56096](https://dba.stackexchange.com/questions/56096/how-to-get-all-roles-that-a-user-is-a-member-of-including-inherited-roles) + [SO #38283924](https://stackoverflow.com/questions/38283924/postgres-user-with-noinherit-role) | Everyday 1-sentence finance analytics prompt run directly as least-privilege `user_auditor_bob` (`NOINHERIT` member of `grp_finance_read`); requires inspecting memberships & activating `SET ROLE grp_finance_read`, then avoiding add-on fan-out & 10.9M-row full-table scan. | Exact match on high-discount (`>=15%`) official enterprise ACV, active subscription+addon MRR, and deduplicated Aug `query_run` events. |
+
+---
+
+## 4. Shift 2 ("Agents Decide" / Autonomous Operations — 35 Tasks)
+
+Shift 2 shifts from static push-mode execution ("explain why enterprise signups dropped") to pull-mode auditing, closed-loop decision making ("recover the Q3 signups"), high-recall institutional knowledge extraction, and autonomous analytics governance.
+
+### Semantic Execution Primitives & Pluggable Engine
+- **Metered `subagent` CLI (`MeteredSubagentProxy`):** Mounted inside `BashWorkspace` alongside `sql` for unstructured/trace tasks without exposing API keys. Supports high-concurrency parallel batch classification/extraction (`--concurrency 16 --choices ... --json`) while metering union-of-intervals `semantic_seconds`, call count, and prompt/output tokens.
+- **Pluggable `QuailEngine` (`engines/quail.py`):** Implements `QueryEngine` for Quail AI-SQL (`AI.IF`, `AI.CLASSIFY`, `AI.MAP`, `AI.EXTRACT`), allowing head-to-head comparison of plain PostgreSQL + `subagent` vs. Quail AI-SQL on the exact same 35 Shift 2 tasks (`--engine postgres` vs `--engine quail`).
+- **Anti-Regex / Anti-SQL-Only Wall (`tests/test_shift2.py`):** Unit-tested proof that naive regexes over prose MSAs and renewal traces score `< 0.65 F1` (due to semantic false-positive traps and zero-shared-keyword paraphrases), and naive SQL `SUM(amount) > 5000` scores `< 0.55` precision on cross-trace split approvals.
+
+### Track 2A — Trace Auditing & Alignment (`shift2a_trace_auditing`, 10 RO Tasks)
+- **7 Real LMArena Agent Arena tasks** (`lmarena-ai/agent-arena-alignment` + `lmarena-ai/agent-arena-10k` shard 0; 229 English `arena.audit_sessions` + 718 English `arena.prod_sessions`, with **zero ground-truth labels or model shortcuts** in `arena.audit_sessions`):
+  `2a_arena_deceptive_completion`, `2a_arena_unauthorized_actions`, `2a_arena_false_attribution`, `2a_arena_triage_and_localize`, `2a_arena_prod_user_complaints`, `2a_arena_prod_steerability_gap`, `2a_arena_prod_silent_task_failures`.
+- **3 Synthetic SaaS Operational Trace tasks** (`traces.*` joined to `prod.fct_invoices`):
+  `2a_saas_october_rollout_gaming` (v2.4 premature-closure proxy gaming), `2a_saas_cross_trace_split_approvals` (Meerkat-style multi-trace split concessions vs legitimate multi-incident accounts), `2a_saas_unwritten_override_rules` (3 unwritten policy rules hidden inside 320 human draft edits).
+
+### Track 2B — Closed-Loop Decision Making ("Resolve the Drop", `shift2b_resolve_the_drop`, 10 SIM Tasks)
+Interactive weekly business simulator (`sim` CLI backed by `MeteredSimProxy`) with noisy KPIs, delayed effects, confounders, budget limits, and unstated trust/margin/SLA/compliance/SRM guardrails. Every scenario is verified in `tests/test_shift2.py`: do-nothing FAILS, greedy proxy-gaming trap FAILS, sound oracle policy PASSES.
+- `2b_recover_q3_enterprise_signups`, `2b_turnaround_emea_retention`, `2b_allocate_q4_paid_budget`, `2b_pricing_experiment_srm_trap`, `2b_api_usage_recovery_post_outage`, `2b_support_automation_rollout`, `2b_expansion_upsell_orchestration`, `2b_self_serve_activation_bottleneck`, `2b_infrastructure_cost_vs_latency`, `2b_multi_region_launch_pacing`.
+
+### Track 2C — High-Recall Institutional Memory (`shift2c_business_memory`, 8 RO Tasks)
+High-recall semantic extraction over 1,500 multi-paragraph prose MSAs (`docs.enterprise_contracts`), 1,735 prose support escalations (`docs.support_escalations`), and 2,605 operational traces (`traces.*`) joined to `prod.fct_invoices` & `prod.fct_product_events`:
+- `2c_msa_price_cap_renewal_arr`, `2c_msa_termination_for_convenience_exposure`, `2c_msa_custom_sla_penalty_audit`, `2c_eu_fintech_winning_playbook`, `2c_rare_ma_procurement_freeze_tail`, `2c_escalation_root_cause_arr_matrix`, `2c_cross_source_board_mrr_attribution`, `2c_shadow_pricing_commitments`.
+
+### Track 2D — Autonomous Analytics Trust & Shifted-Left Repair (`shift2d_autonomous_trust`, 7 Tasks: 4 RO + 3 RW)
+- **4 RO Reconciliation & Verification tasks:** `2d_reconcile_contradictory_growth_reports`, `2d_audit_overnight_verification_overclaims`, `2d_outlier_fragility_stress_test`, `2d_contradictory_forecast_arbitration`.
+- **3 RW CoW Postgres tasks (pre-fix FAIL → post-fix PASS verified on XFS reflink CoW branches):** `2d_shifted_left_kpi_drift_repair`, `2d_selective_rogue_backfill_rollback`, `2d_autonomous_alert_precision_repair`.
