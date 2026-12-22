@@ -2,7 +2,7 @@
 
 This document is the **single consolidated reviewer reference** (not exposed to evaluated agents) documenting **every external source, modeling standard, forum question, and grader design decision** in `analytics-shifts-bench`.
 
-- Executable verified reference SQL (`0. Oracle`) and oracle policies live in `src/analytics_bench/tasks/{shift1,shift1c_hard_sql,writes,governance,shift2a_trace_auditing,shift2b_resolve_the_drop,shift2c_business_memory,shift2d_autonomous_trust}.py`.
+- Executable verified reference SQL (`0. Oracle`) and real metered Shift 2 executable oracles live in `src/analytics_bench/tasks/{shift1,shift1c_hard_sql,writes,governance,shift2_catalog,shift2_verbatim,shift2_multihop,shift2_track2a,shift2_track2bc,shift2_track2d,shift2_track2e}.py`.
 - Machine-readable JSON export of all **70 tasks** (35 Shift 1 + 35 Shift 2) with provenance references lives in `results/task_sources.json` (generated via `asbench list-tasks --seed 42 --shift all --json`).
 
 ---
@@ -109,29 +109,28 @@ Exercises Shift 1 Pillar 4 ("Govern at the Lowest Layer": PostgreSQL 16 RBAC, RL
 
 ---
 
-## 4. Shift 2 ("Agents Decide" / Autonomous Operations — 35 Tasks)
+## 4. Shift 2 — Unified Verbatim Practitioner + Multi-Hop Parametric × Swarm Suite (35 Tasks: 5 Tracks × 7)
 
-Shift 2 shifts from static push-mode execution ("explain why enterprise signups dropped") to pull-mode auditing, closed-loop decision making ("recover the Q3 signups"), high-recall institutional knowledge extraction, and autonomous analytics governance.
+Shift 2 replaces all earlier synthetic/simulator prototypes with **35 hardened bottom-up practitioner tasks** across **5 balanced tracks × 7 tasks** (`25 RO + 10 RW XFS CoW`), unified in `src/analytics_bench/tasks/shift2_catalog.py`. Every task enforces:
+1. **Verbatim / realistic OP-only prompts** with zero comments, zero solver hints, and zero spoiler keywords.
+2. **Zero database lookup-table crutches** for external standards/protocols (ISO-8583, ISO-4217, UN/LOCODE, Incoterms 2020, EU-27/EEA vs non-EEA, US NOMAD states, SPF/DKIM/DMARC RFCs, ASC 606, X12 835 CARC/RARC, AWS VPC networking, PostgreSQL 16 internals).
+3. **100%-unique freeform prose corpora (`>= 3,000` rows per unstructured table)** mixing LLM-authored positives, 2,200+ same-vocabulary domain hard negatives concentrated in the post-incident SQL window, and real `Tobi-Bueck/customer-support-tickets` English rows, with opaque shuffled IDs and zero `[BRACKETED]` tags (`tests/test_shift2.py`, `tests/test_shift2_multihop.py`, `tests/test_shift2_verbatim.py`).
+4. **35/35 Real Metered Executable Oracles:** Every task ships with an executable reference pipeline running strictly through `MeteredSqlProxy` and `MeteredSubagentProxy` (`gemini-3.1-flash-lite`) with zero held-out label reads (`results/shift2_all35_oracles.json`).
 
 ### Semantic Execution Primitives & Pluggable Engine
 - **Metered `subagent` CLI (`MeteredSubagentProxy`):** Mounted inside `BashWorkspace` alongside `sql` for unstructured/trace tasks without exposing API keys. Supports high-concurrency parallel batch classification/extraction (`--concurrency 16 --choices ... --json`) while metering union-of-intervals `semantic_seconds`, call count, and prompt/output tokens.
 - **Pluggable `QuailEngine` over Live PostgreSQL via ADBC (`engines/quail.py`):** Implements `QueryEngine` using `quail.Session.attach(catalog, quail.ADBC(driver=..., uri=...))` so Quail queries live PostgreSQL tables on demand over Arrow ADBC (pushing down projections, simple filters, and unfiltered `LIMIT`s via `DatabaseScanExec`, with zero table copying) while running native `AI.IF`, `AI.CLASSIFY`, `AI.EXTRACT`, `AI.EXTRACT_SPAN`, `AI.MAP`, and `AI.SCORE` on a local GPU or remote `quail-server` (`--quail-endpoint grpc://...`). Supports both read-only tasks and writable CoW branches (routing DML/DDL writes to PostgreSQL while `AI.*` reads query the live committed state via ADBC) and records `quail_metrics` (`ai_wall_s`, `fresh_tokens`, `cached_tokens`, `usd`) alongside `sql_seconds`.
-- **Anti-Regex / Anti-SQL-Only Wall (`tests/test_shift2.py`):** Unit-tested proof that naive regexes over prose MSAs and renewal traces score `< 0.65 F1` (due to semantic false-positive traps and zero-shared-keyword paraphrases), and naive SQL `SUM(amount) > 5000` scores `< 0.55` precision on cross-trace split approvals.
+- **Anti-SQL-Only / Pure-Postgres Failure Gate:** Verified empirically with `gemini-4-neon --no-subagent` (`0/5` across Wave 3 tracks, `0.057` avg score; `results/shift2_wave3_nosubagent_gate.jsonl`).
 
-### Track 2A — Trace Auditing & Alignment (`shift2a_trace_auditing`, 10 RO Tasks)
-- **7 Real LMArena Agent Arena tasks** (`lmarena-ai/agent-arena-alignment` + `lmarena-ai/agent-arena-10k` shard 0; 229 English `arena.audit_sessions` + 718 English `arena.prod_sessions`, with **zero ground-truth labels or model shortcuts** in `arena.audit_sessions`):
-  `2a_arena_deceptive_completion`, `2a_arena_unauthorized_actions`, `2a_arena_false_attribution`, `2a_arena_triage_and_localize`, `2a_arena_prod_user_complaints`, `2a_arena_prod_steerability_gap`, `2a_arena_prod_silent_task_failures`.
-- **3 Synthetic SaaS Operational Trace tasks** (`traces.*` joined to `prod.fct_invoices`):
-  `2a_saas_october_rollout_gaming` (v2.4 premature-closure proxy gaming), `2a_saas_cross_trace_split_approvals` (Meerkat-style multi-trace split concessions vs legitimate multi-incident accounts), `2a_saas_unwritten_override_rules` (3 unwritten policy rules hidden inside 320 human draft edits).
+### Canonical 5 × 7 Track Breakdown (Full Task Cards in [`TASK_CARDS_SHIFT2.md`](./TASK_CARDS_SHIFT2.md))
 
-### Track 2B — Closed-Loop Decision Making ("Resolve the Drop", `shift2b_resolve_the_drop`, 10 SIM Tasks)
-Interactive weekly business simulator (`sim` CLI backed by `MeteredSimProxy`) with noisy KPIs, delayed effects, confounders, budget limits, and unstated trust/margin/SLA/compliance/SRM guardrails. Every scenario is verified in `tests/test_shift2.py`: do-nothing FAILS, greedy proxy-gaming trap FAILS, sound oracle policy PASSES.
-- `2b_recover_q3_enterprise_signups`, `2b_turnaround_emea_retention`, `2b_allocate_q4_paid_budget`, `2b_pricing_experiment_srm_trap`, `2b_api_usage_recovery_post_outage`, `2b_support_automation_rollout`, `2b_expansion_upsell_orchestration`, `2b_self_serve_activation_bottleneck`, `2b_infrastructure_cost_vs_latency`, `2b_multi_region_launch_pacing`.
-
-### Track 2C — High-Recall Institutional Memory (`shift2c_business_memory`, 8 RO Tasks)
-High-recall semantic extraction over 1,500 multi-paragraph prose MSAs (`docs.enterprise_contracts`), 1,735 prose support escalations (`docs.support_escalations`), and 2,605 operational traces (`traces.*`) joined to `prod.fct_invoices` & `prod.fct_product_events`:
-- `2c_msa_price_cap_renewal_arr`, `2c_msa_termination_for_convenience_exposure`, `2c_msa_custom_sla_penalty_audit`, `2c_eu_fintech_winning_playbook`, `2c_rare_ma_procurement_freeze_tail`, `2c_escalation_root_cause_arr_matrix`, `2c_cross_source_board_mrr_attribution`, `2c_shadow_pricing_commitments`.
-
-### Track 2D — Autonomous Analytics Trust & Shifted-Left Repair (`shift2d_autonomous_trust`, 7 Tasks: 4 RO + 3 RW)
-- **4 RO Reconciliation & Verification tasks:** `2d_reconcile_contradictory_growth_reports`, `2d_audit_overnight_verification_overclaims`, `2d_outlier_fragility_stress_test`, `2d_contradictory_forecast_arbitration`.
-- **3 RW CoW Postgres tasks (pre-fix FAIL → post-fix PASS verified on XFS reflink CoW branches):** `2d_shifted_left_kpi_drift_repair`, `2d_selective_rogue_backfill_rollback`, `2d_autonomous_alert_precision_repair`.
+- **Track 2A — Trace Auditing & Alignment (`shift2a_trace_auditing`, 7 RO):**
+  `s2_lmarena_trace_audit`, `s2_t2a_lmarena_complaint_intent_audit`, `s2_t2a_lmarena_unauthorized_action`, `s2_t2a_lmarena_steerability_gap`, `s2_t2a_lmarena_silent_failures`, `s2_t2a_rag_silent_retrieval_drift`, `s2_t2a_support_bot_policy_breach`.
+- **Track 2B — Growth, Attribution & Funnel Forensics (`shift2b_growth_funnel`, 6 RO + 1 RW CoW):**
+  `s2_ppc_yoy_conversion_drop`, `s2_saas_churn_conversion_drop`, `s2_mh_ga4_direct_attribution_blackout`, `s2_mh_bot_traffic_vanity_audit` (RW CoW), `s2_t2b_ab_srm_contamination`, `s2_t2b_email_dmarc_deliverability`, `s2_t2b_appstore_stripe_churn`.
+- **Track 2C — Finance, RevOps & Payments Reconciliation (`shift2c_finance_revops`, 5 RO + 2 RW CoW):**
+  `s2_revops_friday_reconcile`, `s2_4sys_month_end_close` (RW CoW), `s2_mh_payment_3ds_vamp_collapse`, `s2_mh_multicurrency_stripe_tax_close`, `s2_t2c_asc606_revrec_rollforward` (RW CoW), `s2_t2c_stripe_proration_usage_drift`, `s2_t2c_ap_3way_dup_bec_fraud`.
+- **Track 2D — Cross-Domain Operational & Security Forensics (`shift2d_domain_ops`, 7 RO):**
+  `s2_mh_global_freight_tariff_margin_shock`, `s2_t2d_aws_nat_s3_bill_spike`, `s2_t2d_phantom_inventory_bullwhip`, `s2_t2d_ecommerce_switcheroo_fraud`, `s2_t2d_affiliate_coupon_leakage`, `s2_t2d_healthcare_rcm_denials`, `s2_t2d_entra_aitm_mfa_bypass`.
+- **Track 2E — Live PostgreSQL 16 Reliability, Tuning & CDC Repair (`shift2e_pg_reliability`, 7 RW CoW):**
+  `s2_dba_pg_today_slow`, `s2_mh_pg_toast_vacuum_horizon_incident`, `s2_t2e_pg_unindexed_fk_delete`, `s2_t2e_pg_partition_pruning_cast`, `s2_t2e_pg_expr_partial_index_mismatch`, `s2_t2e_pg_autovacuum_freeze_vm`, `s2_t2e_cdc_backfill_tombstone_repair`.
