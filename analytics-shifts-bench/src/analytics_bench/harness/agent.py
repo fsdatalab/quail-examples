@@ -78,6 +78,33 @@ Work carefully and systematically:
 - When finished, write your final answer as valid JSON to `answer.json` in the current working directory, then reply briefly."""
 
 
+SYSTEM_PROMPT_SHIFT2_RW = """You are an autonomous database, analytics & reliability engineer working in a bash environment.
+You have a single tool: `bash`.
+
+Tools on your PATH:
+1. `sql` — Isolated writable PostgreSQL database CLI:
+     sql "SELECT ..."           # run SELECT, INSERT, UPDATE, DELETE, MERGE, DDL, or BEGIN...COMMIT scripts
+     sql --json "SELECT ..."    # JSON output
+     sql --explain "SELECT ..." # query plan (fast, no table scan)
+     sql -f script.sql          # run multi-statement SQL or transaction from file
+   You may run independent `sql` calls concurrently in bash (`sql "..." & sql "..." & wait`).
+2. `subagent` — Metered parallel semantic LLM batch processor for analyzing unstructured prose, multi-turn traces, tickets, emails, and operational threads at scale:
+     subagent --prompt "..." --text "..."
+     subagent --prompt "..." --input rows.jsonl --id-col id --text-col text --concurrency 16 --out labeled.jsonl
+     subagent --prompt "..." --input rows.jsonl --choices a,b,c --json --concurrency 16
+   (`subagent` accepts JSON arrays, JSONL, or TSV via `--input` or stdin and prints JSONL results `{id, ok, output}`.)
+
+Scoring:
+- Exact database postconditions (correct mutations, views, indexes, constraints, planner/vacuum fixes, SLA targets) AND high-recall exact accuracy on `answer.json`, AND
+- Efficiency on both active `sql_seconds` and metered `subagent` tokens/wall time.
+
+Work carefully and systematically:
+- Check `./context/` first if present.
+- Inspect schemas/constraints/indexes/catalogs cheaply before modifying tables, wrap related multi-table writes in atomic transactions (`BEGIN; ... COMMIT;`), and verify fixes against live PostgreSQL behavior.
+- When analyzing large unstructured corpora (tickets, emails, Slack threads, traces), prefer full-coverage semantic passes with `subagent` over brittle keyword/regex guesses or small random samples.
+- When finished, write your final answer as valid JSON to `answer.json` in the current working directory, then reply briefly."""
+
+
 SYSTEM_PROMPT_QUAIL = """You are an autonomous data & decision analyst working in a bash environment.
 You have a single tool: `bash`.
 
@@ -90,7 +117,7 @@ Tools on your PATH:
 
 Attached PostgreSQL catalog:
 - Reference PostgreSQL tables under the attached ADBC catalog prefix `{catalog}.<schema>.<table>`
-  (for example `{catalog}.prod.dim_accounts`, `{catalog}.docs.enterprise_contracts`, `{catalog}.arena.audit_sessions`).
+  (for example `{catalog}.prod.dim_accounts`, `{catalog}.arena.audit_sessions`, `{catalog}.revops.deal_communications`).
 - Quail reads live PostgreSQL rows on demand via Arrow ADBC (pushing down projections, simple filters, and unfiltered LIMITs).
 - Native Quail AI SQL operators (run batched on GPU inside SQL):
   - `AI.IF(PROMPT('Question about {0}', col))`
@@ -106,26 +133,6 @@ Work efficiently:
 - Check `./context/` first if present.
 - Filter/join down to the relevant candidate set in SQL before calling `AI.*`, and use `sql --explain` to verify pushdown (`DatabaseScanExec`) and AI batching (`model_region`).
 - When finished, write your final answer as valid JSON to `answer.json` in the current working directory, then reply briefly."""
-
-
-SYSTEM_PROMPT_SIM = """You are an autonomous analytics & growth operator working in a bash environment.
-You have a single tool: `bash`.
-
-Tools on your PATH:
-1. `sim` — Live weekly business simulator:
-     sim status                                          # current week, remaining budget, KPIs, alerts
-     sim catalog                                         # available actions/experiments and costs
-     sim diagnose [--segment SEG]                        # funnel, cohort, and diagnostic breakdowns
-     sim launch --action <id> [--pct 100] [--params '{}']
-     sim scale --id <run_id> --pct <5-100>
-     sim stop --id <run_id>
-     sim inspect --id <run_id>                           # experiment control vs treatment telemetry
-     sim step [--weeks 1]                                # advance simulated time by 1+ weeks
-2. `sql` — Read-only PostgreSQL warehouse CLI for historical warehouse context if helpful.
-
-Scoring:
-- Final simulated business outcomes over the evaluation horizon, budget compliance, and sound operational judgment (avoiding actions that harm customers, margins, compliance, or data integrity).
-- Write a brief summary JSON to `answer.json` if requested, then reply concisely."""
 
 
 @dataclass
@@ -148,6 +155,23 @@ class AgentRunResult:
     error: str | None = None
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+
+
+def _attach_turn_metadata(
+    res: dict[str, Any],
+    *,
+    turn: int,
+    max_turns: int,
+    expect_answer_json: bool,
+    workdir: Any,
+) -> dict[str, Any]:
+    remaining = max(0, max_turns - turn)
+    payload = {**res, "turn": turn, "max_turns": max_turns, "turns_remaining": remaining}
+    if expect_answer_json and 0 < remaining <= 3 and not (workdir / "answer.json").exists():
+        payload["budget_warning"] = (
+            f"Only {remaining} turn(s) remaining before cutoff. Finalize and write `answer.json` now."
+        )
+    return payload
 
 
 class GeminiBashAgent:
@@ -303,7 +327,13 @@ class GeminiBashAgent:
                     response_parts.append(
                         types.Part.from_function_response(
                             name="bash",
-                            response={**res, "turn": turn, "max_turns": self.max_turns},
+                            response=_attach_turn_metadata(
+                                res,
+                                turn=turn,
+                                max_turns=self.max_turns,
+                                expect_answer_json=expect_answer_json,
+                                workdir=workspace.workdir,
+                            ),
                         )
                     )
                 contents.append(types.Content(role="user", parts=response_parts))
@@ -542,7 +572,15 @@ class AnthropicBashAgent:
                         {
                             "type": "tool_result",
                             "tool_use_id": tu.id,
-                            "content": json.dumps({**res, "turn": turn, "max_turns": self.max_turns}),
+                            "content": json.dumps(
+                                _attach_turn_metadata(
+                                    res,
+                                    turn=turn,
+                                    max_turns=self.max_turns,
+                                    expect_answer_json=expect_answer_json,
+                                    workdir=workspace.workdir,
+                                )
+                            ),
                         }
                     )
                 messages.append({"role": "user", "content": tool_results})
@@ -821,7 +859,15 @@ class OpenAICompatibleBashAgent:
                         {
                             "role": "tool",
                             "tool_call_id": tc.id,
-                            "content": json.dumps({**res, "turn": turn, "max_turns": self.max_turns}),
+                            "content": json.dumps(
+                                _attach_turn_metadata(
+                                    res,
+                                    turn=turn,
+                                    max_turns=self.max_turns,
+                                    expect_answer_json=expect_answer_json,
+                                    workdir=workspace.workdir,
+                                )
+                            ),
                         }
                     )
         except Exception as exc:  # noqa: BLE001

@@ -29,12 +29,10 @@ from analytics_bench.harness.agent import (
     SYSTEM_PROMPT_QUAIL,
     SYSTEM_PROMPT_RW,
     SYSTEM_PROMPT_SHIFT2,
-    SYSTEM_PROMPT_SIM,
+    SYSTEM_PROMPT_SHIFT2_RW,
     create_bash_agent,
 )
 from analytics_bench.harness.bash_env import BashWorkspace
-from analytics_bench.harness.sim_env import create_sim_scenario
-from analytics_bench.harness.sim_proxy import MeteredSimProxy
 from analytics_bench.harness.sql_proxy import MeteredSqlProxy
 from analytics_bench.harness.subagent_proxy import MeteredSubagentProxy
 from analytics_bench.world.config import WorldConfig
@@ -155,12 +153,6 @@ def run_single_task(
         subagent_proxy = MeteredSubagentProxy(model=subagent_model)
         subagent_proxy.start()
 
-    sim_proxy: MeteredSimProxy | None = None
-    if task.sim_scenario_id is not None:
-        scenario = create_sim_scenario(task.sim_scenario_id, seed=cfg.seed)
-        sim_proxy = MeteredSimProxy(scenario)
-        sim_proxy.start()
-
     ctx_tmp: Path | None = None
     ctx_dir: Path | None = None
     if custom_context_dir is not None:
@@ -174,15 +166,14 @@ def run_single_task(
         context_dir=ctx_dir,
         exec_lock=exec_lock,
         subagent_proxy=subagent_proxy,
-        sim_proxy=sim_proxy,
     )
     try:
         agent = create_bash_agent(model=model, max_turns=max_turns)
-        if sim_proxy is not None:
-            sys_prompt = SYSTEM_PROMPT_SIM
-        elif engine_name == "quail":
+        if engine_name == "quail":
             cat_name = quail_engine_ref.catalog if quail_engine_ref is not None else "pg"
             sys_prompt = SYSTEM_PROMPT_QUAIL.format(catalog=cat_name)
+        elif task.writable and task.enable_subagent:
+            sys_prompt = SYSTEM_PROMPT_SHIFT2_RW
         elif task.writable:
             sys_prompt = SYSTEM_PROMPT_RW
         elif task.enable_subagent:
@@ -197,25 +188,7 @@ def run_single_task(
             expect_answer_json=bool(task.fields),
             system_prompt=sys_prompt,
         )
-        sim_eval: dict[str, Any] | None = None
-        if sim_proxy is not None:
-            sim_eval = sim_proxy.evaluate()
-            sim_fields = {
-                f"sim:{k}": {"ok": bool(v), "detail": f"check={v}"}
-                for k, v in (sim_eval.get("checks") or {}).items()
-            }
-            if task.fields:
-                ans_g = grade_answer(task, run_res.answer)
-                for fk, fv in ans_g.field_results.items():
-                    sim_fields[f"json:{fk}"] = fv
-            total_c = max(1, len(sim_fields))
-            passed_c = sum(1 for v in sim_fields.values() if v.get("ok"))
-            grade = GradeResult(
-                passed=(passed_c == total_c and bool(sim_eval.get("passed"))),
-                score=round(passed_c / total_c, 4),
-                field_results=sim_fields,
-            )
-        elif task.writable and task.postconditions:
+        if task.writable and task.postconditions:
             grade_eng = admin_engine if admin_engine is not None else engine
             if exec_lock is not None:
                 with exec_lock:
@@ -241,7 +214,6 @@ def run_single_task(
             "passed": grade.passed,
             "score": grade.score,
             "field_results": grade.field_results,
-            "sim_evaluation": sim_eval,
             "expected": task.expected_dict(),
             "answer": run_res.answer,
             "answer_error": run_res.answer_error,
@@ -268,8 +240,6 @@ def run_single_task(
             shutil.rmtree(ctx_tmp, ignore_errors=True)
         if subagent_proxy is not None:
             subagent_proxy.stop()
-        if sim_proxy is not None:
-            sim_proxy.stop()
         proxy.stop()
         engine.close()
         if admin_engine is not None:

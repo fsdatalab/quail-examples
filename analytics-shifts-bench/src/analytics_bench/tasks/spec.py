@@ -49,7 +49,7 @@ class PostconditionSpec:
 @dataclass
 class TaskSpec:
     task_id: str
-    track: str  # Shift 1: shift1a_index..shift1e_governance; Shift 2: shift2a_trace_auditing..shift2d_autonomous_trust
+    track: str  # Shift 1: shift1a_index..shift1e_governance; Shift 2: shift2a_trace_auditing..shift2e_pg_reliability
     shift: int
     title: str
     prompt: str
@@ -63,8 +63,6 @@ class TaskSpec:
     # or a restricted NOBYPASSRLS role such as "role_emea_obo" for OBO read tasks).
     db_user: str | None = None
     db_password: str | None = None
-    # Optional reactive simulator scenario ID (Track 2B: "Resolve the Drop")
-    sim_scenario_id: str | None = None
     # Whether to mount the metered `subagent` batch-LLM CLI in BashWorkspace
     enable_subagent: bool = False
 

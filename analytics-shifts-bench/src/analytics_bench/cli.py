@@ -19,10 +19,7 @@ from analytics_bench.tasks.runner import (
 from analytics_bench.tasks.governance import compile_shift1e_governance_tasks
 from analytics_bench.tasks.shift1 import compile_shift1_tasks
 from analytics_bench.tasks.shift1c_hard_sql import compile_shift1c_hard_tasks
-from analytics_bench.tasks.shift2a_trace_auditing import compile_shift2a_trace_tasks
-from analytics_bench.tasks.shift2b_resolve_the_drop import compile_shift2b_resolve_tasks
-from analytics_bench.tasks.shift2c_business_memory import compile_shift2c_memory_tasks
-from analytics_bench.tasks.shift2d_autonomous_trust import compile_shift2d_trust_tasks
+from analytics_bench.tasks.shift2_catalog import SHIFT2_TRACKS, compile_shift2_all_tasks
 from analytics_bench.tasks.writes import build_write_oltp_tasks
 from analytics_bench.world.arena_loader import load_arena_into_postgres
 from analytics_bench.world.config import WorldConfig
@@ -31,7 +28,6 @@ from analytics_bench.world.generator import (
     build_oltp_template_warehouse,
     build_postgres_warehouse,
 )
-from analytics_bench.world.shift2_seed import seed_shift2_saas_world
 
 
 DEFAULT_ADMIN_DSN = "dbname=postgres user=ubuntu"
@@ -146,14 +142,44 @@ def main() -> int:
         import subprocess
         import tempfile
 
+        import psycopg
+
         from analytics_bench.engines.postgres import find_pg_bin_dir, seal_cow_base_pgdata
+        from analytics_bench.world.shift2_multihop_seed import seed_shift2_multihop
+        from analytics_bench.world.shift2_track2a_seed import seed_all_track2a
+        from analytics_bench.world.shift2_track2bc_seed import seed_all_track2bc, seed_revrec
+        from analytics_bench.world.shift2_track2d_seed import seed_all_track2d
+        from analytics_bench.world.shift2_track2e_seed import seed_all_track2e
+        from analytics_bench.world.shift2_verbatim_seed import (
+            seed_all_shift2_verbatim,
+            seed_dba_today_slow,
+            seed_finclose_4sys,
+        )
 
         cfg = WorldConfig.from_seed(args.seed)
         db_dsn = args.admin_dsn.replace("dbname=postgres", f"dbname={cfg.db_name}")
         arena_stats = load_arena_into_postgres(db_dsn, seed=cfg.seed)
-        saas_stats = seed_shift2_saas_world(cfg, db_dsn)
+        v_stats = seed_all_shift2_verbatim(db_dsn, cfg, refresh_cow=False)
+        with psycopg.connect(db_dsn, autocommit=True) as conn:
+            t2a_stats = seed_all_track2a(conn, cfg)
+            t2bc_stats = seed_all_track2bc(conn, cfg)
+            t2d_stats = seed_all_track2d(conn, cfg)
+            t2e_stats = seed_all_track2e(conn, cfg)
+        # Seed Wave-2 Multi-Hop last so dba_toast's live 2PC txn & inactive slot are created cleanly
+        mh_stats = seed_shift2_multihop(cfg, admin_dsn=db_dsn, refresh_cow_base=False)
+
         cow_updated = False
         if reflink_cow_available(args.cow_base_dir):
+            auto_conf = args.cow_base_dir / "postgresql.auto.conf"
+            existing = auto_conf.read_text(encoding="utf-8") if auto_conf.exists() else ""
+            additions = []
+            if "max_prepared_transactions" not in existing:
+                additions.append("max_prepared_transactions = '16'")
+            if "wal_level" not in existing:
+                additions.append("wal_level = 'logical'")
+            if additions:
+                auto_conf.write_text(existing.rstrip() + "\n" + "\n".join(additions) + "\n", encoding="utf-8")
+
             pg_bin = find_pg_bin_dir()
             sock_dir = Path(tempfile.mkdtemp(prefix="asbench_cow_s2_"))
             subprocess.run(
@@ -163,12 +189,34 @@ def main() -> int:
                 stderr=subprocess.PIPE,
             )
             try:
-                with tempfile.TemporaryDirectory() as tmpc:
-                    seed_shift2_saas_world(cfg, f"host={sock_dir} dbname={cfg.db_name} user=ubuntu", cache_dir=Path(tmpc))
+                cow_dsn = f"host={sock_dir} dbname={cfg.db_name} user=ubuntu"
+                with psycopg.connect(cow_dsn, autocommit=True) as cconn:
+                    # Seed all writable Shift 2 schemas cleanly into CoW base before dba_toast's 2PC
+                    seed_finclose_4sys(cconn, cfg)
+                    seed_dba_today_slow(cconn, cfg)
+                    seed_revrec(cconn, cfg)
+                    seed_all_track2e(cconn, cfg)
+                seed_shift2_multihop(cfg, admin_dsn=cow_dsn, refresh_cow_base=False)
                 cow_updated = True
             finally:
-                seal_cow_base_pgdata(args.cow_base_dir, sock_dir, cfg.db_name)
-        print(json.dumps({"arena": arena_stats, "saas": saas_stats, "cow_base_updated": cow_updated}, indent=2))
+                # Preserve dba_ops stale stats, dba_freeze truncated VM, and dba_toast live 2PC/slot/bloat
+                seal_cow_base_pgdata(args.cow_base_dir, sock_dir, cfg.db_name, vacuum_analyze=False)
+        print(
+            json.dumps(
+                {
+                    "arena": arena_stats,
+                    "wave1": v_stats,
+                    "multihop": mh_stats,
+                    "track2a": t2a_stats,
+                    "track2bc": t2bc_stats,
+                    "track2d": t2d_stats,
+                    "track2e": t2e_stats,
+                    "cow_base_updated": cow_updated,
+                },
+                indent=2,
+                default=str,
+            )
+        )
         return 0
 
     if args.cmd == "list-tasks":
@@ -183,12 +231,7 @@ def main() -> int:
                     + compile_shift1e_governance_tasks(cfg, engine)
                 )
             if args.shift in ("2", "all"):
-                tasks += (
-                    compile_shift2a_trace_tasks(cfg, engine)
-                    + compile_shift2b_resolve_tasks(cfg)
-                    + compile_shift2c_memory_tasks(cfg, engine)
-                    + compile_shift2d_trust_tasks(cfg, engine)
-                )
+                tasks += compile_shift2_all_tasks(cfg, engine)
         finally:
             engine.close()
         if args.shift in ("1", "all"):
@@ -203,7 +246,6 @@ def main() -> int:
                     "track": t.track,
                     "shift": t.shift,
                     "writable": t.writable,
-                    "sim_scenario_id": t.sim_scenario_id,
                     "enable_subagent": t.enable_subagent,
                     "title": t.title,
                     "prompt": t.prompt,
@@ -214,8 +256,9 @@ def main() -> int:
             print(json.dumps(payload, indent=2))
             return 0
         for t in tasks:
-            mode_tag = "SIM" if t.sim_scenario_id else ("RW " if t.writable else "RO ")
-            src = (t.metadata.get("forum_reference") or {}).get("url", "")
+            mode_tag = "RW " if t.writable else "RO "
+            fr = t.metadata.get("forum_reference")
+            src = fr.get("url", "") if isinstance(fr, dict) else (str(fr) if fr else "")
             print(
                 f"{t.task_id:42s} | S{t.shift} | {mode_tag} | {t.track:24s} | oracle={t.oracle_sql_seconds*1000:6.1f}ms | source={src}"
             )
@@ -225,21 +268,16 @@ def main() -> int:
         cfg = WorldConfig.from_seed(args.seed)
         requested_tracks = set(args.tracks) if args.tracks else None
         tasks = []
-        shift2_tracks = {
-            "shift2a_trace_auditing",
-            "shift2b_resolve_the_drop",
-            "shift2c_business_memory",
-            "shift2d_autonomous_trust",
-        }
+        shift2_tracks = set(SHIFT2_TRACKS)
         want_s1 = (
             args.shift in ("1", "all")
             or (requested_tracks is not None and bool(requested_tracks - shift2_tracks))
-            or (args.task_ids is not None and any(not tid.startswith(("2a_", "2b_", "2c_", "2d_")) for tid in args.task_ids))
+            or (args.task_ids is not None and any(not tid.startswith("s2_") for tid in args.task_ids))
         )
         want_s2 = (
             args.shift in ("2", "all")
             or (requested_tracks is not None and bool(requested_tracks & shift2_tracks))
-            or (args.task_ids is not None and any(tid.startswith(("2a_", "2b_", "2c_", "2d_")) for tid in args.task_ids))
+            or (args.task_ids is not None and any(tid.startswith("s2_") for tid in args.task_ids))
         )
 
         engine = PostgresEngine(_ro_dsn(cfg.db_name))
@@ -258,12 +296,7 @@ def main() -> int:
                 if need_gov:
                     tasks += compile_shift1e_governance_tasks(cfg, engine)
             if want_s2:
-                tasks += (
-                    compile_shift2a_trace_tasks(cfg, engine)
-                    + compile_shift2b_resolve_tasks(cfg)
-                    + compile_shift2c_memory_tasks(cfg, engine)
-                    + compile_shift2d_trust_tasks(cfg, engine)
-                )
+                tasks += compile_shift2_all_tasks(cfg, engine)
         finally:
             engine.close()
 

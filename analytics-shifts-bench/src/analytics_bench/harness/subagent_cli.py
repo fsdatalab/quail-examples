@@ -8,8 +8,8 @@ time metered server-side (and without exposing provider API keys in bash).
 Examples:
   subagent --prompt "Is this contract capped at <=5%?" --text "..."
   subagent --prompt "Classify..." --input rows.jsonl --id-col session_id --text-col body --concurrency 16 --out labeled.jsonl
-  sql --json "SELECT contract_id, contract_text FROM docs.enterprise_contracts" | \
-    subagent --prompt "Return JSON {capped: bool, cap_pct: number|null}" --json --id-col contract_id --text-col contract_text --concurrency 16
+  sql --json "SELECT message_id, message_body FROM revops.deal_communications" | \
+    subagent --prompt "Return JSON {executed: bool}" --json --id-col message_id --text-col message_body --concurrency 16
 """
 
 from __future__ import annotations

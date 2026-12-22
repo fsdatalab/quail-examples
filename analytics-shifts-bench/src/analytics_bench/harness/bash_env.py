@@ -170,11 +170,9 @@ class BashWorkspace:
         max_output_chars: int = 24000,
         exec_lock: Any | None = None,
         subagent_proxy: Any | None = None,
-        sim_proxy: Any | None = None,
     ) -> None:
         self.proxy = proxy
         self.subagent_proxy = subagent_proxy
-        self.sim_proxy = sim_proxy
         self.command_timeout_s = command_timeout_s
         self.max_output_chars = max_output_chars
         self._exec_lock = exec_lock
@@ -200,12 +198,6 @@ class BashWorkspace:
             sub_dst = self.bindir / "subagent"
             shutil.copy2(sub_src, sub_dst)
             sub_dst.chmod(sub_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-
-        if self.sim_proxy is not None:
-            sim_src = Path(__file__).with_name("sim_cli.py")
-            sim_dst = self.bindir / "sim"
-            shutil.copy2(sim_src, sim_dst)
-            sim_dst.chmod(sim_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
         if context_dir is not None and context_dir.exists():
             shutil.copytree(context_dir, self.workdir / "context")
@@ -294,9 +286,6 @@ class BashWorkspace:
         if self.subagent_proxy is not None:
             env["ASBENCH_SUBAGENT_URL"] = self._proxy_url("subagent", self.subagent_proxy)
             env["ASBENCH_SUBAGENT_TOKEN"] = self.subagent_proxy.token
-        if self.sim_proxy is not None:
-            env["ASBENCH_SIM_URL"] = self._proxy_url("sim", self.sim_proxy)
-            env["ASBENCH_SIM_TOKEN"] = self.sim_proxy.token
         return env
 
     def _argv(self, command: str) -> list[str]:

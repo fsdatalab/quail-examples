@@ -140,7 +140,7 @@ class QuailEngine(QueryEngine):
     Attaches the benchmark PostgreSQL database (or writable CoW branch) using
     `session.attach(catalog, quail.ADBC(driver=..., uri=...))`. Tables are
     referenced in SQL as `<catalog>.<schema>.<table>` (e.g. `pg.prod.dim_accounts`,
-    `pg.docs.enterprise_contracts`, `pg.arena.audit_sessions`).
+    `pg.revops.deal_communications`, `pg.arena.audit_sessions`).
 
     Supports both:
     - Local GPU execution (`endpoint=None`), and
