@@ -232,12 +232,8 @@ def _performance_guide_full(cfg: WorldConfig) -> str:
    - `ops.dbt_pull_requests` (`pr_id, title, author, merged_at, models_touched, diff_summary, sql_diff`)
    - `gtm.call_transcripts` (`call_id, account_id, call_date, segment, region, deal_outcome, rep_name, transcript`)
 
-6. **Agent traces, documents & analytics ops:**
+6. **Agent traces (LMArena production & alignment):**
    - Agent audit & production traces: `arena.audit_sessions`, `arena.audit_messages`, `arena.audit_turns`, `arena.prod_sessions`, `arena.prod_messages`, `arena.prod_turns`
-   - SaaS operational traces & human overrides: `traces.sessions`, `traces.messages`, `traces.human_overrides`
-   - Business documents: `docs.enterprise_contracts`, `docs.support_escalations`
-   - Reporting & pipeline ops: `ops.overnight_reports`, `analytics_ops.weekly_kpi_defs`, `analytics_ops.weekly_kpi_snapshots`, `analytics_ops.renewal_pipeline`, `analytics_ops.pipeline_audit_log`, `analytics_ops.daily_metric_series`, `analytics_ops.anomaly_rules`, `analytics_ops.v_detected_anomalies`
-   - Billing & operations ledgers: `ops.billing_feed_adjustments` (billing feed corrections), `ops.segment_q3_mrr_ledger` (Q3 MRR by segment), `ops.scheduled_maintenance_windows` (planned maintenance calendar)
 """
 
 

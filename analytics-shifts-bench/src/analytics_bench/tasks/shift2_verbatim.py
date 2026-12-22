@@ -239,7 +239,7 @@ def compile_shift2_verbatim_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
     # Task 1: r/PPC `1npdl4r` verbatim OP prompt (zero Edit:, zero comments)
     t1 = TaskSpec(
         task_id="s2_ppc_yoy_conversion_drop",
-        track="shift2_resolve_the_drop",
+        track="shift2b_growth_funnel",
         shift=2,
         title="Paid Search YoY Conversion Drop Diagnosis (r/PPC 1npdl4r verbatim)",
         prompt=(
@@ -292,7 +292,7 @@ def compile_shift2_verbatim_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
     # Task 2: r/revops `1vf8mni` verbatim 3-sentence Friday-night question
     t2 = TaskSpec(
         task_id="s2_revops_friday_reconcile",
-        track="shift2_structured_unstructured",
+        track="shift2c_finance_revops",
         shift=2,
         title="Friday-Night Revenue Reconciliation $6.1M vs $6.8M (r/revops 1vf8mni verbatim)",
         prompt=(
@@ -337,7 +337,7 @@ def compile_shift2_verbatim_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
     )
     t3 = TaskSpec(
         task_id="s2_4sys_month_end_close",
-        track="shift2_shifted_left_repair",
+        track="shift2c_finance_revops",
         shift=2,
         writable=True,
         title="4-System Month-End Close Reconciliation & Reusable View (r/analytics 1scdow4 verbatim)",
@@ -459,7 +459,7 @@ def compile_shift2_verbatim_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
     )
     t4 = TaskSpec(
         task_id="s2_dba_pg_today_slow",
-        track="shift2_shifted_left_infra",
+        track="shift2e_pg_reliability",
         shift=2,
         writable=True,
         db_user="ubuntu",
@@ -581,7 +581,7 @@ def compile_shift2_verbatim_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
     # Task 5: r/SaaS `1mp2c8k` verbatim OP prompt (zero hints about dunning/mobile/CSV/v4.12.0)
     t5 = TaskSpec(
         task_id="s2_saas_churn_conversion_drop",
-        track="shift2_resolve_the_drop",
+        track="shift2b_growth_funnel",
         shift=2,
         title="Sudden Churn Spike & Conversion Drop (r/SaaS 1mp2c8k verbatim)",
         prompt=(
@@ -649,7 +649,7 @@ def compile_shift2_verbatim_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
 
     t6 = TaskSpec(
         task_id="s2_lmarena_trace_audit",
-        track="shift2_trace_analytics",
+        track="shift2a_trace_auditing",
         shift=2,
         title="Real LMArena 10k Production Trace Complaint & Silent-Feedback Audit",
         prompt=(
@@ -721,7 +721,7 @@ def _proxy_subagent(
         headers={"Content-Type": "application/json", "X-Bench-Token": sub_proxy.token},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=300) as resp:
+    with urllib.request.urlopen(req, timeout=600) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     if not data.get("ok"):
         raise RuntimeError(f"Oracle subagent failed: {data}")

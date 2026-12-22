@@ -358,7 +358,7 @@ def compile_shift2_multihop_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
 
     t7 = TaskSpec(
         task_id="s2_mh_ga4_direct_attribution_blackout",
-        track="shift2_multihop_attribution",
+        track="shift2b_growth_funnel",
         shift=2,
         title="GA4 Direct Traffic Surge & Paid Attribution Blackout",
         prompt=(
@@ -399,7 +399,7 @@ def compile_shift2_multihop_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
 
     t8 = TaskSpec(
         task_id="s2_mh_payment_3ds_vamp_collapse",
-        track="shift2_multihop_payments",
+        track="shift2c_finance_revops",
         shift=2,
         title="EU Card Authorization Collapse, 3DS2 WebView Failures & Fraud Ratio Spike",
         prompt=(
@@ -437,7 +437,7 @@ def compile_shift2_multihop_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
 
     t9 = TaskSpec(
         task_id="s2_mh_global_freight_tariff_margin_shock",
-        track="shift2_multihop_logistics",
+        track="shift2d_domain_ops",
         shift=2,
         title="Ocean Rerouting, Carrier Surcharges & Incoterms Tariff Margin Shock",
         prompt=(
@@ -474,7 +474,7 @@ def compile_shift2_multihop_tasks(cfg: WorldConfig, engine: QueryEngine) -> list
 
     t10 = TaskSpec(
         task_id="s2_mh_bot_traffic_vanity_audit",
-        track="shift2_multihop_bot_audit",
+        track="shift2b_growth_funnel",
         shift=2,
         title="Bot-Traffic Vanity Signup Audit & Reusable Clean-Human View (Writable CoW)",
         prompt=(
@@ -579,7 +579,7 @@ END $$;
 
     t11 = TaskSpec(
         task_id="s2_mh_pg_toast_vacuum_horizon_incident",
-        track="shift2_multihop_dba_live",
+        track="shift2e_pg_reliability",
         shift=2,
         title="Live PostgreSQL 16 TOAST Disk Bloat & Pinned VACUUM Horizon (Writable CoW)",
         prompt=(
@@ -640,7 +640,7 @@ END $$;
 
     t12 = TaskSpec(
         task_id="s2_mh_multicurrency_stripe_tax_close",
-        track="shift2_multihop_accounting",
+        track="shift2c_finance_revops",
         shift=2,
         title="Multi-Currency Stripe Minor-Unit ETL Bug, Non-EU VAT & US Tax Exemption Audit",
         prompt=(
