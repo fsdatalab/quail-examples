@@ -17,6 +17,26 @@ from analytics_bench.engines.base import QueryEngine
 from analytics_bench.engines.postgres import DEFAULT_COW_BASE_DIR
 from analytics_bench.world.config import WorldConfig
 
+from .shift2_2060_ent import (
+    SHIFT2_2060_ENT_TASK_CARDS,
+    compile_shift2_2060_ent_tasks,
+    run_shift2_2060_ent_oracle,
+)
+from .shift2_2060_neon import (
+    SHIFT2_2060_NEON_TASK_CARDS,
+    compile_shift2_2060_neon_tasks,
+    run_shift2_2060_neon_oracle,
+)
+from .shift2_2060_t2a import (
+    SHIFT2_2060_T2A_TASK_CARDS,
+    compile_shift2_2060_t2a_tasks,
+    run_shift2_2060_t2a_oracle,
+)
+from .shift2_2060_t2e import (
+    SHIFT2_2060_T2E_TASK_CARD,
+    compile_shift2_2060_t2e_tasks,
+    run_shift2_2060_t2e_oracle,
+)
 from .shift2_multihop import (
     SHIFT2_MULTIHOP_TASK_CARDS,
     compile_shift2_multihop_tasks,
@@ -57,6 +77,17 @@ SHIFT2_TRACKS: tuple[str, ...] = (
     "shift2e_pg_reliability",
 )
 
+SHIFT2_2060_ENT_COW_BASE_DIR = Path("/var/tmp/asbench_pg_cow/base_2060_ent")
+SHIFT2_2060_NEON_COW_BASE_DIR = Path("/var/tmp/asbench_pg_cow/base_2060_neon")
+SHIFT2_2060_T2E_COW_BASE_DIR = Path("/var/tmp/asbench_pg_cow/base_2060_t2e")
+
+SHIFT2_2060_TASK_CARDS: dict[str, dict[str, Any]] = {
+    **SHIFT2_2060_T2A_TASK_CARDS,
+    **SHIFT2_2060_ENT_TASK_CARDS,
+    **SHIFT2_2060_NEON_TASK_CARDS,
+    SHIFT2_2060_T2E_TASK_CARD["task_id"]: SHIFT2_2060_T2E_TASK_CARD,
+}
+
 SHIFT2_ALL_TASK_CARDS: dict[str, dict[str, Any]] = {
     **{c["task_id"]: c for c in SHIFT2_VERBATIM_TASK_CARDS},
     **SHIFT2_MULTIHOP_TASK_CARDS,
@@ -65,6 +96,27 @@ SHIFT2_ALL_TASK_CARDS: dict[str, dict[str, Any]] = {
     **SHIFT2_TRACK2D_TASK_CARDS,
     **SHIFT2_TRACK2E_TASK_CARDS,
 }
+
+
+def compile_shift2_2060_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec]:
+    """Compile all 2060-caliber Shift 2 tasks (Tracks 2A–2E) with per-task CoW bases."""
+    tasks: list[TaskSpec] = (
+        compile_shift2_2060_t2a_tasks(cfg, engine)
+        + compile_shift2_2060_ent_tasks(cfg, engine)
+        + compile_shift2_2060_neon_tasks(cfg, engine)
+        + compile_shift2_2060_t2e_tasks(cfg, engine)
+    )
+    for t in tasks:
+        if t.writable and not t.cow_base_dir:
+            if t.task_id in SHIFT2_2060_NEON_TASK_CARDS:
+                t.cow_base_dir = str(SHIFT2_2060_NEON_COW_BASE_DIR)
+            elif t.task_id.startswith("s2_2060_t2e_"):
+                t.cow_base_dir = str(SHIFT2_2060_T2E_COW_BASE_DIR)
+            elif t.task_id.startswith(("s2_2060_t2b_", "s2_2060_t2c_", "s2_2060_t2d_")):
+                t.cow_base_dir = str(SHIFT2_2060_ENT_COW_BASE_DIR)
+    track_order = {tr: idx for idx, tr in enumerate(SHIFT2_TRACKS)}
+    tasks.sort(key=lambda t: (track_order.get(t.track, 99), t.task_id))
+    return tasks
 
 
 def compile_shift2_all_tasks(cfg: WorldConfig, engine: QueryEngine) -> list[TaskSpec]:
@@ -89,8 +141,27 @@ def run_shift2_oracle(
     cow_base_dir: Path = DEFAULT_COW_BASE_DIR,
     subagent_model: str = "gemini-3.1-flash-lite",
 ) -> dict[str, Any]:
-    """Dispatch any of the 35 Shift 2 tasks to its real metered executable oracle."""
+    """Dispatch any Shift 2 (or 2060) task to its real metered executable oracle."""
     tid = task.task_id
+    if tid in SHIFT2_2060_NEON_TASK_CARDS:
+        neon_base = Path(task.cow_base_dir) if task.cow_base_dir else SHIFT2_2060_NEON_COW_BASE_DIR
+        return run_shift2_2060_neon_oracle(
+            task, ro_dsn=ro_dsn, cow_base_dir=neon_base, subagent_model=subagent_model
+        )
+    if tid.startswith("s2_2060_t2a_"):
+        return run_shift2_2060_t2a_oracle(
+            task, ro_dsn=ro_dsn, subagent_model=subagent_model
+        )
+    if tid.startswith(("s2_2060_t2b_", "s2_2060_t2c_", "s2_2060_t2d_")):
+        ent_base = Path(task.cow_base_dir) if task.cow_base_dir else SHIFT2_2060_ENT_COW_BASE_DIR
+        return run_shift2_2060_ent_oracle(
+            task, ro_dsn=ro_dsn, cow_base_dir=ent_base, subagent_model=subagent_model
+        )
+    if tid.startswith("s2_2060_t2e_"):
+        t2e_base = Path(task.cow_base_dir) if task.cow_base_dir else SHIFT2_2060_T2E_COW_BASE_DIR
+        return run_shift2_2060_t2e_oracle(
+            task, ro_dsn=ro_dsn, cow_base_dir=t2e_base, subagent_model=subagent_model
+        )
     if tid.startswith("s2_mh_"):
         return run_shift2_multihop_oracle(
             task, ro_dsn=ro_dsn, cow_base_dir=cow_base_dir, subagent_model=subagent_model

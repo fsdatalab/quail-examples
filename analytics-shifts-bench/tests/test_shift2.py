@@ -21,8 +21,10 @@ from analytics_bench.harness.bash_env import BashWorkspace
 from analytics_bench.harness.sql_proxy import MeteredSqlProxy
 from analytics_bench.harness.subagent_proxy import MeteredSubagentProxy
 from analytics_bench.tasks.shift2_catalog import (
+    SHIFT2_2060_TASK_CARDS,
     SHIFT2_ALL_TASK_CARDS,
     SHIFT2_TRACKS,
+    compile_shift2_2060_tasks,
     compile_shift2_all_tasks,
 )
 from analytics_bench.tasks.spec import FieldSpec, TaskSpec, grade_answer
@@ -435,6 +437,46 @@ class TestQuailADBCEngine(unittest.TestCase):
             self.assertEqual(attached[1][1].uri, "profile://asbench.toml")
             self.assertEqual(submitted[-1][0], "remote")
             self.assertEqual(submitted[-1][2], 45.0)
+
+
+class TestShift2_2060Catalog(unittest.TestCase):
+    def test_11_2060_tasks_across_all_5_tracks_with_cow_bases_and_zero_spoilers(self) -> None:
+        cfg = WorldConfig.from_seed(42)
+        eng = PostgresEngine("host=127.0.0.1 dbname=asbench_saas user=analyst_ro password=asbench_readonly_pw")
+        try:
+            tasks = compile_shift2_2060_tasks(cfg, eng)
+        finally:
+            eng.close()
+
+        self.assertEqual(len(tasks), 11)
+        self.assertEqual(len({t.task_id for t in tasks}), 11)
+        self.assertEqual(len(SHIFT2_2060_TASK_CARDS), 11)
+
+        by_track: dict[str, list[TaskSpec]] = {tr: [] for tr in SHIFT2_TRACKS}
+        for t in tasks:
+            self.assertIn(t.track, by_track)
+            by_track[t.track].append(t)
+        for tr, items in by_track.items():
+            self.assertGreaterEqual(len(items), 1, f"Track {tr} must have >=1 2060 task")
+
+        rw_tasks = [t for t in tasks if t.writable]
+        self.assertEqual(len(rw_tasks), 4, f"Expected 4 writable CoW 2060 tasks, got {[t.task_id for t in rw_tasks]}")
+        for t in rw_tasks:
+            self.assertTrue(bool(t.cow_base_dir), f"Writable 2060 task {t.task_id} must set cow_base_dir")
+
+        banned = [
+            "use subagent",
+            "run subagent",
+            "do not use regex",
+            "sample ratio mismatch",
+            "dark pattern",
+        ]
+        for t in tasks:
+            self.assertEqual(t.shift, 2)
+            self.assertIn(t.task_id, SHIFT2_2060_TASK_CARDS, f"Missing 2060 task card for {t.task_id}")
+            low = t.prompt.lower()
+            for phrase in banned:
+                self.assertNotIn(phrase, low, f"Banned spoiler {phrase!r} found in {t.task_id}")
 
 
 if __name__ == "__main__":

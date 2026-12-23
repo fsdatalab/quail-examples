@@ -26,6 +26,7 @@ from analytics_bench.engines.postgres import DEFAULT_COW_BASE_DIR, PostgresEngin
 from analytics_bench.tasks.runner import run_benchmark_suite
 from analytics_bench.tasks.shift2_catalog import (
     SHIFT2_TRACKS,
+    compile_shift2_2060_tasks,
     compile_shift2_all_tasks,
     run_shift2_oracle,
 )
@@ -38,9 +39,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--suite",
-        choices=["all", "wave1", "multihop", "wave3", *SHIFT2_TRACKS],
+        choices=["all", "2060", "wave1", "multihop", "wave3", *SHIFT2_TRACKS],
         default="all",
-        help="Which Shift 2 tasks to run (all=35, wave1=6, multihop=6, wave3=23, or a single canonical track)",
+        help="Which Shift 2 tasks to run (all=35, 2060=2060 suite, wave1=6, multihop=6, wave3=23, or a single canonical track)",
     )
     ap.add_argument(
         "--models",
@@ -75,7 +76,9 @@ def main() -> int:
     cfg = WorldConfig.from_seed(42)
     eng = PostgresEngine(ro_dsn)
     try:
-        if args.suite == "wave1":
+        if args.suite == "2060":
+            tasks = compile_shift2_2060_tasks(cfg, eng)
+        elif args.suite == "wave1":
             tasks = compile_shift2_verbatim_tasks(cfg, eng)
         elif args.suite == "multihop":
             tasks = compile_shift2_multihop_tasks(cfg, eng)
@@ -106,6 +109,7 @@ def main() -> int:
             t.oracle_sql_seconds = max(0.001, float(r["sql_metrics"]["sql_seconds"]))
             sm = r["sql_metrics"]
             sem = r["semantic_metrics"] or {}
+            t.oracle_semantic_seconds = float(sem.get("semantic_seconds", 0.0))
             print(
                 f"  ORACLE | {t.task_id:42s} | pass={str(r['passed']):5s} score={r['score']:.3f} | "
                 f"sql={sm['sql_seconds']*1000:7.1f}ms (q={sm['num_queries']}) | "
@@ -124,6 +128,8 @@ def main() -> int:
         for t in tasks:
             if t.task_id in by_id:
                 t.oracle_sql_seconds = max(0.001, float(by_id[t.task_id]["sql_metrics"]["sql_seconds"]))
+                sem = by_id[t.task_id].get("semantic_metrics") or {}
+                t.oracle_semantic_seconds = float(sem.get("semantic_seconds", 0.0))
 
     if args.no_subagent:
         for t in tasks:
