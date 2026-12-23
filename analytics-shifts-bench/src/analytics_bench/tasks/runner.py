@@ -199,6 +199,17 @@ def run_single_task(
             grade = grade_answer(task, run_res.answer)
         sql_s = float(run_res.sql_metrics["sql_seconds"])
         overhead = round(sql_s / task.oracle_sql_seconds, 2) if task.oracle_sql_seconds > 0 else 0.0
+        sem_metrics = subagent_proxy.metrics() if subagent_proxy is not None else None
+        sem_s = float(sem_metrics["semantic_seconds"]) if sem_metrics is not None else 0.0
+        sem_overhead = (
+            round(sem_s / task.oracle_semantic_seconds, 2)
+            if task.oracle_semantic_seconds > 0
+            else None
+        )
+        oracle_total_s = task.oracle_sql_seconds + task.oracle_semantic_seconds
+        total_exec_overhead = (
+            round((sql_s + sem_s) / oracle_total_s, 2) if oracle_total_s > 0 else 0.0
+        )
         return {
             "run_id": f"{model}_{task.task_id}_{context_mode}_t{trial}_{uuid.uuid4().hex[:6]}",
             "model": model,
@@ -218,9 +229,12 @@ def run_single_task(
             "answer": run_res.answer,
             "answer_error": run_res.answer_error,
             "oracle_sql_seconds": task.oracle_sql_seconds,
+            "oracle_semantic_seconds": task.oracle_semantic_seconds,
             "sql_overhead_x": overhead,
+            "semantic_overhead_x": sem_overhead,
+            "total_exec_overhead_x": total_exec_overhead,
             "sql_metrics": run_res.sql_metrics,
-            "semantic_metrics": subagent_proxy.metrics() if subagent_proxy is not None else None,
+            "semantic_metrics": sem_metrics,
             "quail_metrics": quail_engine_ref.quail_metrics() if quail_engine_ref is not None else None,
             "turns": run_res.turns,
             "wall_seconds": run_res.wall_seconds,
@@ -287,13 +301,13 @@ def run_benchmark_suite(
     if output_jsonl is not None:
         output_jsonl.parent.mkdir(parents=True, exist_ok=True)
 
-    cow_brancher: PostgresCoWBrancher | None = None
-    if (
-        any(t.writable for t in tasks)
-        and cow_base_dir is not None
-        and reflink_cow_available(Path(cow_base_dir))
-    ):
-        cow_brancher = PostgresCoWBrancher(base_dir=Path(cow_base_dir))
+    cow_branchers: dict[Path, PostgresCoWBrancher] = {}
+    for t in tasks:
+        if not t.writable:
+            continue
+        base = Path(t.cow_base_dir) if t.cow_base_dir else (Path(cow_base_dir) if cow_base_dir is not None else None)
+        if base is not None and base not in cow_branchers and reflink_cow_available(base):
+            cow_branchers[base] = PostgresCoWBrancher(base_dir=base)
 
     # Serialize bash/Postgres execution across workers so LLM API calls run concurrently
     # while Postgres sql_seconds stays completely uncontended (and intra-task parallel SQL
@@ -304,6 +318,11 @@ def run_benchmark_suite(
 
     def _exec(job: tuple[str, str, TaskSpec, int]) -> dict[str, Any]:
         model, mode, task, trial = job
+        task_brancher: PostgresCoWBrancher | None = None
+        if task.writable:
+            base = Path(task.cow_base_dir) if task.cow_base_dir else (Path(cow_base_dir) if cow_base_dir is not None else None)
+            if base is not None:
+                task_brancher = cow_branchers.get(base)
         return run_single_task(
             task=task,
             model=model,
@@ -314,7 +333,7 @@ def run_benchmark_suite(
             max_turns=max_turns,
             exec_lock=db_exec_lock if workers > 1 else None,
             clone_lock=template_clone_lock,
-            cow_brancher=cow_brancher,
+            cow_brancher=task_brancher,
             subagent_model=subagent_model,
             engine_name=engine_name,
             quail_options=quail_options,
@@ -328,10 +347,17 @@ def run_benchmark_suite(
                     fh.write(json.dumps(rec) + "\n")
             status = "PASS" if rec["passed"] else "FAIL"
             sm = rec["sql_metrics"]
+            sem = rec.get("semantic_metrics") or {}
+            sem_part = ""
+            if sem:
+                sem_s = float(sem.get("semantic_seconds", 0.0))
+                sem_x = rec.get("semantic_overhead_x")
+                sem_x_s = f", {sem_x:.1f}x" if sem_x is not None else ""
+                sem_part = f" | sem={sem_s:5.1f}s (c={sem.get('semantic_calls', 0)}{sem_x_s})"
             print(
                 f"[{idx:02d}/{len(jobs):02d}] {status} | {rec['model']:22s} | ctx={rec['context_mode']:8s} | "
-                f"{rec['task_id']:32s} | sql={sm['sql_seconds']*1000:6.1f}ms "
-                f"(oracle={rec['oracle_sql_seconds']*1000:5.1f}ms, q={sm['num_queries']:2d}, t={rec['turns']:2d})",
+                f"{rec['task_id']:38s} | sql={sm['sql_seconds']*1000:7.1f}ms "
+                f"(ora={rec['oracle_sql_seconds']*1000:5.1f}ms, {rec['sql_overhead_x']:.1f}x, q={sm['num_queries']:2d}, t={rec['turns']:2d}){sem_part}",
                 flush=True,
             )
 

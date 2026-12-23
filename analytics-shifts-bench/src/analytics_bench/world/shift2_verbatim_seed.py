@@ -192,8 +192,8 @@ def _ensure_real_support_tickets() -> list[dict[str, str]]:
                 continue
             tickets.append(
                 {
-                    "subject": subj[:180],
-                    "body": body[:1600],
+                    "subject": subj,
+                    "body": body,
                     "queue": (row.get("queue") or "Support").strip(),
                     "priority": (row.get("priority") or "medium").strip().lower(),
                 }

@@ -67,7 +67,7 @@ class MeteredSubagentProxy:
 
             self._client = genai.Client(
                 api_key=self.api_key,
-                http_options=types.HttpOptions(timeout=90_000),
+                http_options=types.HttpOptions(timeout=45_000),
             )
         return self._client
 
@@ -99,12 +99,15 @@ class MeteredSubagentProxy:
 
         try:
             client = self._get_client()
-            cfg_kwargs: dict[str, Any] = {"temperature": self.temperature}
+            cfg_kwargs: dict[str, Any] = {
+                "temperature": self.temperature,
+                "max_output_tokens": 4096,
+            }
             if json_mode:
                 cfg_kwargs["response_mime_type"] = "application/json"
             last_exc: Exception | None = None
             resp = None
-            for attempt in range(5):
+            for attempt in range(4):
                 try:
                     resp = client.models.generate_content(
                         model=self.model,
@@ -115,8 +118,24 @@ class MeteredSubagentProxy:
                 except Exception as exc:  # noqa: BLE001
                     last_exc = exc
                     msg = str(exc)
-                    if any(c in msg for c in ("429", "500", "502", "503", "504", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE")):
-                        time.sleep(min(20.0, 1.5 * (2**attempt)) + random.uniform(0.0, 1.0))
+                    if any(
+                        c in msg
+                        for c in (
+                            "429",
+                            "500",
+                            "502",
+                            "503",
+                            "504",
+                            "RESOURCE_EXHAUSTED",
+                            "UNAVAILABLE",
+                            "DEADLINE",
+                            "timed out",
+                            "Timeout",
+                            "ReadError",
+                            "RemoteProtocolError",
+                        )
+                    ):
+                        time.sleep(min(15.0, 1.5 * (2**attempt)) + random.uniform(0.0, 1.0))
                         continue
                     raise
             if resp is None and last_exc is not None:

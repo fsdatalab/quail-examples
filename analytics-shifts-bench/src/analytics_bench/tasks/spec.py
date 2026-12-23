@@ -65,6 +65,9 @@ class TaskSpec:
     db_password: str | None = None
     # Whether to mount the metered `subagent` batch-LLM CLI in BashWorkspace
     enable_subagent: bool = False
+    oracle_semantic_seconds: float = 0.0
+    # Optional per-task XFS CoW base PGDATA directory for isolated writable schemas
+    cow_base_dir: str | None = None
 
     def expected_dict(self) -> dict[str, Any]:
         return {k: v.expected for k, v in self.fields.items()}

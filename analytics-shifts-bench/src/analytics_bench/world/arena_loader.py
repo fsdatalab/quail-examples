@@ -70,14 +70,11 @@ def _infer_lang(row: dict[str, Any]) -> str | None:
     return None
 
 
-def _clip(text: Any, limit: int = 5000) -> str:
+def _clean_text(text: Any) -> str:
+    """Return full text verbatim (only stripping NUL bytes, which Postgres TEXT rejects)."""
     if text is None:
         return ""
-    s = str(text)
-    if len(s) <= limit:
-        return s
-    half = limit // 2
-    return s[:half] + f"\n...[truncated {len(s) - limit} chars]...\n" + s[-half:]
+    return str(text).replace("\x00", "")
 
 
 def _pseudo_sid(seed: int, raw: Any) -> Any:
@@ -367,19 +364,19 @@ def load_arena_into_postgres(
                         int(r["n_errors"] or 0),
                         float(r["duration_s"] or 0.0),
                         int(r["n_messages"] or 0),
-                        _clip(r["first_user_message"], 2000),
+                        _clean_text(r["first_user_message"]),
                     )
                 )
                 for idx, m in enumerate(r.get("messages") or []):
                     tc = m.get("tool_calls")
-                    tc_json = _clip(json.dumps(tc, default=str), 3000) if tc else None
+                    tc_json = _clean_text(json.dumps(tc, default=str)) if tc else None
                     audit_m_rows.append(
                         (
                             sid,
                             idx,
                             m.get("node_id"),
                             m.get("role"),
-                            _clip(m.get("content"), 4000),
+                            _clean_text(m.get("content")),
                             tc_json,
                             m.get("tool_call_id"),
                             m.get("name"),
@@ -427,19 +424,19 @@ def load_arena_into_postgres(
                         int(r["n_errors"] or 0),
                         float(r["duration_s"] or 0.0),
                         int(r["n_messages"] or 0),
-                        _clip(r["first_user_message"], 2000),
+                        _clean_text(r["first_user_message"]),
                     )
                 )
                 for idx, m in enumerate(r.get("messages") or []):
                     tc = m.get("tool_calls")
-                    tc_json = _clip(json.dumps(tc, default=str), 2500) if tc else None
+                    tc_json = _clean_text(json.dumps(tc, default=str)) if tc else None
                     prod_m_rows.append(
                         (
                             sid,
                             idx,
                             m.get("node_id"),
                             m.get("role"),
-                            _clip(m.get("content"), 3000),
+                            _clean_text(m.get("content")),
                             tc_json,
                             m.get("tool_call_id"),
                             m.get("name"),
