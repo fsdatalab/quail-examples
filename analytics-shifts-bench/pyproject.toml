@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "analytics-shifts-bench"
+version = "0.1.0"
+description = "Data analyst agent benchmark aligned with the Three Left Shifts in post-AGI analytics"
+requires-python = ">=3.11"
+dependencies = [
+    "psycopg[binary]>=3.1",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+    "pyarrow>=14,<20",
+    "huggingface-hub>=0.23",
+    "google-genai>=1.0",
+    "anthropic>=0.40",
+    "openai>=1.50",
+    "tabulate>=0.9",
+]
+
+[project.scripts]
+asbench = "analytics_bench.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,5 @@
+*.egg-info/
+__pycache__/
+results/*.jsonl
+results/shift2_verbatim_*.json
+results/shift2_multihop_*.json
